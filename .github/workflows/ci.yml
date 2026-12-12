@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Progress & docs consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/check-progress.sh
+
+  quality:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Thay bước này bằng setup runtime và các lệnh đã xác minh trong CLAUDE.md §2 (TASK-001).
+      # Cố ý fail để CI không bao giờ "xanh giả" khi chưa cấu hình.
+      - name: Not configured
+        run: |
+          # Riêng repo mẫu (có workflow template-selftest) thì bỏ qua: repo mẫu không có code, đã có self-test riêng.
+          if [ -f .github/workflows/template-selftest.yml ]; then
+            echo "::notice::Repo mẫu engineering-template: job quality được kiểm bằng template-selftest.yml"
+            exit 0
+          fi
+          echo "::error::Job quality chưa được cấu hình. Điền lệnh theo CLAUDE.md §2."
+          exit 1

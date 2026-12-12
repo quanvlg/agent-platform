@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+> Engineering Constitution. Đây là repo mẫu, trung lập ngôn ngữ. Mục nào ghi `[TBD]` thì phải xác minh từ repo thật hoặc hỏi Human Owner. Không tự điền.
+
+## 1. Thứ tự ưu tiên
+
+1. **Yêu cầu và phê duyệt rõ ràng của Human Owner.** Đây là quyền cao nhất.
+2. Các giới hạn an toàn mặc định cho agent (`docs/SECURITY.md` §0). Agent không được tự vượt. Chỉ Owner quyết định vượt, theo đúng quy trình ở §0.
+3. Quy tắc riêng của thư mục (ví dụ `CLAUDE.md` trong thư mục con).
+4. File này và `AGENTS.md`.
+5. `TECHNICAL_BASELINE.md`, `QUALITY_GATES.md`, `docs/TEST_STRATEGY.md`.
+
+Human Owner quyết định cuối cùng về scope, kiến trúc, bảo mật, quyền truy cập, merge và release production.
+Khi các nguồn cấp dưới mâu thuẫn nhau, hoặc mâu thuẫn với yêu cầu của Owner: dừng phần việc bị ảnh hưởng, báo rõ xung đột và hỏi Owner. Không tự chọn cách hiểu cho tiện.
+
+## 2. Commands
+
+Đây là nguồn duy nhất cho các lệnh. Chỉ điền sau khi đã xác minh từ package scripts, build config hoặc tài liệu chính thức, và điền trong cùng PR với thay đổi tạo ra lệnh đó. Không đoán.
+
+| Mục đích | Lệnh |
+|---|---|
+| Install | `[TBD]` |
+| Run local | `[TBD]` |
+| Lint / format | `[TBD]` |
+| Typecheck | `[TBD]` |
+| Unit tests (toàn bộ) | `[TBD]` |
+| Chạy một test đơn lẻ | `[TBD]` |
+| Integration tests | `[TBD]` |
+| Build | `[TBD]` |
+| Smoke / E2E | `[TBD]` |
+| Kiểm tra tiến độ | `bash scripts/check-progress.sh` |
+
+Khi điền xong, thay bước placeholder trong `.github/workflows/ci.yml` (job `quality`) bằng chính các lệnh này.
+
+## 3. Bản đồ quy tắc (mỗi chủ đề chỉ có một nguồn)
+
+| Chủ đề | Nguồn |
+|---|---|
+| Vai trò agent, phạm vi sửa, Git/branch/commit/PR | `AGENTS.md` |
+| Chuẩn code, config, log, lỗi, I/O, kiến trúc, utils | `TECHNICAL_BASELINE.md` |
+| Gate theo rủi ro, Definition of Done, kích thước PR, test integrity | `QUALITY_GATES.md` |
+| Tầng test, thiết kế test, bug → test đỏ trước, bug hunt (bug-hunter) | `docs/TEST_STRATEGY.md` |
+| Secret, quyền, thao tác phá hủy, dữ liệu nhạy cảm | `docs/SECURITY.md` |
+| Scope, MVP, ràng buộc | `docs/PROJECT.md` |
+| Kiến trúc đã xác minh, ADR, rollback | `docs/ARCHITECTURE.md` |
+| Thuật ngữ, quy tắc nghiệp vụ, trạng thái | `docs/DOMAIN.md` |
+| Theo dõi tiến độ, vòng đời task | `PROGRESS.md`, `docs/tasks/README.md` |
+
+## 4. Zero fabrication
+
+- Kiểm tra repo, source, cấu hình, test và tài liệu trước khi kết luận. Không suy luận chỉ từ tên file.
+- Không bịa file, symbol, API, schema, biến môi trường, port, lệnh hay hành vi của thư viện.
+- Ghi rõ thông tin nào là `Verified`, `Assumption`, hay `[TBD - Cần xác nhận]`. Khi khẳng định hành vi của code, dẫn `file:line`.
+- Chưa chạy test, build, deploy thì không nói là đã chạy. Ghi riêng trạng thái pass, fail, skipped và chưa chạy.
+- Thiếu dữ liệu mà dữ liệu đó có thể làm thay đổi thiết kế hoặc tính đúng đắn: hỏi Owner trước.
+
+## 5. Chất lượng hơn tốc độ, diff tối thiểu
+
+- Ưu tiên theo thứ tự: đúng → dễ hiểu → dễ test → dễ vận hành → dễ bảo trì.
+- YAGNI: không thêm abstraction, layer, framework, dependency, service hay agent chỉ vì "có thể cần sau này". Không tối ưu khi chưa có số liệu.
+- Đọc luồng hiện tại trước khi sửa. Diff nhỏ, đúng phạm vi. Không refactor hay format lại phần không liên quan. Theo style đang có.
+- Không tạo file, helper hay wrapper chỉ để chuyển tiếp một lệnh đơn giản. Không để lại dead code, debug artifact, hay TODO thiếu task ID.
+- **Dừng sửa mù:** cùng một hướng mà đã thử 2 lần vẫn thất bại thì dừng. Thu thập bằng chứng, tìm root cause, đề xuất hướng khác hoặc hỏi Owner. Không thử ngẫu nhiên.
+
+## 6. Quy trình làm task
+
+Mỗi task không tầm thường phải có file `docs/tasks/TASK-NNN.md` (Goal, Scope, AC kiểm chứng được, kế hoạch verification, rủi ro). Chia thành lát cắt nhỏ, mỗi lát review được độc lập.
+
+1. **Inspect:** `git status`, đọc task, tài liệu và code liên quan. Dùng `/start-task`.
+2. **Clarify:** ghi assumption và `[TBD]` vào task file. Hỏi những gì ảnh hưởng thiết kế.
+3. **Plan:** nêu file/module sẽ sửa và cách kiểm chứng. Task **High risk** (`QUALITY_GATES.md` §2): dùng plan mode và chờ Owner duyệt.
+4. **Implement:** thay đổi nhỏ nhất để đạt AC.
+5. **Test:** viết hoặc cập nhật test, chạy lệnh ở §2. Task bug: test tái hiện phải đỏ trước khi sửa.
+6. **Review:** tự xem lại diff. Task Medium/High: review độc lập (`/review-task` hoặc subagent khác).
+7. **Report:** dùng `/finish-task` để điền Handoff và cập nhật `PROGRESS.md`.
+
+Task rủi ro thấp được gộp bước, nhưng không được bỏ bước kiểm chứng và báo cáo.
+
+## 7. Toàn vẹn test
+
+Không xóa, skip hay nới test, và không mock chính hành vi đang cần kiểm chứng, để CI xanh. Chi tiết và ngoại lệ: `QUALITY_GATES.md` §4.
+
+## 8. An toàn Git và production
+
+Không tự force-push, rewrite history đã push, xóa dữ liệu, merge, deploy production hay commit secret. Chỉ commit/push khi được yêu cầu.
+Quy trình Git: `AGENTS.md` §5. Thao tác cần Owner phê duyệt: `docs/SECURITY.md` §0.
+
+## 9. Hoàn thành
+
+Báo cáo theo mục **Handoff** trong task file (`templates/TASK.md`). Chỉ đặt `Done` khi đạt Definition of Done (`QUALITY_GATES.md` §3). Ngoại lệ phải được Owner chấp nhận và ghi lại.

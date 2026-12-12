@@ -1,0 +1,39 @@
+# Tasks — vòng đời và quy tắc
+
+## Tạo task
+
+1. Copy `templates/TASK.md` thành `docs/tasks/TASK-NNN.md`, với `NNN` là số tiếp theo, đủ 3 chữ số. Hoặc dùng `/start-task <mô tả>`.
+2. Điền bảng metadata ở đầu file, Goal, Scope và Acceptance criteria.
+3. Thêm một dòng tương ứng vào bảng §3 của `PROGRESS.md`.
+
+## Trạng thái
+
+```
+Not Started → Ready → In Progress → In Review → Done
+                         ↓   ↑
+                        Blocked
+```
+
+| Status | Điều kiện để vào trạng thái |
+|---|---|
+| Ready | Đạt gate G0: Goal, Scope, AC kiểm chứng được, mức Risk đã xác định |
+| In Progress | Có owner, có branch |
+| Blocked | Ghi lý do và next action vào task file và vào `PROGRESS.md` §5 |
+| In Review | Đã mở PR, mục Handoff đã điền |
+| Done | Đạt Definition of Done (`QUALITY_GATES.md` §3), mọi AC đã tick. AI không tự đặt Done khi task còn cần Human duyệt |
+
+## Quy tắc cập nhật
+
+- Cập nhật trong cùng PR với code: task file + dòng của task trong `PROGRESS.md`.
+- Cập nhật khi task đổi trạng thái, phát sinh blocker, có quyết định mới hoặc có kết quả kiểm chứng mới. Không ghi nhật ký từng thao tác nhỏ: chi tiết đã có trong commit, PR và CI.
+- Mục Handoff phải đủ để một phiên AI mới, hoặc một người khác, đọc xong là làm tiếp được mà không cần hỏi lại.
+- Không đổi số ID và không tái sử dụng ID. Task bị hủy thì ghi rõ trong Handoff rồi đặt `Done` kèm ghi chú "Cancelled", hoặc xóa task theo quyết định của Owner.
+- Trước khi push, chạy `bash scripts/check-progress.sh`. CI job `docs` cũng chạy script này.
+
+## Script kiểm tra những gì
+
+- Tên file đúng dạng `TASK-NNN.md`, và trường `ID` trong file khớp với tên file.
+- `Status` là một giá trị hợp lệ.
+- Có đủ các mục `## Goal`, `## Acceptance criteria`, `## Verification`, `## Handoff`.
+- Task `Done` thì không còn AC nào chưa tick.
+- Mỗi task file có đúng một dòng trong `PROGRESS.md` với Status khớp, và ngược lại mỗi dòng trong `PROGRESS.md` đều có task file.

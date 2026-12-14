@@ -41,8 +41,8 @@ Test phải kiểm tra observable behavior, không khóa chặt implementation d
 ## 5. Commands and environment
 
 - Commands: chỉ có một nguồn là `CLAUDE.md` §2. Không ghi lặp lại ở đây.
-- Môi trường test (DB, service phụ, dữ liệu seed): [TBD]
-- Cách cô lập test integration (container, fake, sandbox): [TBD]
+- Môi trường test: không có DB hay service phụ. Test script chạy bằng bats 1.13.0 (`npx`), với `gh` giả (`tests/ai/fixtures/gh`) giữ trạng thái trong `$BATS_TEST_TMPDIR`.
+- Cách cô lập test integration: `gh` giả chỉ nhận đúng các endpoint REST mà script dùng; endpoint lạ thì thoát 99 để test lộ lỗi. Hành vi thật của GitHub API (tạo ref ngoài `heads/`, secret environment trong reusable workflow, OIDC) **không** mô phỏng được: kiểm bằng kịch bản thủ công trên repo thử (TASK-003 Verification).
 
 ## 6. CI policy
 
@@ -60,7 +60,7 @@ Coverage là tín hiệu, không phải mục tiêu duy nhất.
 - Error handling và recovery.
 - Regression-prone workflows.
 
-Coverage threshold: [TBD - chỉ đặt sau khi hiểu codebase và rủi ro].
+Coverage threshold: repo này không đo coverage cho bash; mỗi quy tắc trong `DOMAIN.md` phải có ít nhất một test bats. Repo sản phẩm: độ phủ dòng thay đổi ≥ 85% (`diff-cover` trong `product-ci.yml`), mutation testing từ GĐ6.
 
 ## 8. Release verification
 

@@ -21,48 +21,57 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 
 ## Scope and classification
 
-- Data types: [TBD]
-- Sensitive assets: [TBD]
-- Applicable legal/contractual requirements: [TBD]
+- Data types: mã nguồn, issue, log CI, sổ cái chi phí. Tất cả đều công khai vì repo public. Không xử lý dữ liệu cá nhân.
+- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, tốn tiền).
+- Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận ở TASK-001. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
 
 ## Threat register
 
 | Threat | Asset/impact | Likelihood | Control | Owner |
 |---|---|---|---|---|
-| Credential leakage | [TBD] | [TBD] | Secret manager/env injection, rotation | [TBD] |
-| Unauthorized access | [TBD] | [TBD] | Authentication + least privilege | [TBD] |
-| Data exposure | [TBD] | [TBD] | Minimize, access control, encryption as required | [TBD] |
-| Malicious input | [TBD] | [TBD] | Validate at trust boundaries | [TBD] |
-| Destructive operation | [TBD] | [TBD] | Approval, backup, recovery | [TBD] |
+| Credential leakage | App key, Tailscale OAuth, key model | Trung bình (repo public, log công khai) | Secret chỉ nằm trong environment; `verify` không có environment; `persist-credentials: false`; token App thu quyền theo job (`permission-*`); key model có hạn mức chi | Owner |
+| Unauthorized access | Kích hoạt AI, tốn chi phí | Cao (ai cũng mở issue được) | Kiểm quyền write của người gắn nhãn qua API; chỉ nhận issue do OWNER viết; `AI_ENABLED` | Owner |
+| Data exposure | Transcript, prompt | Trung bình | Không upload transcript đầy đủ; artifact giữ 3 ngày | Owner |
+| Malicious input (prompt injection, template injection) | Workflow, quyền ghi | Cao | Không nội suy `github.event.*` vào `run:` (zizmor kiểm); hash body issue lúc gắn nhãn; agent không đọc comment; allowlist đường dẫn ở `publish` (GĐ3+) | Owner |
+| Supply chain (action, deps) | Mọi job | Trung bình | Action pin theo SHA; Dependabot với cooldown 7 ngày; `pnpm install --ignore-scripts`; lockfile frozen | Owner |
+| Platform bị đổi phiên bản | Script chạy với quyền ghi | Thấp | Caller pin SHA; gate đối chiếu `platform_ref` với `job_workflow_sha` (OIDC) | Owner |
+| Kẹt hàng đợi / chạy chồng | Chi phí, trạng thái sai | Trung bình | Khoá ref nguyên tử; `finalize` với `if: always()`; `janitor` 15 phút/lần | Owner |
+| Destructive operation | Nhánh `main` | Thấp | Ruleset: bắt buộc PR + `ci-gate`, cấm force-push/xoá, không có bypass; App không có quyền Workflows | Owner |
 
 ## Secrets
 
 - Không hardcode hoặc commit secrets.
 - Không đưa secrets vào log, prompt, Issue, PR hoặc tài liệu.
 - Cấp quyền tối thiểu; tách credential theo môi trường khi cần.
-- Xác định rotation/revocation process: [TBD].
+- Rotation/revocation: **dừng khẩn cấp** gồm ba bước: đặt biến repo `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI. Xoay key định kỳ: [TBD - Owner chốt chu kỳ].
+
+| Secret | Nơi lưu | Job dùng |
+|---|---|---|
+| `APP_CLIENT_ID`, `APP_PRIVATE_KEY` | environment `ai-publish` (repo sản phẩm) | gate, publish, finalize, janitor |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | environment `ai-agent` | agent |
+| `OMNIROUTE_CI_KEY` (từ GĐ3) | environment `ai-agent` | agent |
 
 ## Access control
 
-- Authentication method: [TBD]
-- Roles/permissions: [TBD]
-- Service/agent permissions: [TBD]
-- Human approval required for: production, destructive actions, access changes, sensitive migrations.
+- Authentication method: GitHub App installation token (ngắn hạn, thu hồi khi job kết thúc); OIDC của Actions để đối chiếu SHA platform; Tailscale OAuth tạo node ephemeral.
+- Roles/permissions: GitHub App có Contents RW, Pull requests RW, Issues RW, **Actions R** (janitor đọc trạng thái run), Metadata R; **không** có Workflows. Mỗi job xin token với quyền hẹp hơn quyền của App.
+- Service/agent permissions: ACL của tailnet chỉ cho `tag:ci` tới đúng `omniroute:port`. Claude không có shell và không đọc cấu hình trong workspace (GĐ3+, `DESIGN_v2.md` "Chạy Claude an toàn").
+- Human approval required for: production, destructive actions, access changes, sensitive migrations; merge mọi PR; duyệt mọi SPEC.
 
 ## Data protection
 
-- Data minimization: [TBD]
-- Retention/deletion: [TBD]
-- Encryption requirements: [TBD]
-- Backup/recovery: [TBD]
-- Production data in development: [TBD]
+- Data minimization: sổ cái chỉ ghi số liệu run, không ghi nội dung prompt.
+- Retention/deletion: artifact 3 ngày; sổ cái giữ vô thời hạn.
+- Encryption requirements: không có yêu cầu riêng ngoài mặc định của GitHub và Tailscale.
+- Backup/recovery: không cần; mất sổ cái chỉ mất số liệu.
+- Production data in development: không áp dụng.
 
 ## Logging and audit
 
 - Mask secrets and sensitive fields.
 - Do not log full payloads by default.
-- Audit sensitive actions where required.
-- Log retention/access: [TBD].
+- Audit sensitive actions where required: mỗi run có comment trên issue khi thất bại, và một dòng sổ cái.
+- Log retention/access: theo mặc định của GitHub Actions; repo public nên ai cũng đọc được.
 
 ## Production safety
 
@@ -77,6 +86,6 @@ Before destructive or production action:
 
 | Requirement | Applies? | Evidence / owner |
 |---|---|---|
-| Personal data | [TBD] | [TBD] |
-| Sector-specific regulation | [TBD] | [TBD] |
-| Contractual obligations | [TBD] | [TBD] |
+| Personal data | Không (Assumption) | Repo public, không xử lý dữ liệu cá nhân; chờ Owner xác nhận |
+| Sector-specific regulation | Không | — |
+| Contractual obligations | [TBD] | Điều khoản dùng model qua OmniRoute; Owner xác nhận |

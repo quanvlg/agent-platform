@@ -1,0 +1,23 @@
+# Giao task cho AI bằng nhãn ai:plan / ai:build. Logic nằm ở agent-platform (pin theo SHA).
+# Cần: biến repo AI_ENABLED, OMNIROUTE_HEALTH_URL; environment ai-agent và ai-publish (xem README platform).
+name: agent
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  agent:
+    # Lọc sớm để nhãn khác (kể cả ai:running do chính workflow gắn) không tốn run.
+    if: github.event.label.name == 'ai:plan' || github.event.label.name == 'ai:build'
+    permissions:
+      contents: read
+      id-token: write
+    uses: __GH_OWNER__/agent-platform/.github/workflows/agent.yml@__PLATFORM_SHA__
+    with:
+      platform_repository: __GH_OWNER__/agent-platform
+      platform_ref: __PLATFORM_SHA__
+      ai_enabled: ${{ vars.AI_ENABLED }}
+      omniroute_health_url: ${{ vars.OMNIROUTE_HEALTH_URL }}

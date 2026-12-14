@@ -1,0 +1,77 @@
+#!/usr/bin/env bats
+# scripts/ai/finalize.sh: nhả khoá, gắn nhãn kết quả, ghi sổ cái.
+
+load helper
+
+setup() {
+  setup_fake_github
+  export NOW=1796083200 RUN_ID=111 ISSUE_NUMBER=7 MODE=plan
+  export RUN_URL="https://github.com/o/r/actions/runs/111" REASON=""
+  seed_lock 111 7 1796083000 3000
+  echo ai:running > "$FAKE_GH_STATE/labels/7"
+  L="$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl"
+}
+
+@test "success: nhả khoá, ai:done, không comment, ghi sổ cái" {
+  export RESULT=success
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+  lacks_label 7 ai:running
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+  [ "$(jq -r .result "$L")" = "success" ]
+  [ "$(jq -r .task "$L")" = "7" ]
+  [ "$(jq -r .mode "$L")" = "plan" ]
+  [ "$(jq -r .duration_s "$L")" = "200" ]
+}
+
+@test "failure: ai:failed và comment có lý do + link run" {
+  export RESULT=failure REASON="verify: failure"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+  lacks_label 7 ai:running
+  grep -q "verify: failure" "$FAKE_GH_STATE/comments/7"
+  grep -q "$RUN_URL" "$FAKE_GH_STATE/comments/7"
+  [ "$(jq -r .result "$L")" = "failure" ]
+}
+
+@test "cancelled được tính là failed" {
+  export RESULT=cancelled REASON="agent: cancelled"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}
+
+@test "khoá thuộc run khác: không xoá, vẫn gắn nhãn, thoát 1" {
+  seed_lock 999 3 500 3000
+  export RESULT=success
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+}
+
+@test "gắn nhãn lỗi: khoá vẫn được nhả trước, thoát 1" {
+  export RESULT=success FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}
+
+@test "sổ cái lỗi: chỉ cảnh báo, thoát 0" {
+  export RESULT=success FAKE_GH_FAIL="PUT repos/o/r/contents/ledger/2026-12.jsonl=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  [[ "$output" == *"sổ cái"* ]]
+}
+
+@test "RESULT không hợp lệ: thoát 2, không đụng gì" {
+  export RESULT=maybe
+  run "$AI/finalize.sh"
+  [ "$status" -eq 2 ]
+  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}

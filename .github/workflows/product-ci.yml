@@ -1,0 +1,211 @@
+# Reusable CI cho repo sản phẩm (monorepo TypeScript + Python).
+# Job tổng hợp `ci-gate` là check bắt buộc duy nhất trong ruleset.
+# Không lọc theo đường dẫn: mọi PR đều chạy đủ.
+name: ci
+
+on:
+  workflow_call:
+    inputs:
+      platform_repository:
+        description: owner/agent-platform
+        type: string
+        required: true
+      platform_ref:
+        description: SHA của platform, phải trùng SHA ở dòng `uses:` của caller.
+        type: string
+        required: true
+      diff_cover_threshold:
+        type: number
+        default: 85
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: repo
+
+jobs:
+  ts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      present: ${{ steps.setup.outputs.has-ts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+      - id: setup
+        uses: ./platform/.github/actions/setup
+        with:
+          working-directory: repo
+      - if: steps.setup.outputs.has-ts == 'true'
+        run: pnpm run format:check
+      - if: steps.setup.outputs.has-ts == 'true'
+        run: pnpm run lint
+      - if: steps.setup.outputs.has-ts == 'true'
+        run: pnpm run typecheck
+      - if: steps.setup.outputs.has-ts == 'true'
+        name: Unit test + coverage (không gồm tests/acceptance)
+        run: pnpm run test:coverage
+      - if: steps.setup.outputs.has-ts == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-ts
+          path: repo/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 3
+
+  py:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      present: ${{ steps.setup.outputs.has-py }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+      - id: setup
+        uses: ./platform/.github/actions/setup
+        with:
+          working-directory: repo
+      - if: steps.setup.outputs.has-py == 'true'
+        run: uv run --frozen ruff format --check
+      - if: steps.setup.outputs.has-py == 'true'
+        run: uv run --frozen ruff check
+      - if: steps.setup.outputs.has-py == 'true'
+        run: uv run --frozen pyright
+      - if: steps.setup.outputs.has-py == 'true'
+        name: Unit test + coverage (không gồm tests/acceptance)
+        run: uv run --frozen pytest --ignore=tests/acceptance --cov --cov-report=xml:coverage.xml
+      - if: steps.setup.outputs.has-py == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-py
+          path: repo/coverage.xml
+          if-no-files-found: error
+          retention-days: 3
+
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+      - uses: ./platform/.github/actions/setup
+        with:
+          working-directory: repo
+      - name: Test chấp nhận theo trạng thái SPEC
+        run: ../platform/scripts/ci/acceptance.sh
+
+  coverage:
+    if: github.event_name == 'pull_request'
+    needs: [ts, py]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: cov
+          merge-multiple: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: diff-cover trên dòng thay đổi
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          THRESHOLD: ${{ inputs.diff_cover_threshold }}
+        run: |
+          set -euo pipefail
+          reports=()
+          [[ -f ../cov/coverage.xml ]] && reports+=(../cov/coverage.xml)
+          [[ -f ../cov/lcov.info ]] && reports+=(../cov/lcov.info)
+          if (( ${#reports[@]} == 0 )); then
+            echo "::error::Không có báo cáo coverage nào" >&2
+            exit 1
+          fi
+          uvx --from 'diff-cover>=12,<13' diff-cover "${reports[@]}" \
+            --compare-branch="origin/${BASE_REF}" \
+            --fail-under="${THRESHOLD}" \
+            --markdown-report=../diff-cover.md
+          cat ../diff-cover.md >> "$GITHUB_STEP_SUMMARY"
+
+  zizmor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: repo/.github
+          advanced-security: false
+
+  ci-gate:
+    if: always()
+    needs: [ts, py, acceptance, coverage, zizmor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Tổng hợp kết quả
+        working-directory: .
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          TS_PRESENT: ${{ needs.ts.outputs.present }}
+          PY_PRESENT: ${{ needs.py.outputs.present }}
+        run: |
+          set -euo pipefail
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # coverage chỉ được phép 'skipped' khi không phải PR (push lên main).
+          bad=$(echo "$RESULTS" | jq -r --arg ev "$GITHUB_EVENT_NAME" '
+            to_entries[]
+            | select(.value.result != "success")
+            | select(not(.key == "coverage" and .value.result == "skipped" and $ev != "pull_request"))
+            | .key')
+          if [[ -n "$bad" ]]; then
+            echo "::error::Job không đạt: $bad" >&2
+            exit 1
+          fi
+          if [[ "$TS_PRESENT" != "true" && "$PY_PRESENT" != "true" ]]; then
+            echo "::error::Không thấy package.json lẫn pyproject.toml" >&2
+            exit 1
+          fi

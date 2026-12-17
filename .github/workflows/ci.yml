@@ -52,7 +52,20 @@ jobs:
           persist-credentials: false
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          inputs: .github bootstrap/product/.github
+          inputs: .github
+          version: 1.33.1
+          advanced-security: false
+      # Mẫu còn placeholder nên zizmor không quét trực tiếp được: sinh ra như repo sản phẩm rồi quét.
+      - name: Sinh mẫu repo sản phẩm
+        run: |
+          set -euo pipefail
+          git init -q rendered
+          bash scripts/admin/bootstrap_product.sh "$GITHUB_REPOSITORY_OWNER" "$GITHUB_SHA" rendered
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: rendered/.github
+          version: 1.33.1
+          online-audits: false # SHA của PR là merge commit tạm, quét online sẽ báo sai
           advanced-security: false
 
   ci-gate:

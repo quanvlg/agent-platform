@@ -24,7 +24,7 @@ src="$(cd "$(dirname "$0")/../../bootstrap/product" && pwd)"
 skipped=()
 while IFS= read -r -d '' f; do
   rel="${f#"$src"/}"
-  [[ "$rel" == "ruleset.json" ]] && continue
+  [[ "$rel" == ruleset*.json ]] && continue
   target="$dest/$rel"
   if [[ -e "$target" ]]; then
     skipped+=("$rel")

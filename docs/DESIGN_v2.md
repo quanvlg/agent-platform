@@ -90,7 +90,7 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 - Chỉ cho phép đường dẫn đã duyệt theo chế độ. Plan chỉ ghi SPEC và test chấp nhận của issue đích. Build từ chối patch của Worker chạm vào `spec/**`, script cài đặt hay cấu hình chạy test.
 - **Mặc định cấm** sửa các đường dẫn sau: `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `scripts/ai/**`, `ai/**`, `.tool-versions`, `CODEOWNERS`, `tests/acceptance/**` (khi build), lockfile trong MVP.
 - Từ chối: symlink, submodule, đổi quyền thực thi, file binary, patch vượt giới hạn cỡ đã duyệt.
-- Ruleset trên `main`: bắt buộc PR, bắt buộc check `ci-gate`, bắt buộc code owner duyệt, không có bypass actor (kể cả App). Không dựa vào rule giới hạn đường dẫn của ruleset.
+- Ruleset trên `main`: bắt buộc PR, bắt buộc check `ci-gate`, bắt buộc code owner duyệt. Tách hai ruleset: PR và `ci-gate` không ai bypass được. Riêng lượt duyệt, Owner (vai admin) bypass được qua PR, App thì không. Không dựa vào rule giới hạn đường dẫn của ruleset.
 
 ### Đầu vào không tin cậy
 - Chỉ nhận trigger khi người gắn nhãn có quyền write, maintain hoặc admin, kiểm qua API.

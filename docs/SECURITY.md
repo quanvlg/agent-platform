@@ -36,7 +36,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 | Supply chain (action, deps) | Mọi job | Trung bình | Action pin theo SHA; Dependabot với cooldown 7 ngày; `pnpm install --ignore-scripts`; lockfile frozen | Owner |
 | Platform bị đổi phiên bản | Script chạy với quyền ghi | Thấp | Caller pin SHA; gate đối chiếu `platform_ref` với `job_workflow_sha` (OIDC) | Owner |
 | Kẹt hàng đợi / chạy chồng | Chi phí, trạng thái sai | Trung bình | Khoá ref nguyên tử; `finalize` với `if: always()`; `janitor` 15 phút/lần | Owner |
-| Destructive operation | Nhánh `main` | Thấp | Ruleset: bắt buộc PR + `ci-gate`, cấm force-push/xoá, không có bypass; App không có quyền Workflows | Owner |
+| Destructive operation | Nhánh `main` | Thấp | Ruleset: bắt buộc PR + `ci-gate`, cấm force-push/xoá, không ai bypass; trên repo sản phẩm, lượt duyệt của code owner chỉ admin bypass được và chỉ qua PR; App không có quyền Workflows | Owner |
 
 ## Secrets
 

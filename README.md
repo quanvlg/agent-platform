@@ -80,7 +80,7 @@ Chạy trên repo sản phẩm thử. Ghi kết quả vào Handoff của task t�
 
 ## Lưu ý về ruleset
 
-Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không cho tác giả tự duyệt PR của mình, nên PR do Owner tự mở sẽ không merge được; PR do App mở thì không bị ảnh hưởng. Repo platform chỉ bắt buộc PR và `ci-gate`. Quyết định còn mở: `PROGRESS.md` §5 R-01.
+Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không cho tác giả tự duyệt PR của mình, nên Owner (vai admin) được bypass riêng lượt duyệt khi merge PR do mình mở. PR và `ci-gate` nằm ở ruleset khác, không ai bypass được. PR do App mở vẫn cần Owner duyệt. Repo platform chỉ bắt buộc PR và `ci-gate`.
 
 ## Vòng làm việc hằng ngày
 

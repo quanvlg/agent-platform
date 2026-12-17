@@ -2,87 +2,108 @@
 
 ## Status
 
-- Status: Draft
-- Last verified: [TBD]
-- Repository baseline: [TBD]
+- Status: Draft. Mã cho GĐ1–GĐ2 đã viết; **chưa chạy trên GitHub** vì repo chưa được push.
+- Last verified: 2026-12-13, chỉ ở local: shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
+- Repository baseline: commit `095219d` cộng các thay đổi chưa commit của TASK-002/003.
 
-Chỉ ghi kiến trúc đã xác minh. Không biến đề xuất hoặc giả định thành mô tả thực tế.
+Mục nào chưa kiểm trên GitHub thì ghi rõ `Assumption`.
 
 ## Context and components
 
-- Users/actors: [TBD]
-- Runtime components: [TBD]
-- External systems: [TBD]
-- Data stores: [TBD]
+- Users/actors: Owner (người duy nhất); GitHub App của agent (ghi issue, ref, nhánh, PR); Claude Code và model khác hãng (từ GĐ3).
+- Runtime components: GitHub Actions trong repo sản phẩm, gọi reusable workflow của repo này, pin theo SHA.
+- External systems: GitHub (Issues, Actions, Rulesets, OIDC), OmniRoute (cổng gọi model), Tailscale (tailnet riêng tới OmniRoute).
+- Data stores: chỉ có git. Khoá nằm ở ref `refs/locks/ai`; sổ cái ở nhánh `ledger`, mỗi tháng một file `ledger/YYYY-MM.jsonl`.
 
 ```mermaid
 graph TD
-    Actor["Actor / User"]
-    System["System boundary — components TBD"]
-    External["External dependency — TBD"]
-    Actor --> System
-    System --> External
+    Owner["Owner"] -->|"issue + nhãn ai:plan/ai:build"| Product["Repo sản phẩm<br/>caller workflows"]
+    Product -->|"uses: …@SHA"| Platform["agent-platform<br/>agent.yml · janitor.yml · product-ci.yml"]
+    Platform -->|"App token: ref khoá, nhãn, sổ cái"| GitHub["GitHub API"]
+    Platform -->|"tailnet tag:ci"| Omni["OmniRoute"]
+    Omni --> Models["Model các hãng"]
 ```
-
-Sơ đồ placeholder; thay bằng thành phần thực tế sau khi kiểm tra repository và yêu cầu.
 
 ## Main workflow
 
+GĐ2 (hiện tại): agent, verify và publish còn là job giả.
+
 ```mermaid
 sequenceDiagram
-    actor User
-    participant App as Application (TBD)
-    participant Dependency as Dependency (TBD)
-    User->>App: Request (TBD)
-    App->>Dependency: Operation (TBD)
-    Dependency-->>App: Result (TBD)
-    App-->>User: Response (TBD)
+    actor Owner
+    participant Gate as gate (ai-publish)
+    participant Agent as agent (ai-agent)
+    participant Verify as verify (không secret)
+    participant Publish as publish (ai-publish)
+    participant Fin as finalize (always)
+    Owner->>Gate: gắn nhãn ai:plan
+    Gate->>Gate: OIDC: platform_ref == job_workflow_sha
+    Gate->>Gate: AI_ENABLED, quyền write, issue do OWNER viết, hash body
+    Gate->>Gate: tạo refs/locks/ai (422 = bận → comment, gỡ nhãn)
+    Gate->>Agent: ai:running
+    Agent->>Agent: vào tailnet, preflight OmniRoute
+    Agent->>Verify: artifact patch (GĐ2: rỗng)
+    Verify->>Publish: OK
+    Publish->>Fin: (GĐ2: chưa tạo PR)
+    Fin->>Fin: nhả khoá → ai:done / ai:failed → sổ cái
 ```
 
 ## Module boundaries
 
 | Module | Responsibility | Public contract | Dependencies |
 |---|---|---|---|
-| [TBD] | [TBD] | [TBD] | [TBD] |
+| `scripts/ai/lock.sh` | Khoá toàn cục bằng ref git | `acquire` / `inspect` / `release` / `release-stale`; mã thoát 0/1/2/3/4/5 ghi ở đầu file | `common.sh`, `gh`, `jq` |
+| `scripts/ai/gate.sh` | Kiểm điều kiện, lấy khoá, đổi nhãn | env vào → `$GITHUB_OUTPUT`: `proceed`, `locked`, `mode`, `body_sha256` | `lock.sh` |
+| `scripts/ai/finalize.sh` | Nhả khoá, gắn nhãn kết quả, ghi sổ cái | env `RESULT` ∈ success/failure/cancelled | `lock.sh`, `ledger.sh` |
+| `scripts/ai/ledger.sh` | Thêm một dòng JSON vào sổ cái | `ledger.sh '<json>'`, thử lại tối đa 3 lần | contents API |
+| `scripts/ai/janitor.sh` | Dọn khoá quá hạn và issue kẹt | không tham số | `lock.sh` |
+| `scripts/ci/acceptance.sh` | Test chấp nhận theo `status:` của SPEC | `approved` → phải đỏ; `done` → phải xanh | vitest, pytest |
+| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`, `omniroute_health_url` | các script trên |
+| `.github/workflows/janitor.yml` | Dọn định kỳ (reusable) | inputs `platform_repository`, `platform_ref` | `janitor.sh` |
+| `.github/workflows/product-ci.yml` | CI cho repo sản phẩm (reusable), job `ci-gate` | inputs `platform_*`, `diff_cover_threshold` | `.github/actions/setup` |
+| `bootstrap/` | File chép sang repo sản phẩm; ruleset | `scripts/admin/bootstrap_product.sh`, `apply_ruleset.sh` | — |
 
 ## Data and state
 
-- Source of truth: [TBD]
-- Persistent data: [TBD]
-- Ephemeral state/cache: [TBD]
-- Retention/backup: [TBD]
-- State transitions: See `DOMAIN.md`.
+- Source of truth: GitHub. Trạng thái task là nhãn của issue; khoá là ref.
+- Persistent data: sổ cái (nhánh `ledger`); metadata khoá `{run_id, issue, mode, started_at, ttl}` nằm trong message của commit mà ref trỏ tới.
+- Ephemeral state/cache: artifact `agent-output`, giữ 3 ngày.
+- Retention/backup: sổ cái nằm trong git, không có backup riêng.
+- State transitions: xem `DOMAIN.md`.
 
 ## Runtime and deployment
 
-- Language/framework: [TBD]
-- Runtime/OS/container: [TBD]
-- Environments: [TBD]
-- Deployment method: [TBD]
-- Observability: [TBD]
+- Language/framework: bash (chạy được từ 3.2), `gh`, `jq`; YAML của GitHub Actions.
+- Runtime/OS/container: `ubuntu-24.04` (GitHub-hosted).
+- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID` và `TS_OAUTH_SECRET` (từ GĐ3 thêm `OMNIROUTE_CI_KEY`). `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
+- Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot có thể làm việc bump).
+- Observability: log của Actions, comment trên issue, sổ cái.
 
 ## Failure handling
 
-- External timeout/retry: [TBD]
-- Duplicate execution/idempotency: [TBD]
-- Recovery strategy: [TBD]
+- External timeout/retry: preflight OmniRoute timeout 10 giây, không thử lại (thất bại nhanh). Sổ cái thử lại 3 lần. Mọi job có `timeout-minutes`.
+- Duplicate execution/idempotency: khoá nguyên tử (tạo ref trùng nhận 422). Caller lọc nhãn để `ai:running` không kích hoạt run mới.
+- Recovery strategy: `finalize` chạy với `if: always()`, nhả khoá trước rồi mới đổi nhãn. `janitor` chạy mỗi 15 phút, dọn khoá của run đã kết thúc hoặc quá TTL (50 phút), và dọn issue kẹt ở `ai:running`.
 
 ## Migration and rollback
 
-- Migration approach: [TBD]
-- Backup requirements: [TBD]
-- Rollback procedure: [TBD]
-- Approval owner: [TBD]
+- Migration approach: không có dữ liệu cần migrate.
+- Backup requirements: không có.
+- Rollback procedure: đưa SHA trong caller workflow về bản trước. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
+- Approval owner: Owner.
 
 ## Architecture decisions
 
 | ID | Decision | Alternatives | Reason | Date/approver |
 |---|---|---|---|---|
-| ADR-001 | [TBD] | [TBD] | [TBD] | [TBD] |
+| ADR-001 | Script bằng bash + `gh` + `jq`, test bằng bats với `gh` giả | Python, JS action | Không cần cài thêm gì trên runner; logic chủ yếu là gọi API | 2026-12-08, Owner (duyệt phương án) |
+| ADR-002 | Repo `agent-platform` riêng; repo sản phẩm gọi reusable workflow pin theo SHA, và đối chiếu SHA qua OIDC `job_workflow_sha` | Đặt mọi thứ trong repo sản phẩm | Agent không thể sửa script hay cấu hình của chính nó; một platform dùng được cho nhiều repo | 2026-12-08, Owner |
+| ADR-003 | Khoá là ref `refs/locks/ai`; metadata nằm trong message của một commit không có parent | `concurrency:` của Actions; ref trỏ thẳng tới blob | `concurrency:` âm thầm huỷ run đang chờ. Không chắc API cho ref trỏ tới blob, còn commit thì chắc chắn được | 2026-12-08 Owner duyệt khoá bằng ref; chi tiết commit: 2026-12-13, chờ Owner duyệt |
+| ADR-004 | Test chấp nhận được kiểm theo `status:` của SPEC (`approved` phải đỏ, `done` phải xanh) | Bỏ qua test chấp nhận ở PR spec | PR spec mang test đỏ mà vẫn phải qua được `ci-gate`; và chặn test xanh sẵn (không kiểm được gì) | 2026-12-13, chờ Owner duyệt |
+| ADR-005 | Secret nằm trong environment của repo sản phẩm; job reusable khai báo `environment:` để đọc, caller không truyền secret | `secrets: inherit`; truyền từng secret | Mỗi vùng tin cậy chỉ thấy secret của mình; job `verify` không có environment nên không có secret | 2026-12-08, Owner |
 
 ## Open questions
 
-- [TBD] Những thành phần nào thực sự cần tách service/module?
-- [TBD] Nguồn dữ liệu chuẩn là gì?
-- [TBD] Có cần queue/worker không? Bằng chứng nhu cầu?
-- [TBD] Cách deploy, backup và rollback?
+- Assumption, kiểm ở GĐ2: GitHub App token tạo được ref ngoài `refs/heads` / `refs/tags` (`refs/locks/ai`). Nếu không được, đặt `LOCK_REF=heads/locks/ai` và thêm ruleset chặn push vào nhánh đó.
+- Assumption, kiểm ở GĐ2: job reusable có `environment:` đọc được secret của environment trong repo sản phẩm.
+- Assumption, kiểm ở GĐ2: output đã ghi vào `$GITHUB_OUTPUT` vẫn được giữ khi step sau đó lỗi, để `finalize` thấy `locked=true`. Nếu không, `janitor` vẫn dọn được trong TTL.

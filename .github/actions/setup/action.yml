@@ -1,0 +1,76 @@
+name: setup
+description: >
+  Cài toolchain theo .tool-versions của repo sản phẩm (node, pnpm, python, uv)
+  rồi cài deps từ lockfile. Dùng chung cho ci, agent và verify để mọi nơi chạy
+  cùng một môi trường.
+
+inputs:
+  working-directory:
+    description: Thư mục checkout của repo sản phẩm.
+    required: true
+  install:
+    description: "true để cài deps từ lockfile; false chỉ cài toolchain."
+    default: "true"
+
+outputs:
+  has-ts:
+    description: Repo có package.json ở gốc.
+    value: ${{ steps.detect.outputs.has-ts }}
+  has-py:
+    description: Repo có pyproject.toml ở gốc.
+    value: ${{ steps.detect.outputs.has-py }}
+
+runs:
+  using: composite
+  steps:
+    - name: Đọc .tool-versions
+      id: detect
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        if [[ ! -f .tool-versions ]]; then
+          echo "::error::Thiếu .tool-versions ở gốc repo" >&2
+          exit 1
+        fi
+        get() { awk -v k="$1" '$1==k {print $2}' .tool-versions; }
+        {
+          echo "node=$(get nodejs)"
+          echo "pnpm=$(get pnpm)"
+          echo "python=$(get python)"
+          echo "uv=$(get uv)"
+          [[ -f package.json ]] && echo "has-ts=true" || echo "has-ts=false"
+          [[ -f pyproject.toml ]] && echo "has-py=true" || echo "has-py=false"
+        } >> "$GITHUB_OUTPUT"
+
+    - if: steps.detect.outputs.has-ts == 'true'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        version: ${{ steps.detect.outputs.pnpm }}
+
+    - if: steps.detect.outputs.has-ts == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ steps.detect.outputs.node }}
+        cache: pnpm
+        cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+
+    - if: steps.detect.outputs.has-py == 'true'
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: ${{ steps.detect.outputs.uv }}
+        python-version: ${{ steps.detect.outputs.python }}
+        enable-cache: true
+        cache-dependency-glob: ${{ inputs.working-directory }}/uv.lock
+
+    - if: inputs.install == 'true' && steps.detect.outputs.has-ts == 'true'
+      name: pnpm install (frozen, không chạy lifecycle script)
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: pnpm install --frozen-lockfile --ignore-scripts
+
+    - if: inputs.install == 'true' && steps.detect.outputs.has-py == 'true'
+      name: uv sync (frozen)
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: uv sync --frozen --all-packages --all-groups

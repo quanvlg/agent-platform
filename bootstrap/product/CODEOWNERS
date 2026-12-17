@@ -1,0 +1,15 @@
+# Đường dẫn nhạy cảm: agent không được sửa, người phải duyệt.
+*                    @__GH_OWNER__
+/.github/            @__GH_OWNER__
+/.claude/            @__GH_OWNER__
+/.mcp.json           @__GH_OWNER__
+/CLAUDE.md           @__GH_OWNER__
+/AGENTS.md           @__GH_OWNER__
+/CODEOWNERS          @__GH_OWNER__
+/.tool-versions      @__GH_OWNER__
+/spec/               @__GH_OWNER__
+/tests/acceptance/   @__GH_OWNER__
+/package.json        @__GH_OWNER__
+/pnpm-lock.yaml      @__GH_OWNER__
+/pyproject.toml      @__GH_OWNER__
+/uv.lock             @__GH_OWNER__

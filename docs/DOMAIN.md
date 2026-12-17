@@ -2,19 +2,31 @@
 
 ## Domain summary
 
-[TBD - Mô tả lĩnh vực, người dùng và nghiệp vụ cốt lõi.]
+Owner giao việc lập trình cho AI qua issue GitHub. Nhãn trên issue vừa là lệnh, vừa là trạng thái. Mỗi lúc chỉ một task chạy, giữ bằng một khoá. Mọi kết quả của AI đi qua cổng người (duyệt SPEC, merge PR) và cổng máy (`ci-gate`).
 
 ## Glossary
 
 | Term | Definition | Notes |
 |---|---|---|
-| [TBD] | [TBD] | [TBD] |
+| Task | Một issue được giao cho AI bằng nhãn | Số issue là ID của task trong sổ cái |
+| Platform | Repo `agent-platform` (repo này) | Repo sản phẩm gọi sang, pin theo SHA |
+| Repo sản phẩm | Repo mà AI viết code vào | Monorepo TypeScript + Python |
+| SPEC | `spec/<id>.md` trong repo sản phẩm, do Boss viết, Owner duyệt | Front-matter `status: approved \| done` |
+| AC | Tiêu chí chấp nhận đánh số trong SPEC | Mỗi AC ánh xạ tới test chấp nhận |
+| Test chấp nhận | `tests/acceptance/<id>/`, viết trước code, bị khoá khi build | Agent không được sửa |
+| Khoá | Ref `refs/locks/ai` | Tạo ref trùng nhận 422, nên khoá là nguyên tử |
+| Vùng tin cậy | `agent` / `verify` / `publish`: mỗi vùng là một job trên máy ảo riêng, với quyền riêng | `DESIGN_v2.md` "Ba vùng tin cậy" |
+| Sổ cái | `ledger/YYYY-MM.jsonl` trên nhánh `ledger` | Mỗi run một dòng |
+| Boss / Worker / Spec critic / Reviewer | Các vai của model | `DESIGN_v2.md` "Phân vai model" (từ GĐ3) |
 
 ## Core entities
 
 | Entity | Meaning | Important attributes | Relationships |
 |---|---|---|---|
-| [TBD] | [TBD] | [TBD] | [TBD] |
+| Task (issue) | Việc giao cho AI | number, nhãn, author_association, body (hash lúc gắn nhãn) | 0..1 khoá; nhiều dòng sổ cái |
+| Khoá | Quyền chạy độc quyền | `run_id`, `issue`, `mode`, `started_at`, `ttl` | Thuộc đúng 1 run |
+| Run | Một lần chạy `agent.yml` | `run_id`, kết quả các job | Giữ 0..1 khoá |
+| Dòng sổ cái | Kết quả một run | `ts, task, mode, run_id, result, reason, duration_s, role, model, tokens, cost_usd, rounds, verify_result, merged, manual_edit, reverted` | Thuộc 1 task |
 
 Không tự suy ra database schema từ bảng khái niệm này.
 
@@ -22,39 +34,65 @@ Không tự suy ra database schema từ bảng khái niệm này.
 
 | ID | Rule | Preconditions | Expected outcome | Example/test |
 |---|---|---|---|---|
-| BR-001 | [TBD] | [TBD] | [TBD] | [TBD] |
+| BR-001 | Chỉ nhãn `ai:plan` / `ai:build` kích hoạt task | — | Nhãn khác: không gọi API | `tests/ai/gate.bats` "nhãn khác" |
+| BR-002 | `AI_ENABLED` phải là `true` | — | Khác `true`: bỏ qua, không khoá | gate.bats "AI_ENABLED" |
+| BR-003 | Người gắn nhãn phải có quyền write, maintain hoặc admin | — | Quyền read/none: bỏ qua, không comment | gate.bats "quyền read" |
+| BR-004 | Chỉ nhận issue do OWNER viết | Qua BR-001..003 | Từ chối kèm comment, gỡ nhãn | gate.bats "không do OWNER" |
+| BR-005 | Mỗi lúc chỉ một task giữ khoá | — | Task thứ hai: comment "đang bận", gỡ nhãn kích hoạt | lock.bats, gate.bats "đang bận" |
+| BR-006 | Chỉ run giữ khoá được nhả khoá | — | Run khác: thoát 5, không xoá | lock.bats "release bởi run khác" |
+| BR-007 | Khoá đã lấy thì luôn được nhả: `finalize` nhả trước khi làm việc khác | `locked=true` | Nhãn hay sổ cái lỗi vẫn không giữ khoá | finalize.bats "gắn nhãn lỗi" |
+| BR-008 | Khoá quá hạn được janitor dọn | Run đã kết thúc hoặc không còn, hoặc `now > started_at + ttl` | Xoá ref, issue → `ai:failed` | janitor.bats |
+| BR-009 | Body issue được chốt hash lúc gắn nhãn | Qua gate | Output `body_sha256`; các bước sau chỉ dùng bản này | gate.bats "đường chính" |
+| BR-010 | Lỗi sổ cái không làm hỏng task | — | Chỉ cảnh báo | finalize.bats "sổ cái lỗi" |
+| BR-011 | SPEC `approved`: test chấp nhận phải đỏ; `done`: phải xanh | Có `tests/acceptance/<id>/` | Sai kỳ vọng thì `ci-gate` đỏ | `tests/ci/acceptance.bats` |
 
 ## State transitions
 
+Nhãn của issue (`ai:*`):
+
 | Entity | Current state | Event/condition | Next state | Actor |
 |---|---|---|---|---|
-| [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
+| Task | (không nhãn) / `ai:done` / `ai:failed` | Owner gắn `ai:plan` hoặc `ai:build` | `ai:plan` / `ai:build` | Owner |
+| Task | `ai:plan` / `ai:build` | gate lấy được khoá | `ai:running` (gỡ nhãn kích hoạt) | gate |
+| Task | `ai:plan` / `ai:build` | Đang bận, hoặc issue không do OWNER viết | (gỡ nhãn kích hoạt) | gate |
+| Task | `ai:running` | Mọi job thành công | `ai:done` | finalize |
+| Task | `ai:running` | Có job lỗi hoặc bị huỷ | `ai:failed` + comment lý do | finalize |
+| Task | `ai:running` | Khoá quá hạn, hoặc issue không giữ khoá | `ai:failed` + comment | janitor |
+| Khoá | không có | gate `acquire` | có (run_id của run) | gate |
+| Khoá | có | `finalize` của đúng run, hoặc janitor (khi quá hạn) | không có | finalize / janitor |
 
 ## Calculations
 
 | Name | Formula | Units/precision | Rounding | Boundary cases |
 |---|---|---|---|---|
-| [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
+| TTL khoá | tổng `timeout-minutes` các job (40) + 10 phút dư | giây (3000) | — | Đổi timeout job thì phải đổi `LOCK_TTL_SECONDS` trong `agent.yml` |
+| Quá hạn | `now > started_at + ttl` | giây epoch | — | Đúng bằng hạn thì chưa quá hạn |
+| duration_s | `now − started_at` lúc finalize | giây | — | `null` nếu khoá không thuộc run này |
 
 ## Edge cases
 
-- Missing/invalid input: [TBD]
-- Duplicate request: [TBD]
-- Concurrent updates: [TBD]
-- Invalid state transition: [TBD]
-- External dependency unavailable: [TBD]
-- Partial completion/recovery: [TBD]
+- Missing/invalid input: tên người gắn nhãn sai định dạng thì bỏ qua; `RESULT` lạ thì finalize thoát 2 mà không động vào gì.
+- Duplicate request: gắn hai nhãn gần nhau thì một run lấy khoá, run kia báo bận.
+- Concurrent updates: sổ cái thử lại khi gặp 409. Janitor đọc danh sách `ai:running` *trước* khi đọc khoá, và chỉ gắn `ai:failed` nếu chính nó gỡ được `ai:running`.
+- Invalid state transition: `finalize` gặp khoá của run khác thì không xoá, thoát 1.
+- External dependency unavailable: OmniRoute không phản hồi trong 10 giây thì job agent lỗi, finalize gắn `ai:failed` và nhả khoá.
+- Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn trong TTL.
 
 ## Domain acceptance scenarios
 
-### Scenario: [TBD]
+### Scenario: hai nhãn gắn gần nhau
 
-- Given: [TBD]
-- When: [TBD]
-- Then: [TBD]
+- Given: chưa có khoá; issue #7 và #8 đều do OWNER viết
+- When: Owner gắn `ai:plan` cho #7 rồi cho #8 trong vài giây
+- Then: một issue sang `ai:running`; issue kia nhận comment "đang bận" và bị gỡ nhãn; không mất task nào
+
+### Scenario: run bị kill giữa chừng
+
+- Given: #7 đang `ai:running` và giữ khoá
+- When: runner chết, finalize không chạy
+- Then: trong vòng TTL + 15 phút, janitor xoá khoá và chuyển #7 sang `ai:failed` kèm comment
 
 ## Open questions
 
-- [TBD] Thuật ngữ nào cần thống nhất?
-- [TBD] Quy tắc nào ảnh hưởng trực tiếp đến tiền, quyền, trạng thái hoặc dữ liệu?
-- [TBD] Những trường hợp biên nào bắt buộc có test?
+- [TBD - Owner] Trần token và trần chi phí cho mỗi task (GĐ3).
+- [TBD - Owner] Issue do người khác viết nhưng Owner muốn giao cho AI: có cần cơ chế cho phép không, hay Owner tự viết lại issue?

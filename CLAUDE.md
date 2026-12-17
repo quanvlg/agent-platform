@@ -21,18 +21,18 @@ Khi các nguồn cấp dưới mâu thuẫn nhau, hoặc mâu thuẫn với yêu
 
 | Mục đích | Lệnh |
 |---|---|
-| Install | `[TBD]` |
-| Run local | `[TBD]` |
-| Lint / format | `[TBD]` |
-| Typecheck | `[TBD]` |
-| Unit tests (toàn bộ) | `[TBD]` |
-| Chạy một test đơn lẻ | `[TBD]` |
-| Integration tests | `[TBD]` |
-| Build | `[TBD]` |
-| Smoke / E2E | `[TBD]` |
+| Install | N/A: không có dependency. Cần sẵn `bash`, `jq`, `gh`, `shellcheck`, `node` (cho `npx`) |
+| Run local | N/A: workflow chỉ chạy trên GitHub Actions |
+| Lint / format | `shellcheck -x --severity=style scripts/*.sh scripts/*/*.sh` · `actionlint .github/workflows/*.yml bootstrap/product/.github/workflows/*.yml` · `zizmor --offline .github bootstrap/product/.github` |
+| Typecheck | N/A |
+| Unit tests (toàn bộ) | `LC_ALL=C npx --yes bats@1.13.0 --recursive tests/` (`LC_ALL=C` vì bash 3.2 của macOS lỗi với tên test có dấu) |
+| Chạy một test đơn lẻ | `LC_ALL=C npx --yes bats@1.13.0 tests/ci/acceptance.bats -f "<một phần tên test>"` |
+| Integration tests | N/A tự động; kịch bản thủ công trên repo thử: `README.md` "Kiểm chứng trên GitHub" |
+| Build | N/A |
+| Smoke / E2E | Như Integration tests |
 | Kiểm tra tiến độ | `bash scripts/check-progress.sh` |
 
-Khi điền xong, thay bước placeholder trong `.github/workflows/ci.yml` (job `quality`) bằng chính các lệnh này.
+Job `quality` trong `.github/workflows/ci.yml` chạy đúng các lệnh lint và test ở trên (actionlint qua Docker, zizmor qua `zizmor-action` trong job `zizmor`).
 
 ## 3. Bản đồ quy tắc (mỗi chủ đề chỉ có một nguồn)
 

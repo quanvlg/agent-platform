@@ -1,0 +1,67 @@
+# TASK-002: GĐ1 Nền: CI bắt buộc, ruleset, template repo sản phẩm
+
+| Field | Value |
+|---|---|
+| ID | TASK-002 |
+| Status | Blocked |
+| Milestone | M1 |
+| Risk | Medium |
+| Owner | Human: Quan Dao Minh / AI role: Implementer |
+| Issue / PR | [TBD - chưa có repo GitHub] |
+
+## Goal
+Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản phẩm có `ci / ci-gate` (lint, type, test, độ phủ dòng thay đổi, test chấp nhận, zizmor), ruleset trên `main`, và template để bootstrap. Repo platform có CI riêng.
+
+## Context / evidence
+- Current behavior: mã đã viết ngày 2026-12-08, chưa chạy trên GitHub.
+- Relevant files/modules (verified): `.github/workflows/product-ci.yml`, `.github/workflows/ci.yml`, `.github/actions/setup/action.yml`, `scripts/ci/acceptance.sh`, `scripts/admin/*.sh`, `bootstrap/`.
+- Related docs / SPEC: `docs/DESIGN_v2.md` "Thứ tự triển khai" bước 1; `docs/ARCHITECTURE.md` ADR-002, ADR-004.
+
+## Scope
+### In scope
+- [x] Reusable `product-ci.yml` với job `ci-gate`.
+- [x] `scripts/ci/acceptance.sh`: test chấp nhận theo `status:` của SPEC.
+- [x] CI của repo này (`ci.yml`): docs, shellcheck, actionlint, bats, zizmor.
+- [x] Template repo sản phẩm, ruleset, script bootstrap/áp ruleset.
+- [ ] Owner tạo repo, áp ruleset, tạo GitHub App (`README.md` "Cài đặt" GĐ1).
+
+### Out of scope
+- [ ] Mutation testing (GĐ6).
+- [ ] Mọi thứ liên quan tới agent (TASK-003 trở đi).
+
+## Acceptance criteria
+- [ ] AC1: Trên repo sản phẩm thử, 5 PR thử trong `README.md` "Kiểm chứng trên GitHub" GĐ1 cho kết quả `ci / ci-gate` đúng như bảng.
+- [ ] AC2: Ruleset chặn merge khi `ci-gate` đỏ hoặc thiếu lượt duyệt của code owner.
+- [ ] AC3: `ci-gate` của repo platform xanh trên `main`.
+- [x] AC4: `acceptance.sh` đúng với 10 kịch bản trong `tests/ci/acceptance.bats`.
+
+## Constraints
+- Security/data: action pin theo SHA; `permissions: {}` ở top-level; không nội suy `github.event.*` vào `run:`.
+- Compatibility: runner `ubuntu-24.04`; `.tool-versions` của repo sản phẩm quyết định toolchain.
+- Do not change: —
+
+## Plan
+1. [x] Viết workflow, action, script, template.
+2. [x] Kiểm local: shellcheck, actionlint, zizmor, bats.
+3. [ ] Owner push repo, làm các bước "Cài đặt" GĐ1.
+4. [ ] Chạy các PR thử, ghi kết quả vào Handoff.
+
+## Verification
+- Tests to add/update: `tests/ci/acceptance.bats` (10 test).
+- Commands (lấy từ `CLAUDE.md` §2): lint và unit tests.
+- Manual/integration checks: bảng GĐ1 trong `README.md` "Kiểm chứng trên GitHub".
+
+## Risk / rollback
+- Risk: ruleset quá chặt làm Owner không merge được PR của chính mình (R-01).
+- Mitigation: repo platform không bắt lượt duyệt; repo sản phẩm chờ quyết định R-01.
+- Rollback: tắt ruleset (`enforcement: disabled`) hoặc revert PR.
+
+## Handoff
+- Changed files: xem "Relevant files". Đợt chuẩn hoá ngày 2026-12-13: đổi `ci-org.yml` → `product-ci.yml`; gộp `self-ci.yml` vào `ci.yml`; `acceptance.sh` dùng `find` thay `globstar` (chạy được với bash 3.2); thêm `cooldown` cho Dependabot (zizmor báo); shellcheck không quét file `.bats` nữa (bản cũ quét nên sẽ lỗi).
+- Tests run + results: macOS, 2026-12-13. `bats tests/ci` 10/10 pass; shellcheck pass; actionlint 1.7.12 pass (cả workflow trong `bootstrap/`); zizmor 1.16.3 `--offline`: 0 finding.
+- Not tested + reason: mọi thứ trên GitHub (repo chưa push). Đã gieo lỗi để thử: chưa làm cho `product-ci.yml`, vì không chạy local được.
+- Bug hunt: không bắt buộc (Medium, khuyến nghị); chưa chạy.
+- Assumptions / [TBD] còn mở: tên check của reusable job là `ci / ci-gate` (ruleset dựa vào tên này); actionlint trong CI chạy qua Docker.
+- Remaining risks: phiên bản trong `.tool-versions` mẫu (node 26.14.0, pnpm 12.26.0, python 3.14.10, uv 0.13.13) lấy từ registry ngày 2026-12-08; repo sản phẩm thật có thể cần khác.
+- Next action: Owner làm "Cài đặt" GĐ1 trong `README.md`.
+- Human decision required: R-01 (ruleset).

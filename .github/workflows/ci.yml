@@ -1,3 +1,5 @@
+# CI của chính repo agent-platform. Check bắt buộc trong ruleset: `ci-gate`.
+# CI dùng chung cho repo sản phẩm nằm ở product-ci.yml (reusable), không phải file này.
 name: CI
 
 on:
@@ -5,30 +7,78 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   docs:
     name: Progress & docs consistency
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: bash scripts/check-progress.sh
 
   quality:
-    name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    name: shellcheck, actionlint, bats
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      # Thay bước này bằng setup runtime và các lệnh đã xác minh trong CLAUDE.md §2 (TASK-001).
-      # Cố ý fail để CI không bao giờ "xanh giả" khi chưa cấu hình.
-      - name: Not configured
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: git ls-files -z '*.sh' tests/ai/fixtures/gh | xargs -0 shellcheck -x --severity=style
+      - name: actionlint
         run: |
-          # Riêng repo mẫu (có workflow template-selftest) thì bỏ qua: repo mẫu không có code, đã có self-test riêng.
-          if [ -f .github/workflows/template-selftest.yml ]; then
-            echo "::notice::Repo mẫu engineering-template: job quality được kiểm bằng template-selftest.yml"
-            exit 0
-          fi
-          echo "::error::Job quality chưa được cấu hình. Điền lệnh theo CLAUDE.md §2."
-          exit 1
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color \
+            .github/workflows/*.yml bootstrap/product/.github/workflows/*.yml
+      - name: bats
+        run: LC_ALL=C npx --yes bats@1.13.0 --recursive tests/
+
+  zizmor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github
+          version: 1.33.1
+          advanced-security: false
+      # Mẫu còn placeholder nên zizmor không quét trực tiếp được: sinh ra như repo sản phẩm rồi quét.
+      - name: Sinh mẫu repo sản phẩm
+        run: |
+          set -euo pipefail
+          git init -q rendered
+          bash scripts/admin/bootstrap_product.sh "$GITHUB_REPOSITORY_OWNER" "$GITHUB_SHA" rendered
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: rendered/.github
+          version: 1.33.1
+          online-audits: false # SHA của PR là merge commit tạm, quét online sẽ báo sai
+          advanced-security: false
+
+  ci-gate:
+    if: always()
+    needs: [docs, quality, zizmor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad=$(echo "$RESULTS" | jq -r 'to_entries[] | select(.value.result != "success") | .key')
+          if [[ -n "$bad" ]]; then echo "::error::Job không đạt: $bad" >&2; exit 1; fi

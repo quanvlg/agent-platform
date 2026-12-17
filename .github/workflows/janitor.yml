@@ -1,0 +1,50 @@
+# Reusable: dọn khoá quá hạn và issue kẹt ở ai:running. Caller chạy mỗi 15 phút.
+# Không phụ thuộc AI_ENABLED: khi tắt AI vẫn phải dọn được.
+name: janitor
+
+on:
+  workflow_call:
+    inputs:
+      platform_repository:
+        type: string
+        required: true
+      platform_ref:
+        type: string
+        required: true
+    # Secret của environment ai-publish trong repo sản phẩm; caller không truyền.
+    secrets:
+      APP_CLIENT_ID:
+        required: false
+      APP_PRIVATE_KEY:
+        required: false
+
+permissions: {}
+
+jobs:
+  janitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: ai-publish
+    permissions:
+      contents: read
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-actions: read
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: platform/scripts/ai/janitor.sh

@@ -1,0 +1,18 @@
+# Dọn khoá AI quá hạn và issue kẹt ở ai:running. Logic nằm ở agent-platform (pin theo SHA).
+name: janitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  janitor:
+    permissions:
+      contents: read
+    uses: __GH_OWNER__/agent-platform/.github/workflows/janitor.yml@__PLATFORM_SHA__
+    with:
+      platform_repository: __GH_OWNER__/agent-platform
+      platform_ref: __PLATFORM_SHA__

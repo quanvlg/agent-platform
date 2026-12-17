@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# gh giả cho test: chỉ hỗ trợ `gh api` với đúng các endpoint mà scripts/ai/*.sh dùng.
+# Trạng thái lưu trong $FAKE_GH_STATE:
+#   refs/<ref, '/' thay bằng '_'>   sha mà ref trỏ tới (vd refs/heads_main, refs/locks_ai)
+#   commits/<sha>                   JSON {sha, message, tree:{sha}}
+#   perms/<user>                    admin | write | read | none
+#   labels/<issue>                  mỗi dòng một nhãn
+#   comments/<issue>                nội dung comment, nối tiếp nhau
+#   runs/<run_id>                   status của run (queued | in_progress | completed)
+#   open_issues                     mỗi dòng một số issue đang mở
+#   files/<branch>/<path>           nội dung file trên nhánh (cho contents API)
+#   calls                           nhật ký "METHOD endpoint" của mọi lời gọi
+# Tiêm lỗi: FAKE_GH_FAIL="METHOD endpoint=HTTP_CODE" (vd "POST repos/o/r/issues/7/labels=500");
+#   FAKE_GH_FAIL_ONCE cùng cú pháp nhưng chỉ lỗi một lần.
+# Endpoint ngoài danh sách -> thoát 99 để test lộ ra ngay.
+set -euo pipefail
+
+S="${FAKE_GH_STATE:?FAKE_GH_STATE chưa đặt}"
+mkdir -p "$S"/{refs,commits,perms,labels,comments,runs,files}
+
+[[ "${1:-}" == "api" ]] || { echo "fake gh: chỉ hỗ trợ 'gh api'" >&2; exit 99; }
+shift
+
+method=GET endpoint="" jq_expr="" fields_json="{}"
+while (( $# )); do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    --jq) jq_expr="$2"; shift 2 ;;
+    --silent) shift ;;
+    -f|-F)
+      k="${2%%=*}" v="${2#*=}"
+      if [[ "$k" == *"[]" ]]; then
+        fields_json=$(jq -c --arg k "${k%\[\]}" --arg v "$v" '.[$k] += [$v]' <<<"$fields_json")
+      else
+        fields_json=$(jq -c --arg k "$k" --arg v "$v" '.[$k] = $v' <<<"$fields_json")
+      fi
+      shift 2 ;;
+    -*) echo "fake gh: cờ không hỗ trợ: $1" >&2; exit 99 ;;
+    *) endpoint="$1"; shift ;;
+  esac
+done
+
+echo "$method $endpoint" >> "$S/calls"
+field() { jq -r --arg k "$1" '.[$k] // empty' <<<"$fields_json"; }
+
+http_error() {
+  local code="$1" msg
+  case "$code" in
+    404) msg="Not Found" ;; 409) msg="Conflict" ;;
+    422) msg="Reference already exists" ;; *) msg="Server Error" ;;
+  esac
+  echo "gh: $msg (HTTP $code)" >&2
+  exit 1
+}
+
+if [[ -n "${FAKE_GH_FAIL:-}" ]]; then
+  want="${FAKE_GH_FAIL%=*}" code="${FAKE_GH_FAIL##*=}"
+  [[ "$method $endpoint" == "$want" ]] && http_error "$code"
+fi
+# Như FAKE_GH_FAIL nhưng chỉ lỗi ở lần gọi khớp đầu tiên.
+if [[ -n "${FAKE_GH_FAIL_ONCE:-}" && ! -f "$S/failed_once" ]]; then
+  want="${FAKE_GH_FAIL_ONCE%=*}" code="${FAKE_GH_FAIL_ONCE##*=}"
+  if [[ "$method $endpoint" == "$want" ]]; then touch "$S/failed_once"; http_error "$code"; fi
+fi
+
+respond() {
+  if [[ -n "$jq_expr" ]]; then jq -r "$jq_expr" <<<"$1"; else echo "$1"; fi
+}
+
+new_sha() {
+  local n
+  n=$(( $(cat "$S/counter" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" > "$S/counter"
+  printf 'c%039d' "$n"
+}
+
+path="${endpoint%%\?*}"
+query=""
+[[ "$endpoint" == *\?* ]] && query="${endpoint#*\?}"
+qparam() { tr '&' '\n' <<<"$query" | awk -F= -v k="$1" '$1==k {print $2}'; }
+
+re_repo='^repos/[^/]+/[^/]+/'
+[[ "$path" =~ $re_repo ]] || { echo "fake gh: endpoint lạ: $endpoint" >&2; exit 99; }
+rest="${path#"${BASH_REMATCH[0]}"}"
+
+case "$method $rest" in
+  "GET git/ref/"*)
+    ref="${rest#git/ref/}"
+    f="$S/refs/${ref//\//_}"
+    [[ -f "$f" ]] || http_error 404
+    respond "$(jq -nc --arg r "refs/$ref" --arg s "$(cat "$f")" '{ref:$r, object:{sha:$s}}')" ;;
+
+  "POST git/refs")
+    ref="$(field ref)"; ref="${ref#refs/}"
+    f="$S/refs/${ref//\//_}"
+    [[ -f "$f" ]] && http_error 422
+    field sha > "$f"
+    respond "$(jq -nc --arg r "refs/$ref" '{ref:$r}')" ;;
+
+  "DELETE git/refs/"*)
+    ref="${rest#git/refs/}"
+    f="$S/refs/${ref//\//_}"
+    [[ -f "$f" ]] || http_error 422
+    rm "$f" ;;
+
+  "GET git/commits/"*)
+    f="$S/commits/${rest#git/commits/}"
+    [[ -f "$f" ]] || http_error 404
+    respond "$(cat "$f")" ;;
+
+  "POST git/commits")
+    sha="$(new_sha)"
+    jq -nc --arg s "$sha" --arg m "$(field message)" --arg t "$(field tree)" \
+      '{sha:$s, message:$m, tree:{sha:$t}}' > "$S/commits/$sha"
+    respond "$(cat "$S/commits/$sha")" ;;
+
+  "GET collaborators/"*/permission)
+    u="${rest#collaborators/}"; u="${u%/permission}"
+    respond "$(jq -nc --arg p "$(cat "$S/perms/$u" 2>/dev/null || echo none)" '{permission:$p}')" ;;
+
+  "POST issues/"*/comments)
+    n="${rest#issues/}"; n="${n%/comments}"
+    { field body; echo "---"; } >> "$S/comments/$n"
+    respond '{"id":1}' ;;
+
+  "POST issues/"*/labels)
+    n="${rest#issues/}"; n="${n%/labels}"
+    jq -r '.labels[]' <<<"$fields_json" >> "$S/labels/$n"
+    respond '[]' ;;
+
+  "DELETE issues/"*/labels/*)
+    n="${rest#issues/}"; label="${n#*/labels/}"; n="${n%%/*}"
+    f="$S/labels/$n"
+    grep -qxF "$label" "$f" 2>/dev/null || http_error 404
+    grep -vxF "$label" "$f" > "$f.tmp" || true
+    mv "$f.tmp" "$f" ;;
+
+  "GET issues")
+    want="$(qparam labels)"
+    out="[]"
+    while read -r n; do
+      [[ -n "$n" ]] || continue
+      if grep -qxF "$want" "$S/labels/$n" 2>/dev/null; then
+        out=$(jq -c --argjson n "$n" '. + [{number:$n}]' <<<"$out")
+      fi
+    done < <(cat "$S/open_issues" 2>/dev/null || true)
+    respond "$out" ;;
+
+  "GET actions/runs/"*)
+    f="$S/runs/${rest#actions/runs/}"
+    [[ -f "$f" ]] || http_error 404
+    respond "$(jq -nc --arg s "$(cat "$f")" '{status:$s}')" ;;
+
+  "GET contents/"*)
+    p="${rest#contents/}"; br="$(qparam ref)"
+    f="$S/files/$br/$p"
+    [[ -f "$f" ]] || http_error 404
+    respond "$(jq -nc --arg s "$(shasum "$f" | cut -c1-40)" --arg c "$(base64 < "$f" | tr -d '\n')" \
+      '{sha:$s, content:$c, encoding:"base64"}')" ;;
+
+  "PUT contents/"*)
+    p="${rest#contents/}"; br="$(field branch)"
+    f="$S/files/$br/$p"
+    if [[ -f "$f" ]]; then
+      [[ "$(field sha)" == "$(shasum "$f" | cut -c1-40)" ]] || http_error 409
+    else
+      [[ -z "$(field sha)" ]] || http_error 409
+    fi
+    mkdir -p "$(dirname "$f")"
+    field content | base64 -d > "$f"
+    respond '{"content":{}}' ;;
+
+  *)
+    echo "fake gh: endpoint chưa hỗ trợ: $method $endpoint" >&2
+    exit 99 ;;
+esac

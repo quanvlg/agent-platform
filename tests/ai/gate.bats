@@ -1,0 +1,106 @@
+#!/usr/bin/env bats
+# scripts/ai/gate.sh: kiểm điều kiện, lấy khoá, đổi nhãn.
+
+load helper
+
+setup() {
+  setup_fake_github
+  export NOW=1000 RUN_ID=111 LOCK_TTL_SECONDS=3000
+  export AI_ENABLED=true LABEL=ai:plan SENDER=owner ISSUE_NUMBER=7
+  export ISSUE_AUTHOR_ASSOCIATION=OWNER ISSUE_BODY="hello"
+  export GITHUB_OUTPUT="$BATS_TEST_TMPDIR/out"
+  : > "$GITHUB_OUTPUT"
+  echo admin > "$FAKE_GH_STATE/perms/owner"
+  echo ai:plan > "$FAKE_GH_STATE/labels/7"
+}
+
+@test "đường chính ai:plan: lấy khoá, đổi nhãn, xuất output" {
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "true" ]
+  [ "$(output_of locked)" = "true" ]
+  [ "$(output_of mode)" = "plan" ]
+  # sha256 của chuỗi "hello"
+  [ "$(output_of body_sha256)" = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" ]
+  [ "$(lock_field run_id)" = "111" ]
+  has_label 7 ai:running
+  lacks_label 7 ai:plan
+}
+
+@test "ai:build cho mode=build" {
+  export LABEL=ai:build
+  echo ai:build > "$FAKE_GH_STATE/labels/7"
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of mode)" = "build" ]
+}
+
+@test "nhãn khác: bỏ qua, không gọi API" {
+  export LABEL=bug
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "false" ]
+  [ ! -s "$FAKE_GH_STATE/calls" ]
+}
+
+@test "AI_ENABLED khác true: bỏ qua, không lấy khoá" {
+  export AI_ENABLED=false
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "false" ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}
+
+@test "người gắn nhãn chỉ có quyền read: bỏ qua, không comment, không khoá" {
+  export SENDER=outsider
+  echo read > "$FAKE_GH_STATE/perms/outsider"
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "false" ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+@test "người gắn nhãn có quyền write: được chạy" {
+  export SENDER=dev
+  echo write > "$FAKE_GH_STATE/perms/dev"
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "true" ]
+}
+
+@test "issue không do OWNER viết: từ chối, comment, gỡ nhãn, không khoá" {
+  export ISSUE_AUTHOR_ASSOCIATION=CONTRIBUTOR
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "false" ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  grep -q "OWNER" "$FAKE_GH_STATE/comments/7"
+  lacks_label 7 ai:plan
+}
+
+@test "đang bận: comment, gỡ nhãn kích hoạt, khoá cũ giữ nguyên" {
+  seed_lock 999 3 500 3000
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "false" ]
+  [ "$(output_of locked)" = "false" ]
+  grep -q "đang bận" "$FAKE_GH_STATE/comments/7"
+  lacks_label 7 ai:plan
+  lacks_label 7 ai:running
+  [ "$(lock_field run_id)" = "999" ]
+}
+
+@test "lỗi gắn nhãn sau khi đã khoá: thất bại nhưng vẫn báo locked=true để finalize nhả khoá" {
+  export FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=500"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of locked)" = "true" ]
+}
+
+@test "lỗi API khi lấy khoá: thất bại, locked=false" {
+  export FAKE_GH_FAIL="POST repos/o/r/git/refs=500"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of locked)" = "false" ]
+}

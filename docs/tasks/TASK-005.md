@@ -12,18 +12,10 @@
 | Wave / Parallel | 1 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / Medium |
 | Verification environment | Trình duyệt trên macOS |
 | Reviewer | Owner |
-| Issue / PR | Chưa mở |
-| Priority | P1 |
-| Dependencies | - |
-| Wave / Parallel | 1 / No |
-| Execution environment | Máy hiện tại / macOS |
-| Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
-| Verification environment | Trình duyệt trên macOS |
-| Reviewer | Owner |
+| Issue / PR | [#3](https://github.com/quanvlg/agent-platform/pull/3) |
 
 ## Goal
 Cho phép Owner đối chiếu mã M2 với kế hoạch v2.1 và rà các quyết định trước khi chạy model.

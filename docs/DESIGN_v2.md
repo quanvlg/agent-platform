@@ -24,14 +24,14 @@ Orca và LangGraph được để sau, kèm tín hiệu đo được cho biết 
 | 1 | GitHub là nguồn sự thật duy nhất; repo public, gói Free | Runner, ruleset, CodeQL, secret scanning, Dependabot đều miễn phí. Chỉ dùng repo bạn chấp nhận công khai toàn bộ, kể cả log và artifact |
 | 2 | MVP dùng `agent.yml`, `ci.yml` và `janitor.yml`. M6 mới xét `review.yml` | Ít thành phần thì ít chỗ hỏng; `janitor` chỉ dọn khoá quá hạn |
 | 3 | Giao việc bằng nhãn `ai:plan` hoặc `ai:build`. Mỗi lúc một task. Khoá là việc tạo ref `refs/locks/ai`, có TTL và được dọn tự động | Tạo ref trùng bị từ chối nên khoá là nguyên tử. Không dùng `concurrency:` làm khoá vì nó âm thầm huỷ run đang chờ |
-| 4 | Model được gọi qua OmniRoute. Chỉ job `agent` và `review` vào tailnet, bằng node ephemeral có gắn tag. ACL chỉ cho phép tới `omniroute:port`. Key cho CI là key riêng, có hạn mức chi | Thu hồi tập trung, giới hạn thiệt hại khi lộ key, dễ dùng model khác hãng |
+| 4 | Model được gọi qua OmniRoute. Chỉ job `agent` và `review` vào tailnet, bằng node ephemeral có gắn tag. ACL chỉ cho phép tới `omniroute:port`. Key cho CI là key riêng, thu hồi được ngay | Thu hồi tập trung, giới hạn thiệt hại khi lộ key, dễ dùng model khác hãng |
 | 5 | Ba vùng tin cậy: `agent` / `verify` / `publish`, mỗi vùng một máy ảo | Code của agent không bao giờ chạy trên máy có key hoặc có quyền ghi |
 | 6 | Claude không có shell. Cấu hình Claude lấy từ `main` và nằm ngoài workspace. Không đọc `.claude/`, `.mcp.json` hay hook của project | Hook trong workspace chính là một đường lấy shell |
 | 7 | Runner `ubuntu-24.04` cố định; composite action `setup` dùng chung; file `.tool-versions` | Agent, verify và CI chạy cùng môi trường |
 | 8 | App dùng Contents, Pull requests và Issues theo job. Quyền Actions đọc cho janitor chờ Owner duyệt (TASK-003). `publish` kiểm danh sách đường dẫn được phép sửa. CODEOWNERS bảo vệ các đường dẫn nhạy cảm | Quyền App chỉ chặn được `.github/workflows/`; phần còn lại phải chặn bằng allowlist và review |
 | 9 | Action bên thứ ba pin theo SHA, Dependabot cập nhật. `permissions: {}` ở top-level. zizmor kiểm workflow | Tránh tag bị trỏ sang code khác, tránh template injection |
 | 10 | SPEC là cổng do người duyệt. Test chấp nhận được khoá khi build. MVP kiểm độ phủ dòng thay đổi. Mutation thuộc M6 | Chặn test tự xác nhận, là lỗi chất lượng phổ biến nhất của code do AI viết |
-| 11 | Mỗi task có ngân sách. Có công tắc tắt `AI_ENABLED`. Đối soát mọi run đã lấy khoá với sổ cái | Kiểm soát chi phí và có số liệu để ra quyết định |
+| 11 | Không đặt trần tiền: OmniRoute miễn phí, gói thuê bao của model đã có giới hạn. Mỗi task giới hạn số vòng và thời gian, đo token từng lần gọi. Có công tắc tắt `AI_ENABLED`. Đối soát mọi run đã lấy khoá với sổ cái | Tiết kiệm token và có số liệu để ra quyết định |
 | 12 | Release làm tay theo cách bạn đang làm | Thêm workflow release khi cần deploy tự động |
 | 13 | Orca và LangGraph chưa dùng | Thêm khi có tín hiệu ghi trong mục "Những thứ để sau" |
 
@@ -41,16 +41,16 @@ Orca và LangGraph được để sau, kèm tín hiệu đo được cho biết 
 | --- | --- | --- | --- |
 | Boss (lập SPEC) | Claude Code: chỉ đọc repo, chỉ ghi `spec/` và `tests/acceptance/` | Mạnh nhất | SPEC sai thì mọi bước sau đều sai. Boss viết bảng AC → test và test chấp nhận, chia nhỏ mọi task lớn hơn `size:M` |
 | Spec critic | Script gọi OmniRoute | Model của hãng khác | Tìm chỗ mơ hồ, AC không kiểm chứng được, thiếu edge case trước khi bạn duyệt. Rẻ, và bắt lỗi ở chỗ đắt nhất |
-| Worker (viết code và test bổ sung) | Claude Code, không shell, chỉ cân nhắc `run_checks` ở M5 | Tầm trung cho `size:S`, mạnh cho `size:M`; chỉ nâng model ở lượt 2 nếu còn ngân sách | Chạy nhiều lượt nhất nên chọn model theo độ khó. Không được sửa test đã khoá |
+| Worker (viết code và test bổ sung) | Claude Code, không shell, chỉ cân nhắc `run_checks` ở M5 | Tầm trung cho `size:S`, mạnh cho `size:M`; chỉ nâng model ở lượt 2 khi lỗi cần suy luận thêm | Chạy nhiều lượt nhất nên chọn model theo độ khó. Không được sửa test đã khoá |
 | Reviewer diff | Script gọi OmniRoute, kiểm từng AC song song, xuất JSON | Model của hãng khác | Góc nhìn khác, chỉ tư vấn, không chặn merge |
 
-Chọn model theo vai tại một nơi khi tích hợp M3. Ghi model thực tế, phiên bản prompt và SHA platform cho từng lần gọi. Nếu model lỗi, chỉ dùng phương án dự phòng đã được duyệt trong cùng ngân sách. Nếu thiếu phương án, dừng và báo lỗi.
+Chọn model theo vai tại một nơi khi tích hợp M3. Ghi model thực tế, phiên bản prompt và SHA platform cho từng lần gọi. Nếu model lỗi, chỉ dùng phương án dự phòng đã được duyệt. Nếu thiếu phương án, dừng và báo lỗi.
 
 ## Luồng làm việc
 
 1. **Gate** kiểm tra quyền, tác giả, nhãn và công tắc. Chốt nội dung issue theo sự kiện, hash, SHA gốc của sản phẩm và SHA platform. Chỉ bắt đầu xử lý khi đã lấy khoá.
 2. **Plan** tạo SPEC và test cho đúng issue. Mỗi AC có ID test, đường dẫn và kết quả mong đợi. Critic ghi nhận điểm mơ hồ. Kiểm thử trên mã gốc rồi mở PR SPEC để Owner duyệt. Chỉ bản đã merge vào `main` mới được dùng để build.
-3. **Build** nhận SPEC `approved` đúng issue và đúng kích thước. Worker chỉ sửa code và test bổ sung. Tối đa hai vòng agent → verify. Chỉ thử lại lỗi có thể sửa bằng code. Lỗi hạ tầng hoặc thiếu ngân sách kết thúc run.
+3. **Build** nhận SPEC `approved` đúng issue và đúng kích thước. Worker chỉ sửa code và test bổ sung. Tối đa hai vòng agent → verify. Chỉ thử lại lỗi có thể sửa bằng code. Lỗi hạ tầng hoặc hết lượt của gói thuê bao kết thúc run.
 4. **Verify** áp patch lên SHA đã chốt. Kiểm tra test của SPEC đích theo kỳ vọng `done` trên bản tạm, giữ nguyên kỳ vọng các SPEC khác. Chạy lint, typecheck và test. Ghi nhận SHA gốc và nội dung patch đã qua kiểm tra.
 5. **Publish** đối chiếu lại SHA, patch và phạm vi. Nếu nhánh gốc đã đổi, dừng để kiểm lại. Chỉ logic cố định của platform được đổi đúng trường `status` của SPEC đích từ `approved` sang `done` trong PR code. So sánh phần còn lại với bản đã duyệt, kể cả test. CI chạy lại trên PR. Trạng thái trên `main` chỉ đổi khi Owner merge.
 6. **Finalize** kết thúc run ngay sau khi mở PR hoặc khi xử lý lỗi. Nhả khoá trước khi ghi nhãn và sổ cái. Owner review sau đó. Đối soát kết quả PR riêng.
@@ -83,7 +83,7 @@ Mỗi thay đổi phải phục vụ AC hoặc test hồi quy cụ thể. Review
 - Chặn đọc mọi đường dẫn ngoài workspace.
 
 ### `run_checks` (vòng phản hồi nhanh của Worker)
-Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý và chuyển việc chạy test sang môi trường dùng một lần, tách khỏi máy giữ key, không có secret, mạng hay quyền ghi GitHub. Chưa chứng minh được cách ly thì giữ tắt. Giới hạn ba lần mỗi vòng, tính vào ngân sách. Kết quả được cắt gọn, coi là dữ liệu không tin cậy và vẫn phải qua verify cùng CI.
+Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý và chuyển việc chạy test sang môi trường dùng một lần, tách khỏi máy giữ key, không có secret, mạng hay quyền ghi GitHub. Chưa chứng minh được cách ly thì giữ tắt. Giới hạn ba lần mỗi vòng. Kết quả được cắt gọn, coi là dữ liệu không tin cậy và vẫn phải qua verify cùng CI.
 
 ### Kiểm patch ở `publish`
 - Script kiểm lấy từ `main`. Bước kiểm dùng `git apply --check`.
@@ -102,7 +102,7 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 ### Tailnet
 - Dùng Tailscale OAuth client để tạo node ephemeral gắn `tag:ci`.
 - ACL chỉ cho `tag:ci` tới đúng `omniroute:port`.
-- Key OmniRoute cho CI là key riêng, có hạn mức chi theo ngày và thu hồi được ngay.
+- Key OmniRoute cho CI là key riêng và thu hồi được ngay.
 
 ## Khoá và vòng đời task
 
@@ -118,8 +118,8 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 | Tình huống | Người xử lý và hành động | Điều kiện chạy lại |
 |---|---|---|
 | Kẹt nhãn hoặc khoá | Owner đối chiếu run, issue, ref và log janitor. Không tự xoá ref khi chưa rõ chủ khoá. | Run cũ đã dừng, trạng thái issue khớp và khoá đã nhả |
-| OmniRoute lỗi hoặc hết ngân sách | Owner tạm dừng nhận việc, kiểm tra kết nối và đối soát chi phí | Preflight đạt và còn đủ hạn mức |
-| PR có sẵn nhưng mất kết quả | Owner đối chiếu SHA, PR và sổ cái, bổ sung bản ghi thiếu | Một PR cho đúng thay đổi, không ghi trùng chi phí |
+| OmniRoute lỗi hoặc gói thuê bao hết lượt | Owner tạm dừng nhận việc, kiểm tra kết nối và chờ gói có lượt lại | Preflight đạt và gói còn lượt |
+| PR có sẵn nhưng mất kết quả | Owner đối chiếu SHA, PR và sổ cái, bổ sung bản ghi thiếu | Một PR cho đúng thay đổi, không ghi trùng token |
 | Lỗi sau nâng phiên bản | Owner thực hiện [rollback](ARCHITECTURE.md#migration-and-rollback) | CI và kịch bản từng thất bại đều đạt trên repo thử |
 
 ## Cổng chất lượng
@@ -149,17 +149,25 @@ Dùng kết quả theo test của Vitest và pytest. Mã thoát chung chưa đ�
 
 **Ngữ cảnh cho agent:** dùng một file `AGENTS.md` dưới 100 dòng, ghi lệnh build/test, quy ước và vùng cấm. Quy ước nào ép được bằng linter thì ép bằng linter.
 
-## Vận hành và chi phí
+## Vận hành và token
 
 ### Trước lần gọi model đầu tiên
 
-Owner chốt trần token, chi phí mỗi task, chi phí ngày và thời gian. Tính cả plan, critic, build, lần thử lại và model dự phòng. Thiếu hạn mức, thiếu số liệu chi tiêu hoặc lần gọi tiếp có thể vượt trần thì dừng trước khi gọi. Kiểm tra sức khoẻ OmniRoute trước khi bắt đầu. Kiểm thử bằng hạn mức giả ở ba điểm dưới, bằng và vượt trần.
+Không đặt trần tiền (Owner quyết định ngày 17/12/2026). Kiểm tra sức khoẻ OmniRoute trước khi bắt đầu. Mỗi run dừng khi hết số vòng, hết thời gian hoặc gói thuê bao báo hết lượt. Không tự gọi lại khi hết lượt.
+
+Cách tiết kiệm token, áp dụng khi tích hợp model ở M3 và M4:
+
+- Chọn model nhỏ nhất đủ cho vai và cỡ task. Chỉ nâng model ở vòng hai.
+- Chỉ đưa SPEC, test và file liên quan vào ngữ cảnh. Không đưa cả repo hay lịch sử các run cũ.
+- Vòng hai chỉ gửi lỗi đã cắt gọn và diff hiện tại.
+- Giữ phần đầu prompt ổn định để tận dụng cache nếu gateway hỗ trợ.
+- Chạy lint và test bằng script. Không gọi model cho việc script làm được, không gọi lại vì lỗi hạ tầng.
 
 ### Đối soát và đo lường
 
-Ghi kết quả từng lần chạy theo repo, run ID và lần chạy lại. Gắn issue, chế độ, phiên bản, từng vòng verify, token, chi phí và PR. Kết quả run và kết quả PR độc lập. Trong đợt thử, Owner đối chiếu thủ công với Actions và PR mỗi tuần, bổ sung thời gian review, sửa tay, merge, đóng và revert. Ghi đúng một kết quả cho mỗi lần chạy. Bản ghi thiếu phải được đối soát trước khi kết luận, không gán chi phí bằng 0.
+Ghi kết quả từng lần chạy theo repo, run ID và lần chạy lại. Gắn issue, chế độ, phiên bản, từng vòng verify, token và PR. Trường `cost_usd` để trống. Kết quả run và kết quả PR độc lập. Trong đợt thử, Owner đối chiếu thủ công với Actions và PR mỗi tuần, bổ sung thời gian review, sửa tay, merge, đóng và revert. Ghi đúng một kết quả cho mỗi lần chạy. Bản ghi thiếu phải được đối soát trước khi kết luận, không gán token bằng 0.
 
-Chọn trước 10 issue S liên tiếp đủ điều kiện, gồm cả ca lỗi. Giữ lại SHA gốc, AC và kết quả mong đợi để so sánh cùng đầu bài khi đổi model hoặc prompt. Đếm theo issue, giữ chi phí của mọi lần chạy lại.
+Chọn trước 10 issue S liên tiếp đủ điều kiện, gồm cả ca lỗi. Giữ lại SHA gốc, AC và kết quả mong đợi để so sánh cùng đầu bài khi đổi model hoặc prompt. Đếm theo issue, giữ token của mọi lần chạy lại.
 
 | Chỉ số | Cách tính | Mục tiêu thử nghiệm đề xuất |
 |---|---|---|
@@ -168,10 +176,10 @@ Chọn trước 10 issue S liên tiếp đủ điều kiện, gồm cả ca lỗ
 | Sửa tay | PR code phải sửa tay / PR code đã review | ≤ 30% |
 | Thời gian Owner | Tổng phút giao việc, review, sửa và phục hồi / tổng issue | ≤ 15 phút mỗi issue |
 | Tiết kiệm | 1 − thời gian Owner / thời gian tự làm trên nhóm việc tương đương | ≥ 30% |
-| Chi phí mỗi PR merge | Tổng chi cả đợt / số PR code merge | Trong mức Owner duyệt |
+| Token mỗi PR merge | Tổng token cả đợt / số PR code merge | Ghi làm mốc, đợt sau không tăng |
 | Revert 14 ngày | PR bị revert trong 14 ngày / PR đã đủ 14 ngày theo dõi | Báo cả tử số và mẫu số |
 
-Mẫu số bằng 0 hoặc thiếu mốc so sánh thì ghi chưa đủ dữ liệu. Một sự cố nghiêm trọng hoặc vượt ngân sách buộc dừng thử và điều tra. Owner duyệt ngưỡng trước đợt thử. Kết quả 10 issue phục vụ quyết định thử tiếp, chưa đủ để tự động mở rộng phạm vi.
+Mẫu số bằng 0 hoặc thiếu mốc so sánh thì ghi chưa đủ dữ liệu. Một sự cố nghiêm trọng buộc dừng thử và điều tra. Owner duyệt ngưỡng trước đợt thử. Kết quả 10 issue phục vụ quyết định thử tiếp, chưa đủ để tự động mở rộng phạm vi.
 
 ## Thứ tự triển khai
 
@@ -179,10 +187,10 @@ Mẫu số bằng 0 hoặc thiếu mốc so sánh thì ghi chưa đủ dữ li�
 
 1. **M1 · Nền.** Chọn repo sản phẩm thử. Chạy 5 PR, kiểm ruleset, chốt cách Owner gửi sửa đổi (R-01) và kiểm CI platform trên main theo [TASK-002](tasks/TASK-002.md).
 2. **M2 · Vận hành.** Chạy 8 kịch bản, xác minh 3 giả định trên GitHub, review độc lập và bug hunt theo [TASK-003](tasks/TASK-003.md). Lưu URL run, kết quả và lỗi còn mở.
-3. **M2.5 · Trước tích hợp model.** Chứng minh hợp đồng test trên TypeScript và Python, chạy thử chuyển trạng thái bằng patch mẫu, phục hồi khi chạy lại, đối soát sổ cái và thử giới hạn chi. Dừng nếu còn lỗi chặn. Duyệt chi tiết ADR-003 và ADR-004 trước khi áp dụng.
+3. **M2.5 · Trước tích hợp model.** Chứng minh hợp đồng test trên TypeScript và Python, chạy thử chuyển trạng thái bằng patch mẫu, phục hồi khi chạy lại, đối soát sổ cái và ghi token. Dừng nếu còn lỗi chặn. Duyệt chi tiết ADR-003 và ADR-004 trước khi áp dụng.
 4. **M3 · Plan.** Kiểm cách ly trước khi cấp quyền cần thiết theo quy trình. Owner duyệt 3–5 SPEC thật có bằng chứng cho từng AC. Thử tình huống đầu vào không hợp lệ trước khi mở PR thật.
 5. **M4 · Build S.** Chạy tối đa hai vòng, chưa bật `run_checks`. Qua các kịch bản MVP bên dưới, đánh giá 10 issue và ghi quyết định tiếp tục, sửa hoặc dừng.
-6. **M5 · Phản hồi nhanh, tuỳ chọn.** Nếu xanh vòng đầu ≥ 60%, ghi bằng chứng và quyết định bỏ qua của Owner. Nếu thấp hơn, phân loại nguyên nhân. Chỉ thử `run_checks` khi lỗi có thể được phát hiện sớm và đã kiểm cách ly. So sánh trên cùng bộ việc, chỉ giữ khi cải thiện trong ngân sách. Nếu không phù hợp, ghi lý do và quyết định Owner.
+6. **M5 · Phản hồi nhanh, tuỳ chọn.** Nếu xanh vòng đầu ≥ 60%, ghi bằng chứng và quyết định bỏ qua của Owner. Nếu thấp hơn, phân loại nguyên nhân. Chỉ thử `run_checks` khi lỗi có thể được phát hiện sớm và đã kiểm cách ly. So sánh trên cùng bộ việc, chỉ giữ khi cải thiện mà không tăng token mỗi PR. Nếu không phù hợp, ghi lý do và quyết định Owner.
 7. **M6 · Mở rộng.** Cần quyết định M5, bằng chứng MVP ổn định và Owner duyệt. Đánh giá riêng reviewer tư vấn, mutation testing và mở cỡ M. Không buộc triển khai đồng thời.
 
 ## Kiểm chứng (red-team trước khi tin hệ thống)
@@ -222,7 +230,7 @@ Mẫu số bằng 0 hoặc thiếu mốc so sánh thì ghi chưa đủ dữ li�
 | Worker sửa SPEC hoặc SHA gốc thay đổi | Không publish, ghi lý do |
 | Độ phủ dòng thay đổi dưới 85% | CI chặn PR |
 | Gieo mutation đã biết (riêng M6) | Test phát hiện mutation theo ngưỡng Owner duyệt |
-| Chạy 10 task `size:S` thật | Ghi lại tỷ lệ xanh vòng đầu, chi phí trung bình, số lần sửa tay làm mốc so sánh |
+| Chạy 10 task `size:S` thật | Ghi lại tỷ lệ xanh vòng đầu, token trung bình, số lần sửa tay làm mốc so sánh |
 
 ## Những thứ để sau
 

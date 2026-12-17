@@ -1,4 +1,4 @@
-# TASK-008 — Giới hạn chi và đối soát
+# TASK-008 — Đo token và đối soát
 
 | Field | Value |
 |---|---|
@@ -9,7 +9,7 @@
 | Wave / Parallel | 4 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / High |
 | Verification environment | GitHub Actions ubuntu-24.04 |
 | Reviewer | Reviewer độc lập và Owner |
 | Milestone | M2.5 |
@@ -18,7 +18,7 @@
 | Issue / PR | Chưa tạo, Draft trong DELIVERY_PLAN |
 
 ## Goal
-Ngăn gọi model khi ngân sách thiếu hoặc vượt trần và đối soát run cùng ledger.
+Ghi đủ token từng lần gọi, dừng sạch khi gói thuê bao hết lượt và đối soát run cùng ledger. Không đặt trần tiền.
 
 ## Context / evidence
 - AC: AC-05 trong [PROJECT](../PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21).
@@ -50,7 +50,7 @@ Ngăn gọi model khi ngân sách thiếu hoặc vượt trần và đối soát
 - Manual: chỉ dùng repo thử sau khi Owner phê duyệt.
 
 ## Risk / rollback
-- Risk: thao tác đồng thời hoặc sai phân loại kết quả gây trạng thái/chi phí sai.
+- Risk: thao tác đồng thời hoặc sai phân loại kết quả gây trạng thái/token sai.
 - Mitigation: test biên và đối soát độc lập.
 - Rollback: tắt AI, khôi phục bản trước theo ARCHITECTURE.
 

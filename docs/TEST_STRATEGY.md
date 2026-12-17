@@ -40,7 +40,7 @@ Dùng repo thử tách biệt và dữ liệu giả trước tích hợp thật.
 | AC-02 | TASK-003 | Bats với gh giả rồi 8 ca GĐ2 trên GitHub | Đối chiếu ref, nhãn, ledger và 3 giả định trong ARCHITECTURE |
 | AC-03 | TASK-006 | Vitest và pytest trong repo thử, AC thiếu, skip, lỗi import, assertion sai và đúng | Báo cáo từng test chứng minh chỉ đỏ hợp lệ qua approved, chỉ xanh đủ qua done |
 | AC-04 | TASK-007 | Run giả quá TTL, janitor đồng thời finalize, lỗi sau mở PR, sau đó xác minh trên repo thử | Một chủ khoá, một PR, nhãn khớp khi chạy lại |
-| AC-05 | TASK-008 | Bộ đếm giả dưới, bằng, vượt trần và thiếu dòng ledger | Đếm số lần gọi, chặn trước khi vượt, phục hồi dòng thiếu không ghi trùng |
+| AC-05 | TASK-008 | Phản hồi model giả: có token, thiếu token, hết lượt gói, retry và thiếu dòng ledger | Tổng token khớp từng lần gọi, không gọi lại khi hết lượt, phục hồi dòng thiếu không ghi trùng |
 | AC-06 | TASK-009 | Repo thử, issue sửa sau khi gắn nhãn, 3–5 SPEC thật | So hash, AC → test, nhận xét Critic và PR được Owner duyệt |
 | AC-07 | TASK-010, TASK-011 | Runner tách biệt, patch hợp lệ, patch sửa test khoá, đổi SHA, tắt AI giữa run | Không publish trường hợp lỗi, diff đúng bản verify, CI xanh và khoá nhả trước review |
 | AC-08 | TASK-012 | Đối soát Actions, PR, ledger và thời gian Owner trên 10 issue | Tính lại chỉ số kể cả retry, báo thiếu mẫu và ghi quyết định Owner |

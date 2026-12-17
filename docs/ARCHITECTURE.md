@@ -2,7 +2,7 @@
 
 ## Status
 
-- Status: Draft. Mã cho GĐ1–GĐ2 đã viết; **chưa chạy trên GitHub** vì repo chưa được push.
+- Status: Draft. Mã GĐ1–GĐ2 nằm trong PR #1 và #2 của platform, `ci-gate` của hai PR xanh ngày 2026-12-17. Workflow dùng chung **chưa chạy trên repo sản phẩm**.
 - Kiểm tra local ngày 2026-12-16 đạt ShellCheck và 50/50 test Bats. Lần kiểm tra ngày 2026-12-13 gồm shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
 - Repository baseline: GĐ1 tại `01ff4f0`, GĐ2 tại `6ae8db8`.
 

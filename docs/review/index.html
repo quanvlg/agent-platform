@@ -104,21 +104,21 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:14px;color
 </div></div>
 <aside class="panel" aria-live="polite" id="detail"></aside>
 </div>
-<div class="notice"><b>Chưa kiểm chứng trên GitHub.</b> M1 và M2 đang chờ repo thử. Trước lần gọi model đầu tiên, M2.5 phải xác minh test, khoá, phục hồi và giới hạn chi phí.</div>
+<div class="notice"><b>Chưa kiểm chứng trên GitHub.</b> M1 và M2 chờ chỉnh repo thử. Trước lần gọi model đầu tiên, M2.5 phải xác minh test, khoá, phục hồi và cách ghi token.</div>
 <section id="flow"><h2>Từ issue đến PR được duyệt</h2><p>Quy trình mục tiêu của MVP. Owner quyết định ở cả hai lần merge.</p>
 <div class="panel flow">
 <div><h3>Giao việc</h3><p>Owner viết issue và gắn nhãn ai:plan. Gate kiểm quyền, chốt nội dung và lấy khoá.</p></div>
 <div><h3>Duyệt SPEC</h3><p>Boss viết SPEC và test cho từng tiêu chí. Critic rà lại. Owner duyệt sau khi thấy test thất bại đúng lý do.</p></div>
 <div><h3>Kiểm tra code</h3><p>Với ai:build, Worker có tối đa hai vòng. Verify chạy riêng. Publish chỉ đổi trạng thái SPEC khi đạt.</p></div>
-<div><h3>Duyệt PR code</h3><p>Finalize nhả khoá ngay khi kết thúc run. Owner xem CI và diff rồi quyết định merge. Đối soát chi phí sau đó.</p></div>
+<div><h3>Duyệt PR code</h3><p>Finalize nhả khoá ngay khi kết thúc run. Owner xem CI và diff rồi quyết định merge. Đối soát token sau đó.</p></div>
 </div></section>
-<section id="roadmap"><h2>Lộ trình triển khai</h2><p>Ảnh chụp ngày 16/12/2026 · Mã nền 6ae8db8 · 50/50 test Bats đạt ở local với GitHub CLI giả.</p><div class="panel" id="milestones"></div></section>
+<section id="roadmap"><h2>Lộ trình triển khai</h2><p>Ảnh chụp ngày 17/12/2026 · Mã nền 6ae8db8 · 50/50 test Bats đạt ở local với GitHub CLI giả.</p><div class="panel" id="milestones"></div></section>
 <section id="review"><h2>Quyết định cần Owner duyệt</h2><p>Mở từng mục để xem rủi ro và bằng chứng cần có.</p>
 <div class="panel">
-<details open><summary>Repo thử và quyền duyệt PR của Owner</summary><p>Chọn repo thử có TypeScript và Python. Ruleset hiện yêu cầu code owner duyệt, nên Owner có thể bị kẹt khi tự mở PR. Chốt quy trình sửa tay trước khi áp dụng. Không tự thêm quyền bỏ qua.</p></details>
+<details open><summary>Repo thử và quyền duyệt PR của Owner</summary><p>Đã chốt ngày 17/12/2026. Repo thử là quanvlg/test_multi_agents. Owner được bỏ qua lượt duyệt của code owner khi tự mở PR, vẫn bắt buộc PR và CI xanh.</p></details>
 <details><summary>ADR-003 · Khoá và phục hồi</summary><p>Duyệt cách lưu metadata khoá trong commit và quyền đọc Actions của janitor. Thử tạo ref, đọc secret từ environment và giữ output khi bước sau lỗi. Kiểm tra khi finalize và janitor cùng chạy, kể cả trường hợp run cũ vẫn hoạt động.</p></details>
 <details><summary>ADR-004 · Test đỏ có đúng lý do?</summary><p>CI hiện dựa trên mã thoát tổng hợp. Cần xác minh từng AC trên cả Vitest và pytest. Thiếu test, lỗi import, bỏ qua hoặc báo cáo hỏng phải chặn PR. Worker không được sửa SPEC hoặc test đã duyệt.</p></details>
-<details><summary>Ngân sách, model và dữ liệu</summary><p>Chốt trần token, thời gian, chi phí mỗi task và mỗi ngày, điều khoản model cùng địa chỉ kiểm tra OmniRoute. Thử cả ba mức dưới, bằng và vượt trần. Đối soát các lần thất bại trước khi tính chi phí trên PR merge.</p></details>
+<details><summary>Token, model và dữ liệu</summary><p>Đã chốt không đặt trần tiền, ưu tiên tiết kiệm token. Run dừng khi hết số vòng, hết thời gian hoặc gói thuê bao hết lượt. Còn cần chốt điều khoản model và địa chỉ kiểm tra OmniRoute. Đối soát cả các lần thất bại trước khi tính token trên PR merge.</p></details>
 <details><summary>Cỡ S và tiêu chí đánh giá 10 issue đầu</summary><p>Đề xuất tối đa 5 file, 150 dòng thêm và xoá, 3 AC trong một module rủi ro thấp. Mục tiêu là 8/10 issue được merge, 6/10 xanh vòng đầu, tối đa 30% PR sửa tay và trung bình 15 phút Owner mỗi issue. So sánh với tự làm để kiểm tra mức tiết kiệm 30%.</p></details>
 </div></section>
 <footer class="row"><span>Nguồn · DESIGN_v2.md · ARCHITECTURE.md · PROGRESS.md · agent.yml</span><a href="#architecture">Về sơ đồ</a></footer>
@@ -138,7 +138,7 @@ const nodes = [
   {name:'Publish',icon:'M6 8v8M18 16V8a3 3 0 0 0-3-3h-4m3-3-3 3 3 3M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',from:'Verify',
    label:'Mô phỏng, chưa mở PR',future:'Kiểm diff và mở PR',role:'Chỉ ghi thông báo mô phỏng sau khi Verify thành công.',plan:'Kiểm SHA và phạm vi patch. Khi build đạt, chỉ logic cố định được đổi approved thành done trên SPEC đích rồi mở PR.',access:'ai-publish · M2 chưa dùng token để mở PR.',risk:'Dừng khi SHA thay đổi. Đối chiếu PR hiện có trước khi thử lại.',source:'.github/workflows/agent.yml · 163–170'},
   {name:'OmniRoute',icon:'M7 19a5 5 0 1 1 0-10 6 6 0 0 1 12 2 4 4 0 1 1 0 8ZM8 14h2l2-3 2 5 2-2',from:'Agent',
-   label:'Kiểm tra kết nối',future:'Định tuyến model',role:'Agent kiểm tra kết nối trong tailnet với thời hạn 10 giây cho lệnh curl.',plan:'Định tuyến theo vai và ngân sách đã duyệt. Ghi model thực tế và chi phí từng lần gọi.',access:'Tailscale · tag:ci',risk:'Thiếu dữ liệu chi tiêu hoặc có nguy cơ vượt trần thì dừng trước khi gọi.',source:'.github/workflows/agent.yml · 117–133'},
+   label:'Kiểm tra kết nối',future:'Định tuyến model',role:'Agent kiểm tra kết nối trong tailnet với thời hạn 10 giây cho lệnh curl.',plan:'Định tuyến theo vai. Ghi model thực tế và token từng lần gọi.',access:'Tailscale · tag:ci',risk:'Gói thuê bao hết lượt thì dừng sạch, không tự gọi lại.',source:'.github/workflows/agent.yml · 117–133'},
   {name:'Finalize',icon:'M20 10a8 8 0 1 0-1 7M20 4v6h-6M9 12l3 3 4-5',from:'Publish hoặc run lỗi sau khi lấy khoá',
    label:'Nhả khoá, ghi sổ cái',role:'Khi locked=true, finalize cố nhả khoá trước khi cập nhật nhãn và ghi ledger. Janitor chạy riêng mỗi 15 phút để dọn trạng thái kẹt.',plan:'Kết thúc run sau khi mở PR hoặc xử lý lỗi. Không chờ Owner review. Đối soát kết quả merge, sửa tay và chi phí riêng.',access:'ai-publish · cập nhật ref, issue và ledger.',risk:'TTL M2 là 50 phút. Cần kiểm trường hợp run quá hạn vẫn còn hoạt động.',source:'scripts/ai/finalize.sh · scripts/ai/janitor.sh'},
   {name:'CI sản phẩm',icon:'M3 4h18v13H3ZM12 17v4M7 21h10M8 10l3 3 5-6',from:'PR hoặc push trên main',
@@ -148,7 +148,7 @@ const stages = [
  ['M0','Phạm vi và quy tắc','Chốt tài liệu, rủi ro và kế hoạch v2.1.','Đang thực hiện'],
  ['M1','Nền tảng CI','5 PR thử, ruleset, CI trên main và quyền duyệt.','Bị chặn'],
  ['M2','Khoá và vận hành','8 kịch bản, 3 giả định GitHub, review độc lập và rà lỗi.','Bị chặn'],
- ['M2.5','Trước khi gọi model','Kiểm test theo AC, chuyển SPEC, phục hồi, sổ cái và ngân sách.'],
+ ['M2.5','Trước khi gọi model','Kiểm test theo AC, chuyển SPEC, phục hồi, sổ cái và ghi token.'],
  ['M3','ai:plan','Owner duyệt 3–5 SPEC thật kèm kết quả test.'],
  ['M4','ai:build','Chạy thử 10 issue nhỏ và đánh giá hiệu quả MVP.'],
  ['M5','run_checks','Tuỳ chọn nếu tỷ lệ xanh vòng đầu dưới 60% và có thể cách ly.'],

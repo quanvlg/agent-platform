@@ -7,13 +7,13 @@
 | Milestone | M0 |
 | Risk | Low |
 | Owner | Human: Quan Dao Minh / AI role: Planner |
-| Issue / PR | Bản đầu: [#1](https://github.com/quanvlg/agent-platform/pull/1). Phần còn lại: PR từ `docs/TASK-001-delivery-plan` |
+| Issue / PR | Bản đầu: [#1](https://github.com/quanvlg/agent-platform/pull/1). Phần còn lại: [#3](https://github.com/quanvlg/agent-platform/pull/3) |
 | Priority | P0 |
 | Dependencies | - |
 | Wave / Parallel | 1 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / Medium |
 | Verification environment | Bash trên macOS |
 | Reviewer | Owner |
 
@@ -70,7 +70,8 @@ Biến repo mẫu thành repo của một dự án cụ thể: chốt scope, sta
 - Sửa thông tin đã cũ về remote trong `PROGRESS.md` B-01, `docs/DELIVERY_PLAN.md` §4–5 và trường Issue / PR của TASK-001, 002, 003. Không đổi trạng thái, AC hay phân công.
 - macOS: Bats 50/50, ShellCheck đạt, actionlint 1.7.12 qua Docker đạt, kiểm tra tiến độ 8 task đạt. Kết quả vẫn dùng `gh` giả.
 - Trên GitHub: `main` là `095219d`, CI đỏ ở job mẫu "Not configured". Chưa có ruleset, environment hay biến.
-- Chờ Owner: duyệt M0, chốt R-01, repo thử, model và reasoning.
+- Owner đã chốt: repo thử, bypass (R-01), model và reasoning, không đặt trần tiền và ưu tiên tiết kiệm token. Đã cập nhật DESIGN_v2, PROJECT, DOMAIN, TEST_STRATEGY, SECURITY, DELIVERY_PLAN và TASK-008.
+- Chờ Owner: duyệt ADR-003, ADR-004 và merge các PR.
 
 ### Đồng bộ ngày 2026-12-16
 

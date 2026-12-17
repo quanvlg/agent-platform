@@ -13,7 +13,7 @@
 | Wave / Parallel | 3 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / High |
 | Verification environment | macOS và GitHub Actions ubuntu-24.04 |
 | Reviewer | Reviewer độc lập và Owner |
 

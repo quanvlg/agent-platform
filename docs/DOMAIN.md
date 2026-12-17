@@ -90,7 +90,7 @@ Nhãn của issue (`ai:*`):
 | AC-02 | Hai issue hợp lệ, AI bật | Gắn nhãn gần nhau | Một run giữ khoá, issue kia nhận thông báo bận. Khi tắt AI không lấy khoá mới. |
 | AC-03 | SPEC approved có test cho từng AC | Test lỗi import hoặc một AC thiếu test | CI chặn. Chỉ lỗi assertion dự kiến được chấp nhận trước build. Khi done mọi test phải xanh. |
 | AC-04 | Run cũ còn hoạt động hoặc đã mở PR | Quá TTL hoặc finalize lỗi và chạy lại | Xác nhận run cũ dừng trước khi cấp khoá. Tái sử dụng PR đúng SHA, phục hồi nhãn. |
-| AC-05 | Có chi phí lần trước | Lần tiếp theo có thể vượt trần hoặc thiếu số liệu | Dừng trước khi gọi, ghi lý do. Đối soát mỗi lần chạy đúng một lần. |
+| AC-05 | Run đang gọi model | Gói thuê bao hết lượt, hết số vòng hoặc thiếu số liệu token | Dừng sạch và ghi lý do, không tự gọi lại. Thiếu token thì báo thiếu, không ghi 0. Đối soát mỗi lần chạy đúng một lần. |
 | AC-06 | Owner đã gắn ai:plan | Body issue thay đổi sau sự kiện | Boss dùng bản đã chốt, Critic rà lại. Chỉ SPEC merge trên main mới đủ điều kiện build. |
 | AC-07 | Có SPEC approved cỡ S | Worker gửi patch | Từ chối sửa test khoá hoặc SHA lệch. Khi đạt, platform đổi trạng thái trên PR, giữ nguyên AC và chờ Owner merge. |
 | AC-08 | Đã chọn trước 10 issue | Có run lỗi, thiếu dữ liệu hoặc PR chưa đủ 14 ngày | Giữ run lỗi trong mẫu, báo phần chưa đo, chưa kết luận nếu thiếu bằng chứng. |
@@ -109,5 +109,4 @@ Nhãn của issue (`ai:*`):
 
 ## Open questions
 
-- [TBD - Owner] Trần token và trần chi phí cho mỗi task (GĐ3).
 - [TBD - Owner] Issue do người khác viết nhưng Owner muốn giao cho AI: có cần cơ chế cho phép không, hay Owner tự viết lại issue?

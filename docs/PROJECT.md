@@ -8,7 +8,7 @@ Nguồn thiết kế: [`DESIGN_v2.md`](DESIGN_v2.md) (bản v2.1, 2026-12-16). F
 - Owner: Quan Dao Minh ([@quanvlg](https://github.com/quanvlg), Owner xác nhận ngày 2026-12-16).
 - Problem: giao việc lập trình cho AI agent mà vẫn giữ chất lượng code và an toàn. Thiếu cổng kiểm soát thì code do AI viết hay tự xác nhận bằng test yếu, và agent có thể chạm vào secret hoặc quyền ghi.
 - Primary users: Owner, một người duy nhất. Owner viết issue, duyệt SPEC, duyệt và merge PR.
-- Success measure: các chỉ số tuần tính từ sổ cái (`DESIGN_v2.md` "Vận hành và chi phí"): tỷ lệ xanh ngay vòng đầu, tỷ lệ PR phải sửa tay, chi phí mỗi PR được merge, tỷ lệ revert trong 14 ngày. Mốc so sánh đo sau 10 task `size:S` thật.
+- Success measure: các chỉ số tuần tính từ sổ cái (`DESIGN_v2.md` "Vận hành và token"): tỷ lệ xanh ngay vòng đầu, tỷ lệ PR phải sửa tay, token mỗi PR được merge, tỷ lệ revert trong 14 ngày. Mốc so sánh đo sau 10 task `size:S` thật.
 
 ## Hiện trạng
 
@@ -48,14 +48,14 @@ Mã AC dưới đây áp dụng xuyên suốt [kịch bản](DOMAIN.md#domain-ac
 | FR-02 · Điều phối | AC-02 | 8 ca vận hành và 3 giả định GitHub được xác minh. Chỉ một run hợp lệ giữ khoá. |
 | FR-03 · Test theo SPEC | AC-03 | Mỗi AC có test chạy thật, đỏ đúng lý do trước build và xanh sau build. Lỗi hạ tầng hoặc thiếu test chặn PR. |
 | FR-04 · Phục hồi | AC-04 | Sau sự cố không cấp khoá chồng, không tạo PR trùng và khôi phục được trạng thái issue. |
-| FR-05 · Ngân sách | AC-05 | Không gọi model khi thiếu hạn mức hoặc có thể vượt trần. Đối soát đủ chi phí kể cả retry. |
+| FR-05 · Token | AC-05 | Ghi đủ token từng lần gọi kể cả retry, không ghi trùng. Dừng sạch khi hết số vòng, hết thời gian hoặc gói thuê bao hết lượt. |
 | FR-06 · Lập SPEC | AC-06 | Owner duyệt 3–5 SPEC thật. Nội dung khớp issue đã chốt và từng AC có bằng chứng. |
 | FR-07 · Build S | AC-07 | Tối đa 2 vòng, verify cách ly, chỉ publish patch đã kiểm. Owner duyệt PR sau khi khoá được nhả. |
 | FR-08 · Đánh giá MVP | AC-08 | Đối soát 10 issue S liên tiếp theo ngưỡng đã được Owner duyệt, ghi quyết định tiếp tục, sửa hoặc dừng. |
 
 ## Constraints
 
-- Budget/time: GitHub Free, repo public (runner, ruleset, CodeQL, secret scanning miễn phí). Mỗi task có ngân sách token và thời gian (`DESIGN_v2.md` "Vận hành và chi phí"). Hạn mức chi theo ngày của key OmniRoute cho CI: [TBD - Owner chốt con số].
+- Budget/time: GitHub Free, repo public (runner, ruleset, CodeQL, secret scanning miễn phí). OmniRoute miễn phí, model dùng gói thuê bao đã có giới hạn nên không đặt trần tiền. Ưu tiên tiết kiệm token (`DESIGN_v2.md` "Vận hành và token").
 - Technology/runtime: GitHub Actions trên `ubuntu-24.04`; script bash + `gh` + `jq`; model gọi qua OmniRoute trong tailnet Tailscale.
 - Compliance/data: repo public nên mọi log, artifact và issue đều công khai. Không đưa transcript đầy đủ hay dữ liệu không được công khai vào repo.
 - Operational constraints: có sẵn OmniRoute và Tailscale (OAuth client). Chưa có GitHub App (Owner tạo ở GĐ1).
@@ -66,7 +66,6 @@ Tham chiếu `../PROGRESS.md` §2: M0 bootstrap, M1–M6 gồm bước kiểm ch
 
 ## Open questions
 
-- [TBD - Owner] Tên repo sản phẩm đầu tiên để chạy thử GĐ1–GĐ2.
-- [TBD - Owner] Ruleset repo sản phẩm bắt buộc code owner duyệt, nên PR do chính Owner mở sẽ không merge được. Chọn: giữ nguyên (Owner chỉ merge PR do App mở), hay thêm Owner làm bypass actor. Xem `PROGRESS.md` §5 R-01.
-- [TBD - Owner] Hạn mức chi theo ngày cho key OmniRoute của CI.
+Đã chốt ngày 2026-12-17: repo thử là `quanvlg/test_multi_agents` (public); Owner được bypass lượt duyệt; không đặt trần tiền. Xem `PROGRESS.md` §4.
+
 - [TBD - Owner] URL kiểm sức khoẻ OmniRoute (biến `OMNIROUTE_HEALTH_URL`) trong tailnet.

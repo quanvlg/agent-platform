@@ -9,7 +9,7 @@
 | Wave / Parallel | 4 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / Medium |
 | Verification environment | Linux, Vitest và pytest |
 | Reviewer | Reviewer độc lập |
 | Milestone | M2.5 |

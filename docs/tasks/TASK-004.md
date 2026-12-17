@@ -12,18 +12,10 @@
 | Wave / Parallel | 1 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
-| Verification environment | macOS |
-| Reviewer | Owner |
-| Issue / PR | Chưa mở |
-| Priority | P0 |
-| Dependencies | - |
-| Wave / Parallel | 1 / No |
-| Execution environment | Máy hiện tại / macOS |
-| Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / TBD / TBD |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / Medium |
 | Verification environment | Bash trên macOS |
 | Reviewer | Owner |
+| Issue / PR | [#3](https://github.com/quanvlg/agent-platform/pull/3) |
 
 ## Goal
 Loại bỏ mâu thuẫn trong kế hoạch và xác định bằng chứng cần có trước khi chạy model thật.

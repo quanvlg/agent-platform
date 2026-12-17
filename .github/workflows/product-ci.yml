@@ -18,6 +18,8 @@ on:
         type: number
         default: 85
 
+# Bỏ qua self-repository ở các bước setup: action lấy từ bản checkout đúng platform_ref,
+# cú pháp `$/` chưa kiểm chứng trong reusable workflow.
 permissions: {}
 
 defaults:
@@ -45,7 +47,7 @@ jobs:
           path: platform
           persist-credentials: false
       - id: setup
-        uses: ./platform/.github/actions/setup
+        uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
         with:
           working-directory: repo
       - if: steps.setup.outputs.has-ts == 'true'
@@ -84,7 +86,7 @@ jobs:
           path: platform
           persist-credentials: false
       - id: setup
-        uses: ./platform/.github/actions/setup
+        uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
         with:
           working-directory: repo
       - if: steps.setup.outputs.has-py == 'true'
@@ -120,7 +122,7 @@ jobs:
           ref: ${{ inputs.platform_ref }}
           path: platform
           persist-credentials: false
-      - uses: ./platform/.github/actions/setup
+      - uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
         with:
           working-directory: repo
       - name: Test chấp nhận theo trạng thái SPEC

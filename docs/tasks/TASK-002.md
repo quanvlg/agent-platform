@@ -7,7 +7,7 @@
 | Milestone | M1 |
 | Risk | Medium |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | [#1](https://github.com/quanvlg/agent-platform/pull/1) |
+| Issue / PR | [#1](https://github.com/quanvlg/agent-platform/pull/1), bypass: PR từ `feat/TASK-002-owner-bypass` |
 | Priority | P0 |
 | Dependencies | TASK-001, TASK-004 |
 | Wave / Parallel | 2 / No |
@@ -72,6 +72,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 **Điều kiện tiếp tục** · M0 được duyệt, Owner chọn repo thử, chốt R-01 và cấu hình GitHub theo README GĐ1.
 
 - 2026-12-17: PR #1 ban đầu đỏ vì zizmor online không truy cập được `__GH_OWNER__` trong file mẫu. Sửa bằng cách sinh mẫu rồi quét, ghim zizmor 1.33.1. Ba bước setup trong `product-ci.yml` bỏ qua rule `self-repository` vì cú pháp `$/` chưa kiểm chứng. `ci-gate` của PR #1 và #2 xanh.
+- 2026-12-17, bypass (R-01): tách ruleset sản phẩm thành `ruleset.json` (PR và CI, không ai bypass) và `ruleset-review.json` (lượt duyệt, admin bypass qua PR). `apply_ruleset.sh` áp cả hai. Thêm `tests/admin/ruleset.bats`, 6 test: 2 đỏ trước khi sửa, sau đó 6/6 đạt với `gh` giả. Chưa áp lên GitHub. Khi thử AC2, dùng PR do App mở hoặc xác nhận GitHub yêu cầu bấm bypass.
 - Repo thử `quanvlg/test_multi_agents` (public) cần: pnpm, `.tool-versions`, `test:coverage`, một gói Python nhỏ và workflow gọi CI dùng chung đặt tên `platform-ci.yml`.
 - Changed files: xem "Relevant files". Đợt chuẩn hoá ngày 2026-12-13: đổi `ci-org.yml` → `product-ci.yml`; gộp `self-ci.yml` vào `ci.yml`; `acceptance.sh` dùng `find` thay `globstar` (chạy được với bash 3.2); thêm `cooldown` cho Dependabot (zizmor báo); shellcheck không quét file `.bats` nữa (bản cũ quét nên sẽ lỗi).
 - Tests run + results: macOS, 2026-12-13. `bats tests/ci` 10/10 pass; shellcheck pass; actionlint 1.7.12 pass (cả workflow trong `bootstrap/`); zizmor 1.16.3 `--offline`: 0 finding.

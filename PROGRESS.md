@@ -59,7 +59,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 
 | ID | Risk / Blocker | Impact | Mitigation / Next action | Owner |
 |---|---|---|---|---|
-| B-01 | Chưa cấu hình Git remote, chưa xác minh GitHub App, environment, biến repo, nhánh `ledger` | TASK-002, TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 và GĐ2 | Owner |
+| B-01 | Đã có remote `quanvlg/agent-platform` (public), nhưng `main` mới là bản mẫu `095219d` và CI đang đỏ. Chưa có ruleset, repo thử. Chưa xác minh GitHub App, environment, biến repo, nhánh `ledger` | TASK-002, TASK-003 không kiểm chứng được trên GitHub | Owner review và merge mã GĐ1–GĐ2 vào `main`, rồi làm `README.md` "Cài đặt" GĐ1 và GĐ2 | Owner |
 | R-01 | Ruleset repo sản phẩm bắt buộc code owner duyệt, nên PR do Owner tự mở không merge được | Owner không tự sửa tay được trên repo sản phẩm | Owner chọn: giữ nguyên, hoặc thêm Owner làm bypass actor | Owner |
 | R-02 | Ba giả định về hành vi GitHub chưa kiểm (`docs/ARCHITECTURE.md` "Open questions") | Khoá hoặc secret không hoạt động như thiết kế | Kiểm đầu tiên khi cài đặt GĐ2; có phương án dự phòng `LOCK_REF` | AI + Owner |
 | R-03 | TASK-003 (High) chưa có review độc lập và bug hunt | Lỗi logic khoá lọt qua | `/review-task TASK-003` + bug hunt trước khi đặt In Review | AI + Owner |

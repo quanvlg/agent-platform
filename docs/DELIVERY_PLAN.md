@@ -59,11 +59,13 @@ Chọn File Ready có tiền nhiệm Done, đủ quyền và tài nguyên, theo 
 |---|---|---|
 | Máy hiện tại | macOS arm64, Bash 3.2.57 qua uname và bash --version, Codex trong phiên này | Soạn tài liệu và kiểm thử local. Không suy ra quyền truy cập máy khác. |
 | GitHub Actions | Cấu hình ubuntu-24.04 trong `.github/workflows/ci.yml:12–37` và `.github/workflows/agent.yml:110–176` | Runner dự kiến cho repo thử, chưa kiểm chứng tích hợp. Owner duyệt quyền và dữ liệu trước khi chạy. |
+| Repo platform | `gh api`: `quanvlg/agent-platform` public, 0 ruleset, 0 environment, 0 biến. CI trên `main` (`095219d`) đỏ do job mẫu chưa cấu hình | Cần đưa mã GĐ1–GĐ2 vào `main` trước khi áp ruleset. |
+| Công cụ local | Có Git, jq, Node, npx, ShellCheck, gh, Docker. PATH thiếu actionlint và zizmor | Chạy hai công cụ thiếu qua Docker hoặc Owner cài thêm. |
 | OmniRoute | M2 mới kiểm kết nối ở `.github/workflows/agent.yml:125–133` | Chờ Owner xác nhận endpoint, model được phép và trần chi. Không ghi secret hoặc địa chỉ nội bộ vào Issue. |
 
 ## 5. Model Selection
 
-Đề xuất dùng Codex thuộc ChatGPT để đọc repo, sửa theo diff và chạy test. Đây là phân công dự kiến cho người phát triển platform, tách biệt với Boss và Worker trong sản phẩm. Model ID và reasoning còn TBD vì chưa có cấu hình xác minh cho phiên giao tiếp theo. Owner xác nhận trước khi giao. Ưu tiên khả năng phân tích đồng thời và quyền cho M2–M4. Nếu thiếu tài nguyên, dừng giao và báo Owner. Chỉ chọn Claude hoặc NVIDIA NIM thay thế khi đã xác nhận khả năng truy cập, quyền dữ liệu và chất lượng. Reviewer phải độc lập với Implementer khi task yêu cầu.
+Đề xuất dùng Codex thuộc ChatGPT để đọc repo, sửa theo diff và chạy test. Đây là phân công dự kiến cho người phát triển platform, tách biệt với Boss và Worker trong sản phẩm. Model ID và reasoning còn TBD vì chưa có cấu hình xác minh cho phiên giao tiếp theo. Owner xác nhận trước khi giao. Cấu hình Codex trên máy hiện tại đang mặc định `gpt-6.2-sol`, reasoning `medium` (`~/.codex/config.toml`, 17/12/2026). Đây là dữ kiện để Owner chọn, chưa phải phân công. Ưu tiên khả năng phân tích đồng thời và quyền cho M2–M4. Nếu thiếu tài nguyên, dừng giao và báo Owner. Chỉ chọn Claude hoặc NVIDIA NIM thay thế khi đã xác nhận khả năng truy cập, quyền dữ liệu và chất lượng. Reviewer phải độc lập với Implementer khi task yêu cầu.
 
 ## 6. Task Assignment
 

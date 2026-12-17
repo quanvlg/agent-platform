@@ -7,7 +7,7 @@
 | Milestone | M1 |
 | Risk | Medium |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | Chưa mở, chưa cấu hình remote |
+| Issue / PR | [#1](https://github.com/quanvlg/agent-platform/pull/1) |
 | Priority | P0 |
 | Dependencies | TASK-001, TASK-004 |
 | Wave / Parallel | 2 / No |

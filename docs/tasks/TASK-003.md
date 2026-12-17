@@ -7,7 +7,7 @@
 | Milestone | M2 |
 | Risk | High |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | Chưa mở, chưa cấu hình remote |
+| Issue / PR | [#2](https://github.com/quanvlg/agent-platform/pull/2) |
 | Priority | P0 |
 | Dependencies | TASK-002 |
 | Wave / Parallel | 3 / No |

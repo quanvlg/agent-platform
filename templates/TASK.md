@@ -8,6 +8,14 @@
 | Risk | Low / Medium / High |
 | Owner | Human: [TBD] / AI role: [TBD] |
 | Issue / PR | [TBD] |
+| Priority | [TBD] |
+| Dependencies | [TBD] |
+| Wave / Parallel | [TBD] |
+| Execution environment | [TBD] |
+| Agent | [TBD] |
+| AI / Model / Reasoning | [TBD] |
+| Verification environment | [TBD] |
+| Reviewer | [TBD] |
 
 ## Goal
 [Task này giải quyết vấn đề gì, và vì sao cần làm.]

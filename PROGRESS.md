@@ -9,34 +9,40 @@
 | Project | agent-platform |
 | Overall status | Build. Mã GĐ1–GĐ2 xong, chờ cài đặt trên GitHub |
 | Current milestone | M1 |
-| Updated at | 2026-12-13 |
+| Updated at | 2026-12-17 |
 | Human Owner | Quan Dao Minh |
 
 ## 2. Milestones
 
-M1–M6 ứng với 6 giai đoạn của `docs/DESIGN_v2.md` "Thứ tự triển khai". Không sang milestone sau khi milestone trước chưa có bằng chứng.
+Theo [kế hoạch v2.1](docs/DESIGN_v2.md#thứ-tự-triển-khai), mỗi mốc cần đủ AC của task và bằng chứng trước khi chuyển tiếp. M5 cho phép Owner ghi quyết định bỏ qua kèm kết quả đo.
 
 | ID | Outcome | Status | Acceptance evidence | Owner |
 |---|---|---|---|---|
-| M0 | Chốt scope, rủi ro, stack và AC đầu tiên | In Progress | TASK-001 Done | Human |
-| M1 | GĐ1 Nền: `ci-gate` bắt buộc, ruleset, template repo sản phẩm | Blocked | TASK-002: 5 PR thử ra đúng kết quả | Human/AI |
-| M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái (job giả) | Blocked | TASK-003: 8 kịch bản GĐ2 đúng | Human/AI |
+| M0 | Chốt scope, rủi ro, stack và AC đầu tiên | In Progress | TASK-001 và TASK-004 Done | Human |
+| M1 | GĐ1 Nền: `ci-gate` bắt buộc, ruleset, template repo sản phẩm | Blocked | TASK-002: 5 PR thử, ruleset, CI main, chốt R-01 | Human/AI |
+| M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái (job giả) | Blocked | TASK-003: 8 kịch bản, 3 giả định, review và bug hunt | Human/AI |
+| M2.5 | Kiểm chứng trước khi gọi model | Not Started | Test theo AC, chuyển SPEC, phục hồi, sổ cái và ngân sách đạt | Human/AI |
 | M3 | GĐ3 `ai:plan`: Boss, spec critic, PR spec | Not Started | Owner duyệt 3–5 SPEC thật | Human/AI |
-| M4 | GĐ4 `ai:build` cho `size:S` | Not Started | 10 task `size:S` thật; có mốc trong sổ cái | Human/AI |
-| M5 | GĐ5 `run_checks` | Not Started | Chỉ bật khi tỷ lệ xanh vòng đầu < ~60% | Human/AI |
-| M6 | GĐ6 `review.yml`, mutation testing, `size:M` | Not Started | Check tư vấn chạy; ngưỡng mutation đã chốt | Human/AI |
+| M4 | GĐ4 `ai:build` cho `size:S` | Not Started | 10 issue S, kiểm chứng MVP và quyết định theo KPI | Human/AI |
+| M5 | GĐ5 `run_checks` | Not Started | Owner ghi quyết định dựa trên tỷ lệ xanh vòng đầu, chi phí và cách ly | Human/AI |
+| M6 | GĐ6 `review.yml`, mutation testing, `size:M` | Not Started | Owner đánh giá riêng từng tính năng sau MVP | Human/AI |
 
 Status hợp lệ: `Not Started`, `Ready`, `In Progress`, `Blocked`, `In Review`, `Done`.
 
 ## 3. Tasks
 
-Mỗi agent chỉ sửa dòng của task mình đang làm. Cột Status phải khớp với task file.
+Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Chỉ task có file mới vào bảng này. Mỗi agent chỉ sửa dòng của task mình đang làm. Cột Status phải khớp với task file.
 
 | ID | Task | Milestone | Risk | Owner | Status | Branch / PR |
 |---|---|---|---|---|---|---|
-| TASK-001 | Bootstrap: điền các mục [TBD] của dự án | M0 | Low | Human + AI | In Progress | - (chưa commit) |
-| TASK-002 | GĐ1 Nền: CI bắt buộc, ruleset, template repo sản phẩm | M1 | Medium | Human + AI | Blocked | - (chưa commit) |
-| TASK-003 | GĐ2 Khoá và vận hành: khoá ref, gate, finalize, janitor, sổ cái | M2 | High | Human + AI | Blocked | - (chưa commit) |
+| TASK-001 | Bootstrap: điền các mục [TBD] của dự án | M0 | Low | Human + AI | In Progress | `docs/TASK-001-delivery-plan` (bản đầu `a5eb309`) |
+| TASK-002 | GĐ1 Nền: CI bắt buộc, ruleset, template repo sản phẩm | M1 | Medium | Human + AI | Blocked | `feat/TASK-002-ci-foundation` · `01ff4f0` |
+| TASK-003 | GĐ2 Khoá và vận hành: khoá ref, gate, finalize, janitor, sổ cái | M2 | High | Human + AI | Blocked | `feat/TASK-003-lock-ops` · `6ae8db8` |
+| TASK-004 | Kế hoạch v2.1 và tiêu chí kiểm soát rủi ro | M0 | Low | Human + AI | In Progress | `docs/TASK-004-plan-v2-1` |
+| TASK-005 | Trang review kiến trúc v2.1 | M0 | Low | Human + AI | In Progress | `docs/TASK-005-architecture-review` |
+| TASK-008 | Giới hạn chi và đối soát | M2.5 | High | Human + AI | Not Started | Draft trong DELIVERY_PLAN |
+| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | Not Started | Draft trong DELIVERY_PLAN |
+| TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | Not Started | Draft trong DELIVERY_PLAN |
 
 ## 4. Decisions (scope / process)
 
@@ -53,7 +59,10 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 
 | ID | Risk / Blocker | Impact | Mitigation / Next action | Owner |
 |---|---|---|---|---|
-| B-01 | Chưa có repo GitHub, GitHub App, environment, biến repo, nhánh `ledger` | TASK-002, TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 và GĐ2 | Owner |
+| B-01 | Chưa cấu hình Git remote, chưa xác minh GitHub App, environment, biến repo, nhánh `ledger` | TASK-002, TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 và GĐ2 | Owner |
 | R-01 | Ruleset repo sản phẩm bắt buộc code owner duyệt, nên PR do Owner tự mở không merge được | Owner không tự sửa tay được trên repo sản phẩm | Owner chọn: giữ nguyên, hoặc thêm Owner làm bypass actor | Owner |
 | R-02 | Ba giả định về hành vi GitHub chưa kiểm (`docs/ARCHITECTURE.md` "Open questions") | Khoá hoặc secret không hoạt động như thiết kế | Kiểm đầu tiên khi cài đặt GĐ2; có phương án dự phòng `LOCK_REF` | AI + Owner |
 | R-03 | TASK-003 (High) chưa có review độc lập và bug hunt | Lỗi logic khoá lọt qua | `/review-task TASK-003` + bug hunt trước khi đặt In Review | AI + Owner |
+| R-04 | CI chưa xác minh từng AC và thiếu bước chuyển SPEC | Chấp nhận nhầm lỗi test hoặc chặn code đúng | M2.5 kiểm cả hai stack, giữ nguyên AC và test | AI + Owner |
+| R-05 | Chưa có trần chi và dữ liệu sau merge | Không kiểm soát được tổng chi | M2.5 thử hạn mức giả, Owner duyệt trần trước M3 và đối soát mỗi tuần | Owner |
+| R-06 | Run quá hạn hoặc lỗi sau khi mở PR | Hai run chồng nhau hoặc PR trùng | M2.5 thử phục hồi, xác minh run cũ đã dừng và kiểm PR hiện có | AI + Owner |

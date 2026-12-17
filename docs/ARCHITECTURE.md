@@ -3,8 +3,8 @@
 ## Status
 
 - Status: Draft. Mã cho GĐ1–GĐ2 đã viết; **chưa chạy trên GitHub** vì repo chưa được push.
-- Last verified: 2026-12-13, chỉ ở local: shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
-- Repository baseline: commit `095219d` cộng các thay đổi chưa commit của TASK-002/003.
+- Kiểm tra local ngày 2026-12-16 đạt ShellCheck và 50/50 test Bats. Lần kiểm tra ngày 2026-12-13 gồm shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
+- Repository baseline: GĐ1 tại `01ff4f0`, GĐ2 tại `6ae8db8`.
 
 Mục nào chưa kiểm trên GitHub thì ghi rõ `Assumption`.
 
@@ -81,7 +81,7 @@ sequenceDiagram
 
 ## Failure handling
 
-- External timeout/retry: preflight OmniRoute timeout 10 giây, không thử lại (thất bại nhanh). Sổ cái thử lại 3 lần. Mọi job có `timeout-minutes`.
+- External timeout/retry: preflight OmniRoute timeout 10 giây, không thử lại (thất bại nhanh). Sổ cái [thử ghi tối đa 3 lần](../scripts/ai/ledger.sh#L19-L38). Mọi job có `timeout-minutes`.
 - Duplicate execution/idempotency: khoá nguyên tử (tạo ref trùng nhận 422). Caller lọc nhãn để `ai:running` không kích hoạt run mới.
 - Recovery strategy: `finalize` chạy với `if: always()`, nhả khoá trước rồi mới đổi nhãn. `janitor` chạy mỗi 15 phút, dọn khoá của run đã kết thúc hoặc quá TTL (50 phút), và dọn issue kẹt ở `ai:running`.
 
@@ -89,7 +89,7 @@ sequenceDiagram
 
 - Migration approach: không có dữ liệu cần migrate.
 - Backup requirements: không có.
-- Rollback procedure: đưa SHA trong caller workflow về bản trước. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
+- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
 - Approval owner: Owner.
 
 ## Architecture decisions

@@ -7,7 +7,15 @@
 | Milestone | M2 |
 | Risk | High |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | [TBD - chưa có repo GitHub] |
+| Issue / PR | [#2](https://github.com/quanvlg/agent-platform/pull/2) |
+| Priority | P0 |
+| Dependencies | TASK-002 |
+| Wave / Parallel | 3 / No |
+| Execution environment | Máy hiện tại / macOS |
+| Agent | Codex |
+| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / High |
+| Verification environment | macOS và GitHub Actions ubuntu-24.04 |
+| Reviewer | Reviewer độc lập và Owner |
 
 ## Goal
 Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, mỗi lúc một task, khoá luôn được nhả, issue không kẹt ở `ai:running`, có công tắc tắt, mỗi run có một dòng sổ cái. Thử bằng job giả. Rủi ro High vì dùng token có quyền ghi GitHub và vào tailnet.
@@ -33,6 +41,9 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 - [ ] Tính chỉ số tuần từ sổ cái.
 
 ## Acceptance criteria
+
+Đối chiếu FR-02 / AC-02 trong [PROJECT](../PROJECT.md) và [ma trận kiểm thử](../TEST_STRATEGY.md#3-test-design).
+
 - [x] AC1: 40 test trong `tests/ai/` pass, phủ BR-001..BR-010 của `docs/DOMAIN.md`.
 - [ ] AC2: Trên repo sản phẩm thử, 8 kịch bản GĐ2 trong `README.md` "Kiểm chứng trên GitHub" cho đúng kết quả mong đợi.
 - [ ] AC3: Đã kiểm 3 giả định ở `docs/ARCHITECTURE.md` "Open questions" (ref ngoài `heads/`, secret environment trong reusable workflow, output khi step lỗi); kết quả ghi vào ARCHITECTURE.
@@ -61,6 +72,9 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 - Rollback: `AI_ENABLED=false`; xoá caller `agent.yml`/`janitor.yml` khỏi repo sản phẩm; `gh api -X DELETE repos/<owner>/<repo>/git/refs/locks/ai` (thao tác xoá: Owner duyệt theo `docs/SECURITY.md` §0).
 
 ## Handoff
+
+**Điều kiện tiếp tục** · TASK-002 Done, Owner duyệt quyền App, cung cấp môi trường GĐ2 và bố trí review độc lập cùng bug hunt.
+
 - Changed files: xem "Relevant files". Thêm vào `.github/workflows/ci.yml`: shellcheck quét `tests/ai/fixtures/gh`, actionlint quét workflow trong `bootstrap/`.
 - Tests run + results: macOS 27.2, bash 3.2.57, bats 1.13.0 (`npx`), 2026-12-13: `tests/ai` 40/40 pass (đỏ 40/40 trước khi có script). Gieo lỗi: khoá bận không trả 3 → 2 test đỏ; bỏ kiểm TTL → 1 test đỏ; cho quyền read chạy → 1 test đỏ; khôi phục → 0 đỏ. shellcheck pass; actionlint 1.7.12 pass; zizmor 1.16.3 `--offline` 0 finding.
 - Not tested + reason: mọi hành vi thật của GitHub API, Tailscale, OmniRoute, OIDC (chưa có repo; `gh` giả chỉ mô phỏng endpoint). Docker không chạy trên máy nên không thử được actionlint bản Docker như trong CI.

@@ -23,3 +23,12 @@ Low / Medium / High (`QUALITY_GATES.md` §2)
 ## Owner
 Human:
 AI role:
+
+## Execution
+Theo `docs/DELIVERY_PLAN.md` §6–8 và task file. Chỉ đưa thông tin được phép công khai lên Issue.
+
+- Priority / Wave / Parallel:
+- Depends on (task ID và Issue thật nếu có):
+- Execution OS / Verification OS:
+- Agent / AI / Model / Reasoning:
+- Reviewer / required evidence:

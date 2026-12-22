@@ -9,7 +9,8 @@
 #   lock.sh release-stale <sha>                      0 đã nhả hoặc không có khoá | 5 khoá đã đổi
 #
 # release và release-stale đọc rồi mới xoá, không nguyên tử. Chỉ run giữ khoá và janitor
-# được xoá, và janitor chỉ xoá khoá đã hết hạn, nên khoảng hở này chấp nhận được.
+# được xoá; janitor chỉ xoá khoá của run đã kết thúc hoặc không còn, và mỗi repo chỉ chạy
+# một janitor một lúc (concurrency ở workflow gọi), nên khoảng hở này chấp nhận được.
 # Env: REPO, DEFAULT_BRANCH (mặc định main), LOCK_REF (mặc định locks/ai), NOW (tuỳ chọn).
 set -euo pipefail
 # shellcheck source=scripts/ai/common.sh

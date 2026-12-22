@@ -42,8 +42,8 @@ on:
 permissions: {}
 
 env:
-  # Tổng timeout các job: 5 + 15 + 10 + 5 + 5 = 40 phút, cộng 10 phút dư.
-  LOCK_TTL_SECONDS: "3000"
+  # Hai vòng agent + verify: 5 + 2 × (15 + 10) + 5 + 5 = 65 phút, cộng 10 phút dư.
+  LOCK_TTL_SECONDS: "4500"
 
 jobs:
   gate:

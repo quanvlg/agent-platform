@@ -144,3 +144,13 @@ untouched() {
   untouched
   grep -qF "Không nhả được khoá" <<<"$output"
 }
+
+@test "gắn nhãn kết quả lỗi: giữ ai:running và nhãn cũ để janitor dọn" {
+  printf 'ai:running\nai:failed\n' > "$FAKE_GH_STATE/labels/7"
+  export RESULT=success FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:running
+  has_label 7 ai:failed
+}

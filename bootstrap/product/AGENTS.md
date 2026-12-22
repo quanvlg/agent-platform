@@ -3,15 +3,15 @@
 Ngữ cảnh cho agent. Giữ dưới 100 dòng. Quy ước nào ép được bằng linter thì ép bằng linter, không viết ở đây.
 
 ## Cấu trúc
-- `packages/*`: mã TypeScript (pnpm workspace).
+- `packages/*`: mã TypeScript (npm workspaces).
 - `py/*` hoặc `src/`: mã Python (uv workspace).
 - `spec/<id>.md`: SPEC đã duyệt. Đọc SPEC của task trước khi sửa code.
 - `tests/acceptance/<id>/`: test chấp nhận. **Không được sửa.**
 
 ## Lệnh (CI chạy đúng các lệnh này)
 TypeScript:
-- `pnpm run format:check`, `pnpm run lint`, `pnpm run typecheck`
-- `pnpm run test:coverage`: unit test, ghi `coverage/lcov.info`, không chạy `tests/acceptance`.
+- `npm run format:check`, `npm run lint`, `npm run typecheck`
+- `npm run test:coverage`: unit test, ghi `coverage/lcov.info`, không chạy `tests/acceptance`.
 
 Python:
 - `uv run ruff format --check`, `uv run ruff check`, `uv run pyright` (strict)
@@ -25,7 +25,7 @@ Test chấp nhận: `tests/acceptance/<id>/**/*.test.ts` (vitest) và `tests/acc
 
 ## Vùng cấm sửa
 `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`,
-`spec/**`, `tests/acceptance/**`, lockfile (`pnpm-lock.yaml`, `uv.lock`), mục `scripts` trong `package.json`.
+`spec/**`, `tests/acceptance/**`, lockfile (`package-lock.json`, `uv.lock`), mục `scripts` trong `package.json`.
 Patch chạm vào các đường dẫn này bị từ chối.
 
 ## Quy ước

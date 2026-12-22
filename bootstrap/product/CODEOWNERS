@@ -10,6 +10,6 @@
 /spec/               @__GH_OWNER__
 /tests/acceptance/   @__GH_OWNER__
 /package.json        @__GH_OWNER__
-/pnpm-lock.yaml      @__GH_OWNER__
+/package-lock.json   @__GH_OWNER__
 /pyproject.toml      @__GH_OWNER__
 /uv.lock             @__GH_OWNER__

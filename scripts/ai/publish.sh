@@ -152,6 +152,7 @@ commit="$(g rev-parse HEAD)"
 # Bảng AC cho thân PR, lập trước khi đẩy để SPEC hỏng thì chưa có gì trên GitHub. AC lấy bằng
 # read_acs của bộ chấm, nên người duyệt thấy đúng các AC được tính. Nội dung nằm trong code span:
 # không mention, không "closes #", không HTML.
+# shellcheck disable=SC2016  # mã Python, không phải biến shell
 table='
 import re, runpy, sys, unicodedata
 

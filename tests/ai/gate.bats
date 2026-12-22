@@ -189,3 +189,11 @@ setup() {
     [ ! -s "$FAKE_GH_STATE/calls" ]
   done
 }
+
+@test "lỗi mạng (không có mã HTTP): vẫn in log" {
+  # label_add ai:running gọi api trần, nên set -e còn hiệu lực bên trong api().
+  export FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=net"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  grep -qF "error connecting" <<<"$output"
+}

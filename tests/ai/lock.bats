@@ -158,14 +158,6 @@ meta() { jq -nc "{run_id:\"111\", issue:7, mode:\"plan\", started_at:500, ttl:30
   [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
 }
 
-@test "lỗi mạng (không có mã HTTP): vẫn in log, thoát 1" {
-  # acquire gọi api ngoài mệnh đề if, nên set -e còn hiệu lực bên trong api().
-  export FAKE_GH_FAIL="GET repos/o/r/git/ref/heads/main=net"
-  run "$AI/lock.sh" acquire 111 7 plan 3000
-  [ "$status" -eq 1 ]
-  grep -qF "error connecting" <<<"$output"
-}
-
 @test "inspect gặp 500: thoát 1, không phải 4" {
   seed_lock 999 3 500 3000
   for at in "GET repos/o/r/git/ref/locks/ai" "GET repos/o/r/git/commits/clock"; do

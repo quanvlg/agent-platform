@@ -19,28 +19,40 @@ Các gói được làm song song nên phải theo đúng trang này. Cần đ�
 - Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*.
 - Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`.
 - **Tên test bắt đầu bằng mã AC.** Vitest: `test('AC1: mô tả', ...)`. pytest: `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.
-- **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu sau (Đã thử với Vitest 5.1.2 và pytest, 2026-12-22):
+- **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu sau (Đã thử với Vitest 5.1.1 và pytest, 2026-12-22):
 
 ```ts
-import { expect, test } from 'vitest'
-const load = async (p: string): Promise<any> => import(p).catch(() => ({}))
+import { expect, test } from 'vitest';
+
+const load = async (path: string): Promise<Record<string, unknown>> => {
+  try {
+    return (await import(path)) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+};
+
 test('AC1: bỏ dấu tiếng Việt', async () => {
-  const m = await load('../../../src/slug.ts')
-  expect(m.slugify, 'chưa có slugify').toBeTypeOf('function')
-  expect(m.slugify('Xin chào')).toBe('xin-chao')
-})
+  const m = await load('../../../src/slug.ts');
+  expect(m['slugify'], 'chưa có slugify').toBeTypeOf('function');
+  const slugify = m['slugify'] as (text: string) => string;
+  expect(slugify('Xin chào')).toBe('xin-chao');
+});
 ```
 
 ```python
 import importlib
+from types import ModuleType
 
-def load(name):
+
+def load(name: str) -> ModuleType | None:
     try:
         return importlib.import_module(name)
     except ModuleNotFoundError:
         return None
 
-def test_ac1_bo_dau():
+
+def test_ac1_bo_dau() -> None:
     m = load("slug")
     assert m is not None, "chưa có module slug"
     assert m.slugify("Xin chào") == "xin-chao"

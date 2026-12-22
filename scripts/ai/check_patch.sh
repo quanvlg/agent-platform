@@ -86,6 +86,9 @@ check_path() {
     add "đường dẫn tuyệt đối hoặc có ..: $p"
   elif [[ "$p" != "spec/$issue.md" && "$p" != "tests/acceptance/$issue/"?* ]]; then
     add "ngoài vùng cho phép của issue $issue: $p"
+  elif [[ "$p" == tests/* ]] && [[ "/$p" == */.* || ! "${p##*/}" =~ ^(.*\.test\.ts|test_.*\.py)$ ]]; then
+    # Danh sách cho phép: CLAUDE.md, conftest.py, .gitattributes... có thể lái agent hay công cụ.
+    add "trong thư mục test chỉ nhận *.test.ts hoặc test_*.py, không có thành phần ẩn: $p"
   fi
 }
 
@@ -106,6 +109,10 @@ while IFS= read -r line; do
     " mode change "*) add "đổi quyền:$line" ;;
   esac
 done <"$tmp/summary"
+
+# Sửa SPEC đã merge nằm ngoài phạm vi TASK-009.
+run ls-tree "$tmp/entry" ls-tree HEAD -- "spec/$issue.md"
+[[ ! -s "$tmp/entry" ]] || add "spec/$issue.md đã có, chế độ plan không sửa SPEC đã merge"
 
 # Không đi xuyên qua symlink hay file có sẵn.
 for p in "${paths[@]}"; do

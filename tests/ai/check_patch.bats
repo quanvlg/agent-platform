@@ -262,6 +262,42 @@ EOF
   [ ! -e "$BATS_TEST_TMPDIR/abs" ]
 }
 
+@test "trong thư mục test chỉ nhận *.test.ts và test_*.py" {
+  for name in CLAUDE.md AGENTS.md .mcp.json .gitattributes conftest.py helper.ts x.test.ts.sh sub/a_test.py; do
+    rm -rf "$W"
+    good
+    test_file "$W/tests/acceptance/4/$name"
+    mkpatch
+    rejected "tests/acceptance/4/$name"
+  done
+}
+
+@test "thành phần bắt đầu bằng dấu chấm: từ chối" {
+  for name in .claude/test_x.py a/.hidden/b.test.ts .x.test.ts; do
+    rm -rf "$W"
+    good
+    test_file "$W/tests/acceptance/4/$name"
+    mkpatch
+    rejected "tests/acceptance/4/$name"
+  done
+}
+
+@test "*.test.ts và test_*.py ở thư mục con: chấp nhận" {
+  good
+  test_file "$W/tests/acceptance/4/sub/a.test.ts"
+  test_file "$W/tests/acceptance/4/sub/test_b.py"
+  mkpatch
+  accepted
+}
+
+@test "SPEC đã có ở HEAD: plan từ chối sửa" {
+  spec_file "$R/spec/4.md"; commit_base
+  good
+  echo 'thêm' >> "$W/spec/4.md"
+  mkpatch
+  rejected 'đã có'
+}
+
 # --- đổi tên, sao chép ---
 
 @test "đổi tên từ vùng cấm vào vùng cho phép: từ chối" {

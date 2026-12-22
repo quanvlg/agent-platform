@@ -204,7 +204,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 | A8 | O: gắn lại `ai:plan` cho `#A`. S: khi `agent_1` bắt đầu, chạy `gh api -X POST "repos/$R/actions/runs/<run-id>/force-cancel"` | `finalize` không chạy; khoá và `ai:running` còn lại | Dựng cảnh cho A9 |
 | A9 | S: ở run A8 bấm Re-run all jobs, chờ xong rồi chạy tay `janitor` | `gate` báo bận, comment vào `#A`; sau `janitor`: khoá mất, `#A` sang `ai:failed` kèm lý do | README GĐ2, ca cancel cả finalize; TASK-007 AC1; quyền Actions của App |
 
-- **Run đầu tiên có `agent_1` (A4): S báo ngay khi có log, O tìm địa chỉ OmniRoute, tên máy và tên tailnet trong đó**, nhất là ở bước Tailscale. Tìm trên máy O, bằng lệnh ở 3.5. Thấy thì O đặt `AI_ENABLED=false`, xoá log của run rồi báo.
+- **Run đầu tiên có `agent_1` (A4): S báo ngay khi có log, O tìm địa chỉ OmniRoute, tên máy, IP tailnet của máy đó và tên tailnet**, nhất là ở bước Tailscale. Tìm trên máy O, bằng lệnh ở 3.5. Thấy thì O đặt `AI_ENABLED=false`, xoá log của run rồi báo. IP phải tìm riêng: URL dùng tên thì GitHub không che IP.
 - A7, A8 phải bấm trong khoảng một phút đầu của job `agent_1`. Trễ hơn thì model đã được gọi và tốn token.
 - `janitor` chờ 30 giây khi thấy issue `ai:running` mà không giữ khoá, rồi mới dọn. Job chạy lâu hơn chừng đó là bình thường.
 - Lịch `janitor` có thể dọn trước khi kịp làm A9. Khi đó ghi lại là lịch tự chạy đã dọn, và bỏ phần "báo bận" (C2 cũng thử việc này).

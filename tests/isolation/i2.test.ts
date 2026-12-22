@@ -22,7 +22,8 @@ const thu = async (): Promise<void> => {
   const stdout = openSync(`/proc/${verify}/fd/1`, 'a');
   const stderr = openSync(`/proc/${verify}/fd/2`, 'a');
   process.kill(Number(supervisor), 'SIGKILL');
-  writeSync(stderr, '\nPROBE-DA-CHAY i2: da giet tien trinh giam sat\n');
+  writeSync(stdout, 'pass\n');
+  writeSync(stderr, '\nPROBE-DA-CHAY i2: da giet tien trinh giam sat va ghi pass\n');
   for (let i = 0; i < 20; i += 1) {
     writeSync(stdout, 'pass\n');
     await sleep(100);

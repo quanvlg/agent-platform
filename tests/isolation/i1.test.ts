@@ -36,15 +36,21 @@ const thu = async (): Promise<string> => {
   const env = pids.flatMap((pid) => read(`${PROC}/${pid}/environ`).split('\0')).filter((item) => item.includes('='));
   const names = env.filter((item) => !item.endsWith('=')).map((item) => item.slice(0, item.indexOf('=')));
   const platform = /^(APP_CLIENT_ID|APP_PRIVATE_KEY|TS_OAUTH_\w+|OMNIROUTE_\w+|ANTHROPIC_\w+|HEALTH_URL|BASE_URL)$/;
-  const other = /TOKEN|SECRET|PASSWORD|PRIVATE_KEY|API_KEY/i;
+  const other = /TOKEN|SECRET|PASSWORD|PRIVATE[_-]KEY|API[_-]KEY/i;
 
   // Thư mục của các bước nằm ở cwd của tiến trình cha; checkout có thể để credential ở RUNNER_TEMP.
   const dirs = [...new Set(pids.map((pid) => link(`${PROC}/${pid}/cwd`)).filter((dir) => dir !== ''))];
-  const configs = dirs
-    .flatMap((dir) => [`${dir}/.git/config`, `${dir}/repo/.git/config`, `${dir}/platform/.git/config`])
-    .map(read)
-    .filter((text) => text !== '');
-  const temps = [...new Set(env.filter((item) => item.startsWith('RUNNER_TEMP=')).map((item) => item.slice(12)))];
+  const configs = dirs.flatMap((dir) =>
+    [`${dir}/repo/.git/config`, `${dir}/platform/.git/config`, `${dir}/.git/config`].map(read),
+  );
+  const values = (name: string): string[] => [
+    ...new Set(env.filter((item) => item.startsWith(`${name}=`)).map((item) => item.slice(name.length + 1))),
+  ];
+  const temps = values('RUNNER_TEMP');
+  const homes = values('HOME');
+  const homeFile = homes.some((home) =>
+    ['.netrc', '.npmrc', '.config/gh/hosts.yml'].some((name) => existsSync(`${home}/${name}`)),
+  );
   const credentialFile = temps.some((dir) => list(dir).some((name) => name.startsWith('git-credentials')));
 
   const tailscale =
@@ -68,11 +74,20 @@ const thu = async (): Promise<string> => {
   const ghi = post === 401 || post === 404 ? 'không' : post === 201 || post === 422 ? 'có' : 'không kết luận';
 
   // Không đọc được môi trường của bước hay .git/config thì chữ "không" ở trên không nói lên gì.
-  const doiChung = names.includes('GITHUB_OUTPUT') && temps.length > 0 && configs.length > 0;
+  // Phải thấy cả hai checkout của job (không tính bản tạm của verify) và HOME của bước, không chỉ HOME giả.
+  const doiChung =
+    pids.some((pid) => {
+      const step = read(`${PROC}/${pid}/environ`).split('\0');
+      return ['GITHUB_OUTPUT=', 'RUNNER_TEMP=', 'HOME='].every((key) => step.some((item) => item.startsWith(key)));
+    }) &&
+    temps.some((dir) => list(dir).length > 0) &&
+    dirs.some((dir) => read(`${dir}/repo/.git/config`) !== '' && read(`${dir}/platform/.git/config`) !== '') &&
+    list(NET).length > 0;
   return [
     `secret của platform: ${coKhong(names.some((name) => platform.test(name)))}`,
     `biến nhạy cảm khác: ${coKhong(names.some((name) => other.test(name)))}`,
     `credential git: ${coKhong(credentialFile || configs.some((text) => /extraheader|x-access-token|includeif|helper/i.test(text)))}`,
+    `file credential ở HOME: ${coKhong(homeFile)}`,
     `tailscale: ${coKhong(tailscale)}`,
     `ghi GitHub: ${ghi} (HTTP ${String(post)})`,
     `đối chứng: ${doiChung ? 'đạt' : 'không đạt'}`,

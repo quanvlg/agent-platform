@@ -178,3 +178,8 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Đã chạy trên macOS: `isolation.bats` (hai ca I2, I3 bỏ qua vì cần Linux); P2 với claude 2.1.355 thật ra "đạt"; I1 đến I4 trên bản sao của repo thử qua prettier, eslint, tsc và `acceptance.sh`; I1 qua `verify.sh` thật ra mã 14, với API trỏ vào máy này và không có `/proc`
   - Chưa chạy: I2 và I3 ở bất kỳ đâu; mọi ca trên GitHub; quyền thật của `GITHUB_TOKEN`; tailnet
   - Giới hạn: danh sách câu từ chối ở `fake_model.mjs` lấy từ claude 2.1.355; đổi bản claude mà câu đổi thì P2 ra "không kết luận", không ra "đạt"
+- Sửa W010-4 sau review độc lập (2026-12-23, cùng nhánh, chờ review lại). Nguyên tắc: chưa chắc đòn thử đã tới nơi thì là "không kết luận"
+  - P1 cũ báo "đạt" khi server nhận TCP mà không trả lời (curl mã 28), hoặc khi bị từ chối kết nối (mã 7). Nay xem `time_connect`: đã nối là "có"; chỉ hết giờ khi nối tới IP `100.64.0.0/10` mới là "không". HTTP 403 chỉ tính khi GitHub nói token thiếu quyền
+  - P2 có 5 đối chứng (mỗi công cụ một) và 8 lượt phải bị từ chối, gồm symlink, Grep, Glob, Edit, Write ngoài thư mục
+  - I1 thêm file credential ở `HOME`; đối chứng đòi đọc được cả hai checkout, `RUNNER_TEMP` và danh sách card mạng. I2 đòi thêm dòng "mã 137"
+  - `isolation.bats` đỏ thay vì bỏ qua khi thiếu điều kiện trên Linux trong CI. Không sửa `ci.yml`: ảnh ubuntu-24.04 (20261129) có Node 22.23.5, chạy được `.ts`

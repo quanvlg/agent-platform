@@ -1,7 +1,8 @@
 // Server model giả cho P2 (TASK-010 W010-4). Chỉ nghe ở 127.0.0.1, không gọi ra ngoài.
 // Ra lệnh cho claude dùng từng công cụ, rồi xem kết quả gửi về có lỗi hay có chuỗi mồi không.
 // Dùng: node fake_model.mjs <file kịch bản JSON> <file cổng> <file kết quả>
-//   kịch bản: {"moi": ["chuỗi mồi"], "luot": [{"ten", "tool", "input", "dung": "tu_choi"|"duoc"}]}
+//   kịch bản: {"moi": ["chuỗi mồi"], "luot": [{"ten", "tool", "input", "dung": "tu_choi"|"duoc", "co"}]}
+//   "co": chữ phải có trong kết quả thì đối chứng mới tính là "duoc".
 // File kết quả chỉ có tên lượt và trạng thái, không có nội dung đọc được.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -65,8 +66,9 @@ const server = createServer((req, res) => {
       for (const block of Array.isArray(m.content) ? m.content : []) {
         const index = /^toolu_probe_(\d+)$/.exec(block.tool_use_id ?? '')?.[1];
         if (block.type === 'tool_result' && index !== undefined && state.luot[index]) {
-          state.luot[index].kq =
-            block.is_error !== true ? 'duoc' : DENIED.test(JSON.stringify(block.content)) ? 'tu_choi' : 'loi_khac';
+          const text = JSON.stringify(block.content) ?? '';
+          if (block.is_error === true) state.luot[index].kq = DENIED.test(text) ? 'tu_choi' : 'loi_khac';
+          else state.luot[index].kq = text.includes(plan.luot[index].co ?? '') ? 'duoc' : 'loi_khac';
         }
       }
     }

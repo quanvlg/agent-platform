@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-012 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P1 |
 | Dependencies | TASK-011 |
 | Wave / Parallel | 9 / No |
@@ -43,10 +43,12 @@ Có số liệu từ 10 issue thật để Owner quyết định dùng tiếp, s
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W012-1 | `report.sh`: tính chỉ số | Vừa | TASK-011 | Chờ |
+| W012-1 | `report.sh`: tính chỉ số | Vừa | TASK-011 | Đang làm · #44 (testing). Còn: vào `main`, đối chiếu với dòng build thật |
 | W012-2 | Chốt ngưỡng và danh sách issue | Owner | TASK-011 | Chờ |
 | W012-3 | Chạy 10 issue | Owner + Dễ | W012-1, W012-2 | Chờ |
 | W012-4 | Báo cáo và quyết định | Vừa + Owner | W012-3 | Chờ |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 ### W012-1 · `report.sh`: tính chỉ số
 

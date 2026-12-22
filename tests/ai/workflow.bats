@@ -343,6 +343,39 @@ prepared_repo() {
   [ "$(grep -c 'GIT binary patch' out/patch.diff)" -eq 1 ]
 }
 
+@test "tạo patch rồi check_patch thật: -diff trong .gitattributes không làm file chữ bị từ chối, binary thật vẫn bị" {
+  cd "$BATS_TEST_TMPDIR"
+  mkdir -p repo/spec repo/src
+  printf '*.ts -diff\n*.json binary\n' >repo/.gitattributes
+  printf -- '---\nid: 7\nstatus: approved\nsize: S\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: x\n' >repo/spec/7.md
+  echo 'export const a = 1' >repo/src/a.ts
+  prepared_repo
+  git clone -q "$RUNNER_TEMP/base.git" clean
+  mv repo repo-agent
+  mv platform platform-stub
+  ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd)" platform
+  mkdir -p out
+  export BASE_SHA="$BASE" ISSUE_NUMBER=7 MODE=build
+  # patch_and_check: tạo patch từ cây của model, rồi kiểm trên bản checkout sạch như job verify.
+  patch_and_check() {
+    mv repo-agent repo
+    run_step agent_1 'Tạo patch'
+    mv repo repo-agent
+    [ "$status" -eq 0 ] || { echo "tạo patch: $output"; return 1; }
+    git clone -q clean repo
+    run_step verify_1 'Kiểm patch'
+    mv repo "checked-$1"
+  }
+  echo 'export const a = 2' >repo-agent/src/a.ts
+  echo '{"b": 1}' >repo-agent/src/b.json
+  patch_and_check 1
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  printf 'a\0b' >repo-agent/src/c.ts
+  patch_and_check 2
+  [ "$status" -eq 7 ]
+  [ "$(got reason)" = patch_forbidden ]
+}
+
 @test "verify: tổng giờ của bước cài và bước kiểm nhỏ hơn giờ của job; quá giờ là infra" {
   for j in verify_1 verify_2; do
     t() { step "$j" "$1" | sed -nE 's/^        timeout-minutes: ([0-9]+)$/\1/p'; }

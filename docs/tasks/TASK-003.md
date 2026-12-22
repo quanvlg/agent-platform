@@ -61,11 +61,13 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W003-1 | Cập nhật hướng dẫn cài đặt và lịch janitor | Dễ | TASK-002 | Xong |
-| W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Xong |
-| W003-3 | Tạo App, environment, Tailscale, biến | Owner | W003-1, W003-2 | Đang làm |
+| W003-1 | Cập nhật hướng dẫn cài đặt và lịch janitor | Dễ | TASK-002 | Xong · #13 (main) |
+| W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Xong · #12 (main) |
+| W003-3 | Tạo App, environment, Tailscale, biến | Owner | W003-1, W003-2 | Đang làm · Owner. Còn: GitHub App, Tailscale, 4 secret, biến `OMNIROUTE_HEALTH_URL`, PR cài `agent.yml` và `janitor.yml` |
 | W003-4 | Chạy 8 kịch bản và kiểm 3 giả định | Vừa | W003-3 | Chờ |
-| W003-5 | Review độc lập và bug hunt | Khó | W003-4 | Chờ |
+| W003-5 | Review độc lập và bug hunt | Khó | W003-4 | Đang làm · review độc lập lần 1 xong (ghi ở TASK-007), đã sửa ở #32, #33 (main). Còn: bug hunt, review sau W003-4 |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W003-1 và W003-2 làm song song được.
 

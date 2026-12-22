@@ -45,10 +45,12 @@ Biết mỗi lần gọi model tốn bao nhiêu token, và mỗi run đã lấy 
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Đang làm |
-| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Đang làm |
-| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Đang làm |
-| W008-4 | Nối vào finalize và chạy thử | Khó | W008-1 đến W008-3 | Chờ |
+| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Xong · #28 (main) |
+| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Xong · #29 (main). Ghi sổ cái thật thử ở W008-4 |
+| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Đang làm · #31 (main). Còn: đối chiếu tên job thật và lần ghi bằng `--input` trên GitHub |
+| W008-4 | Nối vào finalize và chạy thử | Khó | W008-1 đến W008-3 | Đang làm · bước 1 đến 4: #38 (main). Còn: bước 5 (chạy thật trên repo thử), bước 6 (review, bug hunt) |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008-3 được sửa file này. Task High: Owner duyệt kế hoạch trước.
 

@@ -25,6 +25,14 @@ Phải thấy `deletion`, `non_fast_forward`, `pull_request`, `required_status_c
 
 Đã áp dụng cho `quanvlg/test_multi_agents` ngày 2026-12-22 (ruleset `30190757`, tên `main-protection`, check `e2-verify`). Cùng ngày, `apply_ruleset.sh` đã đổi check sang `ci / ci-gate` và thêm `main-review` (`30217101`). `quanvlg/agent-platform` cũng đã áp (`30217098`, check `ci-gate`). Với repo khác, chỉ chạy script sau khi check mới đã xanh trên một PR.
 
+**Nhánh `testing` của `agent-platform`** (Owner chốt 2026-12-22): PR của từng gói vào `testing`; xong một task hoặc mục lớn thì đưa cả nhánh vào `main`:
+
+1. CI của commit mới nhất trên `testing` phải xanh.
+2. Mở PR từ `testing` vào `main`, chờ `ci-gate` xanh, merge bằng **merge commit**. Squash hoặc rebase làm hai nhánh lệch lịch sử và lần sau sẽ xung đột.
+3. Kéo `testing` lên bằng `main` rồi làm tiếp, không tạo nhánh mới: `git fetch origin && git push origin origin/main:testing`. Lệnh này chỉ thành công khi `testing` chưa có commit mới; nếu có thì mở PR từ `main` vào `testing`.
+
+`testing` chưa có ruleset, nên GitHub chưa tự chặn merge khi CI đỏ. Repo sản phẩm vẫn chỉ ghim SHA trên `main`.
+
 ## 2. Gỡ LaunchDaemon của Worker cũ
 
 Owner chạy, cần quyền admin:

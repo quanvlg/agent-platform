@@ -42,7 +42,7 @@ die() { add "$1"; finish; }
 tmp="$(mktemp -d)"
 # Bash 3.2 có thể thoát 0 khi script chết vì set -u và có trap EXIT: chỉ finish mới được thoát 0.
 passed=0
-# shellcheck disable=SC2329  # gọi qua trap
+# shellcheck disable=SC2317,SC2329  # gọi qua trap; bản cũ báo SC2317
 cleanup() {
   local rc=$?
   chmod -R u+w "$tmp"

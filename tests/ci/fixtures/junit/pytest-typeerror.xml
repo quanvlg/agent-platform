@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.012" timestamp="2026-12-22T17:59:49.009339+07:00"><testcase classname="t.test_typeerror" name="test_ac1_cong" time="0.000"><failure message="TypeError: 'NoneType' object is not callable">def test_ac1_cong() -&gt; None:
+&gt;       None()  # type: ignore
+        ^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+t/test_typeerror.py:2: TypeError</failure></testcase></testsuite></testsuites>

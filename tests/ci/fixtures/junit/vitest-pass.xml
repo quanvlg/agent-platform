@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0.001034417">
+    <testsuite name="t/pass.test.ts" timestamp="2026-12-22T10:59:46.306Z" tests="1" failures="0" errors="0" skipped="0" time="0.001034417">
+        <testcase classname="t/pass.test.ts" name="AC1: cộng" time="0.000588833">
+        </testcase>
+    </testsuite>
+</testsuites>

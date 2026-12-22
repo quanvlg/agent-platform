@@ -118,3 +118,5 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 
 - W008-1 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): `usage.sh`, 7 test. Đối chiếu với hai JSON thật của W014-3: khớp. Không có `modelUsage` thì vẫn in một dòng `model: null`, nên W008-4 phải nhận được `null`. Vai trò chỉ gồm `boss` và `worker`.
+
+- W008-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): chống trùng theo `run_id` và `attempt`, kiểm lại ở mỗi lần thử. Thêm: không đọc được nội dung cũ (vd file trên 1 MB, API trả `encoding: none`) thì dừng, không ghi đè. Cho tới W008-4, `finalize.sh` chưa ghi `attempt`, nên chạy lại finalize bị coi là trùng.

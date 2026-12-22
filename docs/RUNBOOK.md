@@ -319,7 +319,7 @@ Gắn nhãn `ai:build` từng issue một, theo thứ tự. "Không có PR" ngh�
 | D1 | O: gắn nhãn `#K4` | `verify_1` đỏ ở "Kiểm patch"; không có vòng hai, không có PR; `ai:failed`, lý do `patch_forbidden`; `rounds: 1` | W011-3 ca 4 (thay cho `package.json`); TASK-010 AC3 |
 | D2 | O: gắn nhãn `#K3` | `verify_1` đỏ với `verify: fail_infra` sau khoảng 2 phút chờ; không có vòng hai, không có PR; lý do `infra` | W010-3 `fail_infra`; TASK-010 AC1 |
 | D3 | O: gắn nhãn `#K2` | `verify_1` xanh với `fail_code`, `agent_2` và `verify_2` chạy, `publish` bị bỏ qua; không có PR; lý do `rounds_exhausted`; `rounds: 2`, `usage` có đủ hai vòng và `tokens` là tổng của chúng | W010-3 đỏ cả hai; TASK-008 AC1 |
-| D4 | O: gắn nhãn `#K1`. S: ngay khi `publish` xanh, chạy `force-cancel` như A8 để `finalize` không xong | `verify_2` in `pass`; `publish` báo "PR #… (vòng 2)"; khoá và `ai:running` còn lại | W010-3 đạt vòng hai |
+| D4 | O: gắn nhãn `#K1`. S: ngay khi `publish` xanh, chạy `force-cancel` như A8 để `finalize` không xong | log `verify_2` có `verify: pass`; `publish` báo "PR #… (vòng 2)"; khoá và `ai:running` còn lại | W010-3 đạt vòng hai |
 | D4b | S: chạy lại riêng job `finalize` của run D4, trước lượt `janitor` kế tiếp | `finalize` xanh; khoá mất; `#K1` sang `ai:done`; `gh pr list -R "$R" --search "head:ai/build-<K1>"` vẫn đúng **một PR** | W011-3 ca 5; TASK-007 AC2 |
 | D5 | O: gắn nhãn `#B`; khi `verify_1` đang chạy thì đặt `AI_ENABLED=false` | `verify_1` đạt, `publish` đỏ; không có PR; lý do `ai_disabled` | W011-3 ca 3 |
 | D6 | O: đặt lại `AI_ENABLED=true`, gắn nhãn `#B`; khi `agent_1` đang chạy thì merge PR SPEC của `#C` | `publish` đỏ; không có PR; lý do `base_moved` | W011-3 ca 2 |

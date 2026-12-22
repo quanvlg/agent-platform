@@ -274,3 +274,5 @@ W002-1 và W002-2 làm song song được.
 - Thử thật W006-2: PR #26 (đỏ kiểu assertion) có `ci / ci-gate` xanh; PR #27 (import hỏng) đỏ với lý do `(error) không được phép khi approved`.
 
 - 2026-12-22, theo uỷ quyền của Owner: Supervisor thử merge PR đỏ #22 của repo thử. Merge thường và merge với quyền admin đều bị từ chối (`Required status check "ci / ci-gate" is failing`), `main` không đổi. Đã đóng 7 PR thử. AC2 còn thiếu phần code owner, chờ `CODEOWNERS`.
+
+- 2026-12-22, repo thử: đã merge #28 (vá npm audit; `fetch-depth: 0` để gitleaks quét đủ commit của PR), #30 (test tích hợp lấy giờ hai lần nên lúc xanh lúc đỏ), #29 (`CODEOWNERS`). Supervisor merge bằng quyền bypass lượt duyệt của Owner, theo uỷ quyền; mọi check đều xanh. Phần code owner của AC2 còn cần một PR do tài khoản khác Owner mở, nên chờ GitHub App.

@@ -129,3 +129,19 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Env cho W010-3: `ISSUE_NUMBER`, `REPO_DIR`, `OUT`; vòng hai thêm `FEEDBACK_DIFF` và `FEEDBACK_LOG` (đường dẫn file, phải có cả hai)
   - Diễn giải: SPEC và danh sách test đọc từ commit `HEAD`, không từ file đang sửa. Theo review: `worker.md` có mục SPEC với chỗ trống `{{SPEC_TAG}}`, `{{SPEC}}`, `{{TESTS}}`, script chỉ thay một lượt. Dấu bọc SPEC chứa hash của SPEC. Diff và log mỗi phần giữ 200 dòng cuối, thêm trần 20.000 ký tự
   - Theo review: `spec_invalid` thoát mã riêng 13, đã ghi vào CONTRACTS §7
+- Báo cáo W010-3 (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `.github/workflows/agent.yml`, `scripts/ai/run_result.sh` (mới), `scripts/ai/finalize.sh`, `tests/ai/{workflow,ttl,finalize,run_result}.bats`, CONTRACTS §4, §5, §7, DOMAIN (TTL)
+  - Luồng: `agent_1` → `verify_1` → (`agent_2` → `verify_2`, chỉ khi `build` và vòng một ra `fail_code`) → `publish` → `finalize`. `plan` vẫn một vòng. `publish` ở `build` dừng ở bước giả, ghi rõ chưa tạo PR (W011-3)
+  - Test đỏ trước khi sửa: 12 test của `run_result` và `finalize`; 35 trên 38 test của `workflow` và `ttl`; thêm 7 test đỏ khi có `model_called`. Các chốt gộp từ W009-5 cho vòng hai không có lượt đỏ riêng, chỉ kiểm bằng đột biến
+  - Đã chạy: toàn bộ Bats 473 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 34/34 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Một test nối hai vòng bằng script thật, với `claude` và `verify.sh` giả
+  - Chưa chạy: workflow trên GitHub, model thật
+  - Diễn giải:
+    - Giờ: `VERIFY_TIMEOUT` 120 giây thay vì mặc định 180. `verify` 30 phút: cài tối đa 5, `verify.sh` tối đa 23, đủ 10 lệnh hết giờ. `LOCK_TTL_SECONDS` 6900. `plan` dùng chung các số này
+    - `rounds` đếm vòng có thể đã gọi model: chỉ trừ vòng bị bỏ qua hoặc `model_called` là `false`. Vòng gọi model mà thiếu usage thì `tokens` là `null`. Không vòng nào gọi model thì `tokens` là 0. Không tính được `rounds` thì ghi `null`
+    - `run_model.sh` thoát 1 trước khi gọi model vẫn cho `tokens` `null`, vì workflow không phân biệt được
+    - Patch vòng hai tính từ base, gồm cả thay đổi vòng một; patch rỗng là `model_error`
+    - Log vòng một (64 KiB cuối) là artifact, repo công khai thì ai cũng đọc được
+    - `build` đạt vẫn được gắn `ai:done` dù chưa có PR, cho tới W011-3
+    - Không test `finalize` cũ nào phải đổi vì quy tắc `tokens` 0; chỉ thêm test mới
+  - Việc ngoài phạm vi: `report.sh` tính "xanh vòng đầu" theo `usage`, vì khi đó sổ cái luôn ghi `rounds` 0. Nếu thiếu usage của vòng hai, issue chạy hai vòng bị tính là xanh vòng đầu. Nay nên dùng `rounds`
+  - Phải thử trên GitHub: bốn ca (đạt vòng một, đạt vòng hai, đỏ cả hai, `fail_infra`); điều kiện `!cancelled()` khi vòng hai bị bỏ qua; output của job lỗi hoặc bị huỷ có tới `finalize` không; `steps.agent.outcome == 'skipped'` trong output của job; tải artifact và log theo ID; kết quả của job và bước quá giờ; thời gian thật của `verify` khi không có cache

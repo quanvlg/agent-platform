@@ -72,7 +72,9 @@ Ký hiệu: **[Mã]** đọc trực tiếp từ mã · **[Tài liệu]** theo t�
 
 Chỉ làm một task mỗi lúc là hợp lý với một Owner và một repo thử.
 
-## Đề xuất, chờ bạn duyệt
+## Đề xuất, đã duyệt ngày 22/12/2026
+
+Đã đưa vào [DELIVERY_PLAN](../docs/DELIVERY_PLAN.md) và các file task. Thứ tự thực tế: TASK-014 chạy cùng đợt với TASK-003, đều xong trước TASK-006.
 
 1. **Sửa V-01 trong TASK-002**, khi đang sửa mẫu: caller truyền từng secret theo tên, workflow dùng chung đặt `required: true`, và sửa ADR-005. Không dùng `secrets: inherit` vì sẽ đưa cả secret cấp repo vào.
 2. **Thêm đợt thử tay sau TASK-002:** chạy Boss và Worker trên máy bạn với 2–3 issue thật ở repo thử, dùng đúng mẫu SPEC và bộ tool dự kiến (không có Bash), rồi chạy test bằng tay. Ghi số lần sửa, thời gian của bạn và token. Kết quả kém thì chỉnh prompt hoặc dừng, trước khi xây TASK-006 đến 008. Đây là tín hiệu sớm, không thay cho 10 issue của AC-08.
@@ -80,4 +82,4 @@ Chỉ làm một task mỗi lúc là hợp lý với một Owner và một repo 
 4. **Bổ sung vào phạm vi task có sẵn:** TTL cho hai vòng (V-05) và nhãn kết quả (V-08) vào TASK-007; giới hạn environment theo nhánh (V-10) và lệch lịch khỏi đầu giờ (V-09) vào TASK-003; kiểm SHA trong CI dùng chung (V-07) vào TASK-002.
 5. **Chốt V-11:** dùng dự án mẫu Python nhỏ trong test của platform để đạt AC-03, hoặc hoãn Python khỏi MVP. Khuyến nghị cách đầu vì không cần thêm repo.
 
-Thứ tự sau khi sửa: 002 → thử tay → 003 → 006 → 007 → 008 → 009 → 010 → 011 → 012.
+Xem [lộ trình](../docs/ROADMAP.md).

@@ -5,8 +5,8 @@
 | ID | TASK-007 |
 | Status | Not Started |
 | Priority | P0 |
-| Dependencies | TASK-006 |
-| Wave / Parallel | 5 / No |
+| Dependencies | TASK-003, TASK-014 |
+| Wave / Parallel | 4 / Yes |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Claude Code hoặc Codex |
 | AI / Model / Reasoning | TBD / Theo §5 / High |
@@ -15,44 +15,134 @@
 | Milestone | M2.5 |
 | Risk | High |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | Chưa tạo, Draft trong DELIVERY_PLAN |
+| Issue / PR | Chưa tạo |
 
 ## Goal
-Đảm bảo janitor, finalize và chạy lại không chồng khoá hoặc tạo PR trùng.
+Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ khoá, không có hai PR cho một việc, và nhãn issue luôn đúng.
 
 ## Context / evidence
-- AC: AC-04 trong [PROJECT](../PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21).
-- Scope và bằng chứng: [DELIVERY_PLAN](../DELIVERY_PLAN.md#2-feature-breakdown), [TEST_STRATEGY](../TEST_STRATEGY.md#3-test-design), [DESIGN_v2](../DESIGN_v2.md).
-- Tiền nhiệm: TASK-006. Chưa Ready khi tiền nhiệm chưa Done.
+- `scripts/ai/janitor.sh:50-52` nhả khoá khi quá TTL dù run còn chạy. Thiết kế yêu cầu xác nhận run đã dừng.
+- TTL 50 phút không đủ cho hai vòng: 5 + 2 × (15 + 10) + 5 + 5 = 65 phút.
+- `gate.sh:72-73` và `finalize.sh:32-35` không gỡ nhãn kết quả cũ, nên issue có thể mang cả `ai:failed` và `ai:done`.
 
 ## Scope
 ### In scope
-- [ ] Chỉ hành vi cần cho AC-04, kèm test tái hiện.
+- [ ] Janitor, TTL, nhãn kết quả, tìm hoặc tạo PR không trùng.
 ### Out of scope
-- [ ] Tích hợp model thật và thay đổi ngoài AC-04.
+- [ ] Gọi model, tạo patch, kiểm patch.
 
 ## Acceptance criteria
-- [ ] AC-04: đạt đúng bằng chứng ở DELIVERY_PLAN §7 trên cả môi trường được liệt kê.
-- [ ] Lỗi không thuộc phạm vi được ghi lại, không nới test hoặc điều kiện bảo vệ.
+- [ ] AC1 (AC-04): Run quá hạn còn chạy thì khoá giữ nguyên và janitor báo lỗi rõ; run đã dừng thì khoá được nhả, issue sang `ai:failed`.
+- [ ] AC2 (AC-04): Chạy lại sau khi PR đã mở thì dùng lại PR đó, không tạo PR thứ hai.
+- [ ] AC3: Mỗi issue chỉ có một nhãn trạng thái `ai:*` tại một thời điểm; TTL đủ cho hai vòng và có test giữ điều đó.
+- [ ] AC4: Review độc lập và bug hunt xong, kết quả ghi trong Handoff.
 
 ## Constraints
-- Security/data: tuân thủ SECURITY §0 và kế hoạch; dùng giả lập trước tài nguyên thật.
-- Compatibility: Bash 3.2 và Ubuntu 24.04 khi áp dụng.
-- Do not change: quy tắc bảo mật hoặc CI ngoài scope.
+- Security/data: không thêm quyền cho App. Janitor không tự huỷ run vì cần quyền Actions ghi.
+- Compatibility: Bash 3.2 và 5.
+- Do not change: cách `lock.sh` tạo và so khoá.
 
-## Plan
-1. Chờ tiền nhiệm và Owner duyệt kế hoạch theo mức Risk.
-2. Viết test tái hiện, triển khai tối thiểu, review độc lập nếu High.
+## Gói việc
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Chờ |
+| W007-2 | TTL cho hai vòng | Dễ | W007-1 | Chờ |
+| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Chờ |
+| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Chờ |
+| W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Chờ |
+
+W007-1, W007-3 và W007-4 làm song song được. Task High: Owner duyệt kế hoạch này trước khi giao gói đầu tiên.
+
+### W007-1 · Janitor không nhả khoá của run còn chạy
+
+- **Nhánh:** `fix/TASK-007-w1-janitor`
+- **Được sửa:** `scripts/ai/janitor.sh`, `tests/ai/janitor.bats`
+- **Đọc trước:** toàn bộ `janitor.sh`, `tests/ai/helper.bash`.
+
+Hành vi cần có:
+
+| Trạng thái run | Chưa quá TTL | Quá TTL |
+|---|---|---|
+| `completed` hoặc 404 | Nhả khoá *(như cũ)* | Nhả khoá *(như cũ)* |
+| Còn chạy | Giữ *(như cũ)* | **Giữ**, in `::error::`, thoát 1 |
+| API lỗi khác | Giữ, thoát 1 *(như cũ)* | **Giữ**, in `::error::`, thoát 1 |
+
+1. Test "quá TTL dù run còn chạy: nhả khoá" (`janitor.bats:52`) kiểm hành vi cũ. Gói này **cho phép** đổi test đó thành "giữ khoá, thoát 1, issue vẫn `ai:running`", trong commit riêng, ghi lý do. Chạy và thấy đỏ.
+2. Thêm test: quá TTL và API trả 500 thì giữ khoá.
+3. Sửa đoạn 50–52: quá TTL mà chưa có `reason` thì in lỗi kèm run ID và câu "Owner huỷ run này, lần janitor sau sẽ dọn", tăng `errors`, coi issue là đang sống.
+4. Không comment lên issue, vì janitor chạy nhiều lần và sẽ lặp lại.
+
+**Kiểm:** `tests/ai/janitor.bats` đạt hết.
+
+### W007-2 · TTL cho hai vòng
+
+- **Nhánh:** `fix/TASK-007-w2-ttl`
+- **Được sửa:** `.github/workflows/agent.yml` (dòng 44–46), file mới `tests/ai/ttl.bats`, `docs/DOMAIN.md` (BR-008, "State transitions", "Calculations", kịch bản "run bị kill")
+
+1. Viết test trước, đang đỏ vì 3000 < 4500:
+   ```bash
+   #!/usr/bin/env bats
+   @test "TTL du cho hai vong agent va verify, cong 10 phut du" {
+     f="$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml"
+     t() { awk -v j="  $1:" '$0==j {in_job=1; next} /^  [a-z_0-9]+:$/ {in_job=0} in_job && /timeout-minutes:/ {print $2; exit}' "$f"; }
+     need=$(( ( $(t gate) + 2 * ($(t agent) + $(t verify)) + $(t publish) + $(t finalize) + 10 ) * 60 ))
+     ttl="$(sed -nE 's/^  LOCK_TTL_SECONDS: "([0-9]+)"$/\1/p' "$f")"
+     [ "$ttl" -ge "$need" ]
+   }
+   ```
+2. Đặt `LOCK_TTL_SECONDS: "4500"` và sửa chú thích phép tính: 5 + 2 × (15 + 10) + 5 + 5 = 65, cộng 10 phút dư.
+3. Cập nhật DOMAIN theo hành vi mới của W007-1 và TTL 4500 giây.
+
+**Kiểm:** test đỏ trước, xanh sau.
+
+### W007-3 · Một nhãn trạng thái duy nhất
+
+- **Nhánh:** `fix/TASK-007-w3-labels`
+- **Được sửa:** `scripts/ai/gate.sh`, `scripts/ai/finalize.sh`, `tests/ai/gate.bats`, `tests/ai/finalize.bats`
+
+1. Test đỏ trước: issue đang có `ai:failed`, gắn `ai:plan` và gate chạy được thì `ai:failed` bị gỡ. Làm tương tự với `ai:done`.
+2. `gate.sh`, ngay trước dòng gắn `ai:running`: gỡ `ai:done` và `ai:failed`, dùng đúng mẫu `label_remove ... || (( $? == 4 ))` như dòng 72.
+3. `finalize.sh`: khi thành công, thêm comment một dòng ghi chế độ và link run, ví dụ "AI đã xong (plan). Run: ...". Nhờ vậy biết `ai:done` là xong SPEC hay xong code.
+4. Test "success: ... không comment" (`finalize.bats:15`) được phép đổi thành "có một comment ghi chế độ", trong commit riêng.
+
+**Kiểm:** hai file test đạt hết. Trường hợp bị từ chối hoặc đang bận: nhãn kết quả cũ giữ nguyên.
+
+### W007-4 · `pr.sh`: tìm hoặc tạo PR
+
+- **Nhánh:** `feat/TASK-007-w4-pr`
+- **Được sửa:** file mới `scripts/ai/pr.sh`, `tests/ai/pr.bats`; `tests/ai/fixtures/gh` (thêm endpoint `pulls`)
+- **Đọc trước:** CONTRACTS §1, §7; `lock.sh` làm mẫu phong cách.
+
+`pr.sh ensure <mode> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>`:
+
+1. Lấy PR đang mở: `repos/$REPO/pulls?state=open&per_page=100`, có phân trang. Chỉ xét PR có `head.repo.full_name` bằng `$REPO` và `head.ref` bắt đầu bằng `ai/<mode>-<issue>-`.
+2. Nội dung PR do script tạo luôn có một dòng ẩn ở cuối: `<!-- ai-patch:<patch_sha256> base:<base_sha> -->`.
+3. Có PR trùng cả hai giá trị: in số PR, thoát 0, không tạo mới. Có PR mở nhưng khác giá trị: thoát 6. Không có: tạo PR vào nhánh mặc định, in số.
+4. Test tối thiểu: chưa có PR; PR trùng; PR khác nội dung; `ai/plan-4-` không khớp issue 42; PR từ fork cùng tên nhánh bị bỏ qua; API lỗi thì thoát 1 và không tạo.
+
+**Kiểm:** gọi hai lần liên tiếp với cùng tham số chỉ tạo một PR.
+
+### W007-5 · Kiểm trên repo thử, review, bug hunt
+
+- **Dùng repo thử.** Người review khác người viết, model mạnh hơn.
+
+1. Đổi SHA platform ở repo thử sang bản mới.
+2. Huỷ run giữa chừng; chạy lại; gắn nhãn khi issue đang `ai:failed`. Sau mỗi ca, kiểm ref khoá và nhãn.
+3. Ca quá TTL khi run còn chạy chỉ kiểm bằng Bats; tạo thật phải chờ hơn 75 phút. Ghi rõ như vậy trong Báo cáo.
+4. Review độc lập, bug hunt, xử lý phát hiện.
+
+**Kiểm:** link run từng ca.
 
 ## Verification
-- Tests: theo DELIVERY_PLAN §7.
-- Commands: theo CLAUDE §2.
-- Manual: chỉ dùng repo thử sau khi Owner phê duyệt.
+- Tests: `tests/ai/`; mỗi hành vi đổi có test đỏ trước.
+- Commands: `CLAUDE.md` §2.
+- Manual: W007-5.
 
 ## Risk / rollback
-- Risk: thao tác đồng thời hoặc sai phân loại kết quả gây trạng thái/chi phí sai.
-- Mitigation: test biên và đối soát độc lập.
-- Rollback: tắt AI, khôi phục bản trước theo ARCHITECTURE.
+- Risk: janitor không nhả nữa nên một run treo sẽ chặn hàng đợi tới khi nó dừng.
+- Mitigation: mọi job có `timeout-minutes`, nên run tự kết thúc; Owner có thể huỷ run.
+- Rollback: repo sản phẩm trả SHA platform về bản trước.
 
 ## Handoff
-- Chưa bắt đầu. Draft, điều kiện Ready và prompt nằm trong DELIVERY_PLAN §3, §6–8.
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).

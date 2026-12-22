@@ -20,8 +20,8 @@ Theo [kế hoạch v2.1](docs/DESIGN_v2.md#thứ-tự-triển-khai), mỗi mốc
 |---|---|---|---|---|
 | M0 | Chốt scope, rủi ro, stack và AC đầu tiên | Done | TASK-001, 004, 005 Done | Human |
 | M1 | GĐ1 Nền: `ci-gate` bắt buộc, ruleset, template repo sản phẩm | Ready | TASK-002: 5 PR thử, ruleset, CI main | Human/AI |
-| M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái (job giả) | Blocked | TASK-003: 8 kịch bản, 3 giả định, review và bug hunt | Human/AI |
-| M2.5 | Kiểm chứng trước khi gọi model | Not Started | Test theo AC, chuyển SPEC, phục hồi, sổ cái và ghi token đạt | Human/AI |
+| M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái (job giả) | Blocked | TASK-003: 8 kịch bản, 3 giả định, review và bug hunt. TASK-014: thử tay ba issue | Human/AI |
+| M2.5 | Kiểm chứng trước khi gọi model | Not Started | TASK-006, 007, 008: test theo AC, chuyển SPEC, phục hồi, sổ cái và ghi token đạt | Human/AI |
 | M3 | GĐ3 `ai:plan`: Boss, script kiểm test, PR spec | Not Started | Owner duyệt 3–5 SPEC thật | Human/AI |
 | M4 | GĐ4 `ai:build` cho `size:S` | Not Started | 10 issue S, kiểm chứng MVP và quyết định theo KPI | Human/AI |
 | M5 | GĐ5 `run_checks` | Not Started | Owner ghi quyết định dựa trên tỷ lệ xanh vòng đầu, token và cách ly | Human/AI |
@@ -40,9 +40,19 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-003 | GĐ2 Khoá và vận hành: khoá ref, gate, finalize, janitor, sổ cái | M2 | High | Human + AI | Blocked | `feat/TASK-003-lock-ops` · `6ae8db8` |
 | TASK-004 | Kế hoạch v2.1 và tiêu chí kiểm soát rủi ro | M0 | Low | Human + AI | Done | #3, #5 |
 | TASK-005 | Trang review kiến trúc v2.1 | M0 | Low | Human + AI | Done | #3; trang đã xoá |
-| TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | Not Started | Draft trong DELIVERY_PLAN |
-| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | Not Started | Draft trong DELIVERY_PLAN |
-| TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | Not Started | Draft trong DELIVERY_PLAN |
+| TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | Not Started | — |
+| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | Not Started | — |
+| TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | Not Started | — |
+| TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | Not Started | — |
+| TASK-010 | Build và verify cỡ S | M4 | High | Human + AI | Not Started | — |
+| TASK-011 | Publish PR code | M4 | High | Human + AI | Not Started | — |
+| TASK-012 | Đánh giá MVP bằng 10 issue | M4 | Medium | Human + AI | Not Started | — |
+| TASK-014 | Thử tay Boss và Worker | M2 | Medium | Human + AI | Not Started | — |
+| TASK-015 | Chọn phần Full đáng làm | M5 | Low | Human + AI | Not Started | — |
+| TASK-016 | Issue cỡ M | M6 | Medium | Human + AI | Not Started | — |
+| TASK-017 | Reviewer khác hãng | M6 | High | Human + AI | Not Started | — |
+| TASK-018 | Mutation testing | M6 | Medium | Human + AI | Not Started | — |
+| TASK-019 | run_checks cho Worker | M5 | High | Human + AI | Not Started | — |
 
 ## 4. Decisions (scope / process)
 
@@ -64,6 +74,8 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | 2026-12-22 | Làm task theo thứ tự số. Claude Code và Codex đều được nhận code; model review phải mạnh hơn model viết. Thay phân công ngày 2026-12-17 | Linh hoạt và tiết kiệm token | Owner |
 | 2026-12-22 | Repo sản phẩm dùng npm, bỏ pnpm khỏi mẫu (TASK-002) | Repo thử đang dùng npm; một đường cài dễ bảo trì hơn | Owner |
 | 2026-12-22 | Duyệt ADR-003, ADR-004, ADR-007; đóng M0; xoá trang review kiến trúc | Đủ tiêu chí nghiệm thu; trang lặp lại tài liệu thiết kế | Owner |
+| 2026-12-22 | Duyệt 5 đề xuất trong `owner-review/danh-gia.md`: truyền secret theo tên (ADR-005), thử tay ba issue (TASK-014), xác nhận điều khoản trước khi thử, bổ sung V-05 và V-07 đến V-10 vào task có sẵn, kiểm Python bằng dự án mẫu | Chặn lỗi cài đặt; biết sớm AI viết tốt tới đâu | Owner |
+| 2026-12-22 | Chia task thành gói việc để nhiều worker làm song song; lộ trình MVP và Full (`docs/ROADMAP.md`) | Worker trình độ thấp vẫn làm được | Owner |
 
 ## 5. Risks & blockers
 
@@ -77,3 +89,5 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | R-05 | Chưa đo token và chưa có dữ liệu sau merge | Không biết task nào tốn token, dễ hết lượt gói giữa chừng | TASK-008 ghi token từng lần gọi, dừng sạch khi hết lượt, đối soát mỗi tuần | AI + Owner |
 | R-06 | Run quá hạn hoặc lỗi sau khi mở PR | Hai run chồng nhau hoặc PR trùng | M2.5 thử phục hồi, xác minh run cũ đã dừng và kiểm PR hiện có | AI + Owner |
 | R-07 | LaunchDaemon của Worker cũ còn trên máy Owner, khởi động lỗi | Khoá của Worker cũ chưa xác nhận đã thu hồi | Gỡ theo `docs/RUNBOOK.md` §2 | Owner |
+| R-08 | Chưa xác nhận điều khoản dùng gói thuê bao qua OmniRoute cho việc tự động | Có thể phải đổi cách gọi model | W014-1, trước đợt thử tay | Owner |
+| R-09 | Chưa có số liệu về chất lượng SPEC và code do AI viết | Xây hạ tầng cho thứ không dùng được | TASK-014 trước TASK-006 | Owner + AI |

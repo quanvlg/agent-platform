@@ -1,0 +1,106 @@
+# TASK-011 — Publish PR code
+
+| Field | Value |
+|---|---|
+| ID | TASK-011 |
+| Status | Not Started |
+| Priority | P0 |
+| Dependencies | TASK-010 |
+| Wave / Parallel | 8 / No |
+| Execution environment | Máy hiện tại / macOS |
+| Agent | Claude Code hoặc Codex |
+| AI / Model / Reasoning | TBD / Theo §5 / High |
+| Verification environment | GitHub Actions ubuntu-24.04 |
+| Reviewer | Reviewer độc lập và Owner |
+| Milestone | M4 |
+| Risk | High |
+| Owner | Human: Quan Dao Minh / AI role: Implementer |
+| Issue / PR | Chưa tạo |
+
+## Goal
+Patch đã đạt kiểm tra trở thành một PR code đúng phạm vi, SPEC chuyển từ `approved` sang `done` ngay trong PR đó, và khoá được nhả trước khi Owner review.
+
+## Context / evidence
+- `publish.sh` và `check_patch.sh` đã có cho chế độ plan (TASK-009).
+- Danh sách vùng cấm: [DESIGN_v2 "Kiểm patch ở publish"](../DESIGN_v2.md#kiểm-patch-ở-publish).
+
+## Scope
+### In scope
+- [ ] Kiểm patch build, giới hạn cỡ S, đổi trạng thái SPEC, mở PR code.
+### Out of scope
+- [ ] Tự merge, reviewer AI, cỡ M.
+
+## Acceptance criteria
+- [ ] AC1 (AC-07): Chỉ patch đã qua `verify` được mở PR; SHA lệch, AI bị tắt hoặc patch cấm thì không có nhánh và không có PR.
+- [ ] AC2 (AC-07): Trong PR, SPEC chỉ khác bản đã duyệt đúng giá trị `status`; test chấp nhận không đổi.
+- [ ] AC3 (AC-07): `ci / ci-gate` xanh trên PR; Owner merge được sau khi khoá đã nhả.
+- [ ] AC4: Review độc lập và bug hunt xong.
+
+## Constraints
+- Security/data: job `publish` không cài thư viện, không chạy code của repo sản phẩm.
+- Compatibility: ruleset đòi nhánh cập nhật với `main`.
+- Do not change: logic chế độ plan đang chạy tốt.
+
+## Gói việc
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W011-1 | `check_patch.sh` chế độ build | Vừa | TASK-009 | Chờ |
+| W011-2 | `publish.sh` chế độ build | Khó | W011-1, TASK-010 | Chờ |
+| W011-3 | Nối vào workflow và chạy đủ ca | Khó | W011-2 | Chờ |
+
+Task High: Owner duyệt kế hoạch trước.
+
+### W011-1 · `check_patch.sh` chế độ build
+
+- **Nhánh:** `feat/TASK-011-w1-check-build`
+- **Được sửa:** `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`
+
+1. Cấm: `spec/**`, `tests/acceptance/**`, `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`, `scripts/ai/**`, `ai/**`, `package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock` ở **mọi** thư mục; và cấu hình chạy test hoặc lint như `vitest.config.*`, `eslint.config.*`, `tsconfig*.json`, `conftest.py`, `.npmrc`.
+2. So tên không phân biệt hoa thường, để `.GitHub/` không lọt.
+3. Giới hạn cỡ S gồm cả thay đổi trạng thái SPEC: tối đa 5 file và 150 dòng thêm cộng xoá. Script trừ sẵn 1 file và 2 dòng cho SPEC.
+4. Mỗi mục cấm có một test; thêm test ở đúng ngưỡng và quá ngưỡng một đơn vị.
+
+**Dừng khi:** một issue hợp lệ ở TASK-014 không thể qua danh sách này. Ghi lại để Owner cân nhắc, không tự nới.
+
+### W011-2 · `publish.sh` chế độ build
+
+- **Nhánh:** `feat/TASK-011-w2-publish-build`
+- **Được sửa:** `scripts/ai/publish.sh`, `tests/ai/publish.bats`
+
+1. Giữ nguyên thứ tự kiểm ở W009-4.
+2. Sau khi áp patch, platform tự đổi dòng `status: approved` thành `status: done` trong front-matter của SPEC đích. Chỉ đổi giá trị, giữ chú thích cùng dòng.
+3. Trước khi commit, kiểm bằng `git diff --cached`: SPEC khác đúng một dòng; `tests/acceptance/` không đổi; các file còn lại trùng danh sách trong patch.
+4. Nội dung PR: link issue và SPEC, bảng AC đạt, số vòng, link run.
+5. Test: từng điều kiện dừng; SPEC có hai dòng chứa chữ `status`; chạy lại không tạo PR thứ hai.
+
+### W011-3 · Nối vào workflow và chạy đủ ca
+
+- **Nhánh:** `feat/TASK-011-w3-wire`. **Dùng repo thử.**
+- **Được sửa:** `.github/workflows/agent.yml`, `README.md` (bảng kiểm chứng GĐ4)
+
+| Ca | Kết quả đúng |
+|---|---|
+| Issue S thật, Worker làm đúng | PR code, CI xanh, khoá đã nhả, Owner merge được |
+| `main` đổi trong lúc chạy | `base_moved`, không có PR |
+| Tắt AI sau khi model xong | `ai_disabled`, không có PR |
+| Patch sửa `package.json` | `patch_forbidden` |
+| Finalize bị huỷ sau khi PR mở, rồi chạy lại | Vẫn một PR |
+| Sau merge | SPEC trên `main` là `done`; CI `main` xanh |
+
+Sau đó review độc lập và bug hunt.
+
+**Kiểm:** link cho cả sáu ca.
+
+## Verification
+- Tests: `tests/ai/{check_patch,publish}.bats`.
+- Commands: `CLAUDE.md` §2.
+- Manual: bảng sáu ca.
+
+## Risk / rollback
+- Risk: patch vượt kiểm soát được đưa vào PR.
+- Mitigation: danh sách cấm, so sha256, CI và Owner review; App không có quyền Workflows.
+- Rollback: tắt nhánh build; đóng PR; trả SHA platform về bản trước.
+
+## Handoff
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).

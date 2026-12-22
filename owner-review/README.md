@@ -26,14 +26,6 @@ Bộ tài liệu để Owner xem dự án trông ra sao khi hoàn thành và k�
 | Vận hành | [Mở](1-mvp/04-van-hanh.md) | [Mở](2-full/04-van-hanh.md) |
 | Nghiệm thu | [Mở](1-mvp/05-nghiem-thu.md) | [Mở](2-full/05-nghiem-thu.md) |
 
-## Quyết định cần bạn
+## Quyết định
 
-| # | Câu hỏi | Khuyến nghị |
-|---|---|---|
-| 1 | Sửa cách truyền secret và ADR-005 trong TASK-002? | Có |
-| 2 | Thêm đợt thử tay 2–3 issue sau TASK-002? | Có |
-| 3 | Điều khoản gói thuê bao có cho phép dùng tự động qua OmniRoute không? | Bạn kiểm tra trước đợt thử tay |
-| 4 | Bổ sung các điểm V-05, V-07 đến V-10 vào task có sẵn? | Có |
-| 5 | Kiểm Python bằng dự án mẫu nhỏ trong platform? | Có |
-
-Bạn duyệt mục nào thì mục đó mới được đưa vào `docs/DELIVERY_PLAN.md`.
+Năm đề xuất trong bản đánh giá đã được duyệt ngày 22/12/2026. Các quyết định còn mở nằm ở [ROADMAP](../docs/ROADMAP.md#quyết-định-cần-owner).

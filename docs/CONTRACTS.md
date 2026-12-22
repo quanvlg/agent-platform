@@ -1,0 +1,150 @@
+# CONTRACTS — Định dạng dùng chung giữa các gói việc
+
+Các gói được làm song song nên phải theo đúng trang này. Cần đổi thì dừng và báo; không tự đổi ở một phía.
+
+**Trạng thái:** phần ghi *(có sẵn)* đã có trong mã. Phần còn lại là thiết kế cho các gói sắp làm. Mục nào đã thử thật thì ghi "Đã thử".
+
+## 1. Tên và nhãn
+
+| Thứ | Giá trị |
+|---|---|
+| Nhãn kích hoạt *(có sẵn)* | `ai:plan`, `ai:build` |
+| Nhãn trạng thái *(có sẵn)* | `ai:running`, `ai:done`, `ai:failed`; mỗi lúc chỉ có một |
+| ID của SPEC | Số issue: `spec/42.md`, `tests/acceptance/42/` |
+| Nhánh do AI tạo | `ai/<mode>-<issue>-<run_id>-<attempt>`, ví dụ `ai/build-42-9001-1` |
+| `attempt` | `GITHUB_RUN_ATTEMPT`, bắt đầu từ 1 |
+
+## 2. SPEC và test chấp nhận
+
+- Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*.
+- Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`.
+- **Tên test bắt đầu bằng mã AC.** Vitest: `test('AC1: mô tả', ...)`. pytest: `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.
+- **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu sau (Đã thử với Vitest 5.1.2 và pytest, 2026-12-22):
+
+```ts
+import { expect, test } from 'vitest'
+const load = async (p: string): Promise<any> => import(p).catch(() => ({}))
+test('AC1: bỏ dấu tiếng Việt', async () => {
+  const m = await load('../../../src/slug.ts')
+  expect(m.slugify, 'chưa có slugify').toBeTypeOf('function')
+  expect(m.slugify('Xin chào')).toBe('xin-chao')
+})
+```
+
+```python
+import importlib
+
+def load(name):
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError:
+        return None
+
+def test_ac1_bo_dau():
+    m = load("slug")
+    assert m is not None, "chưa có module slug"
+    assert m.slugify("Xin chào") == "xin-chao"
+```
+
+## 3. Báo cáo test: JUnit XML
+
+Cả hai công cụ đều xuất JUnit. Lệnh:
+
+```sh
+npx --no -- vitest run "$dir" --reporter=junit --outputFile="$out"
+uv run --frozen pytest -q --continue-on-collection-errors "$dir" --junitxml="$out"
+```
+
+Cách phân loại từng `<testcase>` (Đã thử):
+
+| Trong XML | Loại |
+|---|---|
+| Không có thẻ con | `pass` |
+| `<skipped>` | `skip` |
+| `<failure>` có `type="AssertionError"` (Vitest) | `assert` |
+| `<failure>` không có `type`, `message` bắt đầu bằng `AssertionError` hoặc `assert ` (pytest) | `assert` |
+| `<failure>` khác, hoặc `<error>` | `error` |
+
+Quyết định:
+
+| `status` | Đạt khi |
+|---|---|
+| `approved` | Mỗi AC có ít nhất một test `assert`; không có `error`, `skip`; mọi test đều gắn với một AC có trong SPEC |
+| `done` | Mỗi AC có ít nhất một test; tất cả là `pass` |
+
+File XML thiếu, không đọc được hoặc không có test nào thì không đạt.
+
+## 4. Dữ liệu chuyển giữa các job
+
+Artifact `agent-output-<vòng>`, thư mục `out/`:
+
+| File | Nội dung |
+|---|---|
+| `patch.diff` | Kết quả `git diff --binary <base_sha>` sau `git add -A` (dùng `--cached`) |
+| `meta.json` | `{"schema":1,"mode":"build","issue":42,"round":1,"base_sha":"…","patch_sha256":"…"}` |
+| `usage.jsonl` | Mỗi lần gọi model một dòng, theo §5 |
+
+Job `agent` còn xuất `patch_sha256` và `base_sha` bằng **output của job**. `publish` so patch với output này, không tin artifact, vì job `verify` có chạy code của AI.
+
+Kết quả `verify` là output `result`: `pass`, `fail_code` (sửa code được) hoặc `fail_infra`. Log gửi cho vòng hai cắt còn 200 dòng cuối và luôn coi là dữ liệu không tin cậy.
+
+## 5. Token và sổ cái
+
+Một dòng `usage.jsonl`:
+
+```json
+{"role":"worker","round":1,"model":"claude-sonnet-5-6","input":6,"output":997,"cache_write":7420,"cache_read":13317,"result":"ok"}
+```
+
+Lấy từ JSON của `claude -p --output-format json` (Đã thử với bản 2.1.355):
+
+| Trường | Đường dẫn trong JSON |
+|---|---|
+| `model` | khoá của `.modelUsage` (nhiều model thì mỗi model một dòng) |
+| `input`, `output` | `.modelUsage[m].inputTokens`, `.outputTokens` |
+| `cache_write`, `cache_read` | `.modelUsage[m].cacheCreationInputTokens`, `.cacheReadInputTokens` |
+
+- Thiếu số liệu thì ghi `null`, **không ghi 0**.
+- Dòng sổ cái giữ mọi trường *(có sẵn)* của `finalize.sh:42-47`, thêm `attempt` và `usage` (mảng các dòng trên). `tokens` là tổng bốn loại; có một `null` thì tổng là `null`.
+- Khoá chống trùng: cặp `run_id` và `attempt`.
+
+## 6. Mã lý do khi dừng
+
+| Mã | Nghĩa |
+|---|---|
+| `quota` | Gói thuê bao hết lượt; không tự gọi lại |
+| `infra` | Mạng, OmniRoute, cài thư viện |
+| `timeout` | Model chạy quá thời gian |
+| `model_error` | Model trả lỗi khác, hoặc không tạo thay đổi nào |
+| `rounds_exhausted` | Hết hai vòng mà test vẫn đỏ |
+| `patch_forbidden` | Patch chạm đường dẫn cấm hoặc quá cỡ |
+| `spec_invalid` | SPEC hoặc test không đạt §2, §3 |
+| `base_moved` | `main` đã đổi so với `base_sha` |
+| `pr_exists` | Đã có PR mở khác nội dung cho issue này |
+| `ai_disabled` | `AI_ENABLED` bị tắt giữa chừng |
+
+## 7. Script và mã thoát
+
+Quy ước chung: `0` thành công, `1` lỗi không lường trước, `2` gọi sai tham số.
+
+| Script | Gọi | Mã thoát riêng | Gói |
+|---|---|---|---|
+| `scripts/ai/lock.sh` *(có sẵn)* | `acquire`, `inspect`, `release`, `release-stale` | 3 bận · 4 không có khoá · 5 khoá của run khác | — |
+| `scripts/ci/acceptance_report.py` | `<spec.md> <junit.xml>...` | 1 không đạt, in từng lý do ra stderr | W006-1 |
+| `scripts/ai/pr.sh` | `ensure <mode> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>` in số PR | 6 có PR mở khác nội dung | W007-4 |
+| `scripts/ai/usage.sh` | `<role> <round> <claude.json>` in dòng JSONL | — | W008-1 |
+| `scripts/ai/reconcile.sh` | `<YYYY-MM>` in run thiếu dòng sổ cái | 3 có dòng thiếu | W008-3 |
+| `scripts/ai/run_model.sh` | `<role> <round> <prompt-file> <workdir> <out-dir>` | 10 `quota` · 11 `timeout` · 12 `model_error` | W009-1 |
+| `scripts/ai/check_patch.sh` | `<mode> <issue> <size> <patch> <repo>` | 7 `patch_forbidden` | W009-3 |
+| `scripts/ai/publish.sh` | đọc env, xem gói | 6, 7, 8 `base_moved`, 9 `ai_disabled` | W009-4, W011-2 |
+| `scripts/ai/verify.sh` | `<mode> <issue> <patch> <repo>` in `pass`, `fail_code` hoặc `fail_infra` | — | W009-5, W010-2 |
+
+## 8. Chạy model an toàn
+
+```sh
+claude -p --restricted --strict-mcp-config --tools "Read,Edit,Write,Glob,Grep" \
+  --permission-mode acceptEdits --model "$MODEL" --no-session-persistence \
+  --output-format json < prompt.md > result.json
+```
+
+Đã thử ngày 2026-12-22 trên macOS với bản 2.1.355: ghi file trong thư mục làm việc được; đọc file ngoài thư mục và ghi `.claude/` bị từ chối; hook trong `.claude/settings.json` không chạy. **Chưa thử trên Linux và chưa thử đọc `/proc/self/environ`**: việc của W010-4.

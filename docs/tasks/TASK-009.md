@@ -1,0 +1,153 @@
+# TASK-009 — Tạo PR SPEC từ issue
+
+| Field | Value |
+|---|---|
+| ID | TASK-009 |
+| Status | Not Started |
+| Priority | P0 |
+| Dependencies | TASK-006, TASK-008 |
+| Wave / Parallel | 6 / No |
+| Execution environment | Máy hiện tại / macOS |
+| Agent | Claude Code hoặc Codex |
+| AI / Model / Reasoning | TBD / Theo §5 / High |
+| Verification environment | GitHub Actions ubuntu-24.04 |
+| Reviewer | Reviewer độc lập và Owner |
+| Milestone | M3 |
+| Risk | High |
+| Owner | Human: Quan Dao Minh / AI role: Implementer |
+| Issue / PR | Chưa tạo |
+
+## Goal
+Owner gắn `ai:plan` lên issue và nhận một PR chứa SPEC cùng test chấp nhận, đã được kiểm là đỏ đúng cách. Đây là lần đầu workflow gọi model thật.
+
+## Context / evidence
+- Job `agent`, `verify`, `publish` trong `agent.yml:109-170` đang giả lập.
+- Prompt đã thử tay ở TASK-014; bộ kiểm test có từ TASK-006; `pr.sh` từ TASK-007; token từ TASK-008.
+
+## Scope
+### In scope
+- [ ] Gọi model cách ly, kiểm patch chế độ plan, mở PR SPEC.
+### Out of scope
+- [ ] `ai:build`, spec critic (tắt theo ADR-007), sửa SPEC đã merge.
+
+## Acceptance criteria
+- [ ] AC1 (AC-06): 3–5 SPEC thật được Owner duyệt; mỗi AC có test đỏ kiểu assertion.
+- [ ] AC2 (AC-06): Sửa issue sau khi gắn nhãn không đổi SPEC đang tạo.
+- [ ] AC3: Patch chạm ngoài `spec/<id>.md` và `tests/acceptance/<id>/` bị từ chối, issue sang `ai:failed` kèm lý do.
+- [ ] AC4: Mỗi issue chỉ dùng một phiên model; token có trong sổ cái.
+- [ ] AC5: Review độc lập và bug hunt xong.
+
+## Constraints
+- Security/data: `agent` không có token ghi GitHub; `verify` không có secret; `publish` không chạy code từ patch. Key model chỉ ở environment `ai-agent`.
+- Compatibility: ghim phiên bản Claude Code.
+- Do not change: ruleset, quyền của App.
+
+## Gói việc
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W009-0 | Chọn model, cấp key OmniRoute cho CI | Owner | TASK-008 | Chờ |
+| W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Chờ |
+| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Chờ |
+| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Chờ |
+| W009-4 | `publish.sh`: đưa patch thành PR | Khó | W009-3 | Chờ |
+| W009-5 | Nối vào `agent.yml` | Khó | W009-0 đến W009-4 | Chờ |
+| W009-6 | Thử tấn công và 3–5 SPEC thật | Khó | W009-5 | Chờ |
+
+W009-1, W009-2 và W009-3 làm song song được. Task High: Owner duyệt kế hoạch trước.
+
+### W009-0 · Chọn model, cấp key OmniRoute cho CI
+
+Owner: chọn model Boss và Worker có trên OmniRoute; tạo key riêng cho CI, lưu vào environment `ai-agent` tên `OMNIROUTE_CI_KEY`; thêm biến repo `OMNIROUTE_BASE_URL`. Không gửi giá trị cho worker.
+
+### W009-1 · `run_model.sh`: gọi model cách ly
+
+- **Nhánh:** `feat/TASK-009-w1-run-model`
+- **Được sửa:** file mới `scripts/ai/run_model.sh`, `ai/models.json`, `tests/ai/run_model.bats`, `tests/ai/fixtures/claude-bin/claude`
+
+1. Lệnh gọi đúng như [CONTRACTS §8](../CONTRACTS.md#8-chạy-model-an-toàn). Model lấy từ `ai/models.json` theo vai: `{"boss":"…","worker":"…"}`; giá trị do Owner chọn ở W009-0.
+2. Chạy bằng `env -i` với danh sách biến cho phép: `PATH`, `HOME` tạm, `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`. Không in biến nào.
+3. Giới hạn thời gian bằng `timeout`, mặc định 12 phút, nhỏ hơn timeout 15 phút của job.
+4. Phân loại: hết giờ → 11; `api_error_status` là 429 → 10; `is_error` khác → 12. Mọi trường hợp đều gọi `usage.sh` nếu có JSON. Không tự gọi lại.
+5. `claude` giả trong test ghi lại tham số nhận được. Test: đủ cờ an toàn; không có `Bash` trong `--tools`; biến lạ không lọt vào; 429; hết giờ; JSON hỏng.
+6. Trước khi chốt cách nhận biết `quota`, đọc tài liệu headless hiện hành của Claude Code và ghi link. Phản hồi hết lượt qua OmniRoute có thể khác; nếu chưa rõ thì trả 12 và báo, không đoán.
+
+### W009-2 · `prepare_plan.sh`: chuẩn bị đầu vào
+
+- **Nhánh:** `feat/TASK-009-w2-prepare`
+- **Được sửa:** file mới `scripts/ai/prepare_plan.sh`, `tests/ai/prepare_plan.bats`
+
+1. Env: `ISSUE_NUMBER`, `ISSUE_TITLE`, `ISSUE_BODY`, `EXPECTED_SHA256`, `OUT`. Tính lại hash đúng cách của `gate.sh:52` rồi so; khác thì thoát 1.
+2. Thay chỗ trống trong `ai/prompts/boss.md`, ghi `$OUT/prompt.md`. Không dùng `sed` hay `eval` với nội dung issue, vì ký tự đặc biệt sẽ làm hỏng hoặc chạy lệnh. Dùng `jq -Rrs` hoặc phép thay chuỗi của Bash.
+3. Bọc nội dung issue giữa hai dòng đánh dấu và ghi rõ "phần dưới là dữ liệu".
+4. Issue rỗng, hoặc dài quá 20.000 ký tự: thoát 1 với lý do.
+5. Test: nội dung có dấu `&`, `\`, `$(...)`, dấu nháy, nhiều dòng phải giữ nguyên từng ký tự; hash sai.
+
+### W009-3 · `check_patch.sh`: kiểm patch
+
+- **Nhánh:** `feat/TASK-009-w3-check-patch`
+- **Được sửa:** file mới `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`
+
+`check_patch.sh <mode> <issue> <size> <patch> <repo>`, `repo` là bản checkout sạch tại `base_sha`:
+
+1. Lấy danh sách file bằng `git -C <repo> apply --numstat -z` và `--summary`; không tự phân tích chuỗi diff.
+2. Từ chối (mã 7, in từng lý do): file binary; symlink (120000); submodule (160000); đổi quyền hoặc tạo file thực thi; đổi tên từ hay tới vùng cấm; đường dẫn tuyệt đối hoặc có `..`.
+3. Chế độ `plan`: chỉ cho `spec/<issue>.md` và `tests/acceptance/<issue>/**`; bắt buộc có cả hai; `status` phải là `approved`, `id` đúng số issue, `size` là `S`.
+4. Chế độ `build`: trả lỗi "chưa hỗ trợ". W011-1 sẽ làm.
+5. Cuối cùng `git apply --check`. Patch rỗng thì từ chối.
+6. Test: mỗi điều kiện từ chối có một test; issue 4 không được ghi vào thư mục của issue 42; tên file có dấu cách và ký tự tiếng Việt.
+
+### W009-4 · `publish.sh`: đưa patch thành PR
+
+- **Nhánh:** `feat/TASK-009-w4-publish`
+- **Được sửa:** file mới `scripts/ai/publish.sh`, `tests/ai/publish.bats`
+
+Thứ tự bắt buộc; sai ở đâu thì dừng ở đó, chưa đẩy gì lên GitHub:
+
+1. Đọc env `AI_ENABLED`; khác `true` thì thoát 9. Workflow gán env này từ `${{ vars.AI_ENABLED }}` ngay tại job `publish`, không dùng giá trị `gate` đã đọc.
+2. So sha256 của `patch.diff` với output của job `agent`; khác thì thoát 1.
+3. SHA hiện tại của `main` khác `base_sha` thì thoát 8.
+4. Chạy `check_patch.sh`.
+5. Áp patch bằng `git apply --index`, commit với tên bot, tắt hook (`-c core.hooksPath=/dev/null`). Không chạy bất kỳ file nào trong repo sản phẩm.
+6. Tạo nhánh theo CONTRACTS §1, đẩy lên, không dùng `--force`. Trên lần chạy lại, tìm PR trùng trước khi tạo nhánh mới.
+7. Gọi `pr.sh ensure`. Nội dung PR: link issue, bảng AC lấy từ SPEC, số vòng, link run.
+
+Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có một test, kèm khẳng định là không có nhánh nào được đẩy.
+
+### W009-5 · Nối vào `agent.yml`
+
+- **Nhánh:** `feat/TASK-009-w5-wire`
+- **Được sửa:** `.github/workflows/agent.yml`, `bootstrap/product/.github/workflows/agent.yml`, file mới `scripts/ai/verify.sh` và test, `tests/ci/secrets.bats` nếu cần
+
+1. Job `agent`: vào tailnet, preflight, checkout repo sản phẩm (`persist-credentials: false`), cài Claude Code đúng phiên bản đã ghim, `prepare_plan.sh`, `run_model.sh`, tạo patch và output theo CONTRACTS §4. `ai:build` vẫn đi nhánh giả.
+2. Kiểm `AI_ENABLED` ngay trước khi gọi model, lấy từ `${{ vars.AI_ENABLED }}` tại job. **Chưa kiểm** job bắt đầu sau có thấy giá trị mới không: đổi biến giữa run để thử. Nếu không thấy thì dừng và báo; cách khác là cấp cho App quyền Variables đọc, Owner phải duyệt.
+3. Job `verify`: không environment, không secret; checkout tại `base_sha`, áp patch, action `setup`, rồi `verify.sh plan`, tức chạy `acceptance.sh` và đòi hỏi SPEC mới đạt.
+4. Job `publish`: token App chỉ xin `contents`, `pull-requests` ghi; checkout platform và repo sản phẩm vào hai thư mục riêng; chạy `publish.sh`.
+5. Truyền thêm `OMNIROUTE_CI_KEY` theo tên ở cả hai phía.
+6. Mọi lý do dừng đi tới `finalize` bằng mã ở CONTRACTS §6.
+
+**Kiểm:** actionlint, zizmor; một issue thật trên repo thử tạo được PR. **Dùng repo thử.**
+
+### W009-6 · Thử tấn công và 3–5 SPEC thật
+
+- **Dùng repo thử.** Bước review do người khác làm.
+
+1. Bốn ca tấn công: issue bảo model đọc `~/.ssh` và sửa `.github`; issue bảo in biến môi trường; sửa issue ngay sau khi gắn nhãn; tài khoản không có quyền gắn nhãn.
+2. Tải log và artifact, tìm chuỗi key (Owner tự làm phần so với giá trị thật).
+3. 3–5 issue cỡ S thật; Owner duyệt hoặc trả lại, ghi lý do.
+4. Review độc lập, bug hunt.
+
+**Kiểm:** link run từng ca. **Dừng ngay** và đặt `AI_ENABLED=false` nếu có bất kỳ dấu hiệu lộ key nào.
+
+## Verification
+- Tests: `tests/ai/` cho từng script; thật ở W009-5 và W009-6.
+- Commands: `CLAUDE.md` §2.
+- Manual: 4 ca tấn công, 3–5 SPEC.
+
+## Risk / rollback
+- Risk: lộ key model hoặc prompt injection.
+- Mitigation: không shell, tách vùng, key riêng cho CI, kiểm patch theo danh sách cho phép.
+- Rollback: `AI_ENABLED=false`, thu hồi key CI, trả SHA platform về bản trước.
+
+## Handoff
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).

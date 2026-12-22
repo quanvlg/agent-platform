@@ -1,0 +1,141 @@
+#!/usr/bin/env bats
+# scripts/ai/reconcile.sh: tìm lần chạy đã lấy khoá mà thiếu dòng sổ cái.
+
+load helper
+
+setup() {
+  setup_fake_github
+  export NOW=1796428800   # 2026-12-05T00:00:00Z
+  mkdir -p "$FAKE_GH_STATE"/{jobs,attempts,files/ledger/ledger}
+  : > "$FAKE_GH_STATE/workflow_runs"
+  L="$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl"
+}
+
+# add_run <id> <conclusion> [attempt] [status] [created_at]
+add_run() {
+  jq -nc --argjson id "$1" --arg c "$2" --argjson n "${3:-1}" --arg s "${4:-completed}" \
+    --arg at "${5:-2026-12-02T10:00:00Z}" \
+    '{id:$id, conclusion:$c, run_attempt:$n, status:$s, created_at:$at, updated_at:"2026-12-02T10:05:00Z"}' \
+    >> "$FAKE_GH_STATE/workflow_runs"
+}
+
+# jobs <run_id> <attempt> "tên|kết luận"...
+jobs() {
+  local f="$FAKE_GH_STATE/jobs/$1_$2"
+  shift 2
+  printf '%s\n' "$@" > "$f"
+}
+
+# ran <run_id> [attempt]: lần chạy đã lấy khoá.
+ran() { jobs "$1" "${2:-1}" "agent / gate|success" "agent / agent|success" "agent / finalize|success"; }
+
+ledger_line() { echo "$1" >> "$L"; }
+
+missing() { grep '^{' <<<"$output"; }
+
+reconcile() { run "$AI/reconcile.sh" 2026-12; }
+
+@test "đủ dòng: thoát 0, không in gì; dòng cũ thiếu attempt coi là 1" {
+  add_run 11 success; ran 11
+  ledger_line '{"run_id":"11"}'
+  reconcile
+  [ "$status" -eq 0 ]
+  run grep -c '^{' <<<"$output"
+  [ "$output" = 0 ]
+}
+
+@test "thiếu một: in đúng một dòng, thoát 3, không ghi gì" {
+  add_run 11 success; ran 11
+  add_run 12 failure; ran 12
+  ledger_line '{"run_id":"11","attempt":1}'
+  reconcile
+  [ "$status" -eq 3 ]
+  [ "$(missing | wc -l | tr -d ' ')" = 1 ]
+  [ "$(missing | jq -c '[.run_id,.attempt,.result,.reason,.tokens,.task,.usage]')" = '["12",1,"failure","reconciled",null,null,[]]' ]
+  [ "$(missing | jq .ts)" = 1796205900 ]
+  run grep -cE '^(PUT|POST|DELETE|PATCH)' "$FAKE_GH_STATE/calls"
+  [ "$output" = 0 ]
+}
+
+@test "kết luận: cancelled giữ nguyên, timed_out thành failure" {
+  add_run 11 cancelled; ran 11
+  add_run 12 timed_out; ran 12
+  reconcile
+  [ "$status" -eq 3 ]
+  [ "$(missing | jq -r .result | tr '\n' ' ')" = "cancelled failure " ]
+}
+
+@test "run bị gate bỏ qua hoặc bị lọc ở caller thì không tính" {
+  add_run 11 success
+  jobs 11 1 "agent / gate|success" "agent / agent|skipped" "agent / verify|skipped" "agent / finalize|skipped"
+  add_run 12 skipped
+  jobs 12 1 "agent|skipped"
+  reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "finalize bị huỷ hoặc lỗi vẫn tính là đã lấy khoá" {
+  add_run 11 cancelled
+  jobs 11 1 "agent / gate|success" "agent / agent|skipped" "agent / finalize|cancelled"
+  reconcile
+  [ "$status" -eq 3 ]
+}
+
+@test "mỗi attempt một dòng, result lấy theo attempt" {
+  add_run 11 success 2; ran 11 1; ran 11 2
+  echo failure > "$FAKE_GH_STATE/attempts/11_1"
+  ledger_line '{"run_id":"11","attempt":2}'
+  reconcile
+  [ "$status" -eq 3 ]
+  [ "$(missing | jq -c '[.attempt,.result]')" = '[1,"failure"]' ]
+}
+
+@test "attempt đang chạy thì chưa tính" {
+  add_run 11 "" 1 in_progress
+  reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "nhiều trang: không bỏ sót" {
+  export FAKE_GH_PAGE_SIZE=1
+  for id in 11 12 13; do add_run "$id" success; ran "$id"; done
+  reconcile
+  [ "$status" -eq 3 ]
+  [ "$(missing | wc -l | tr -d ' ')" = 3 ]
+}
+
+@test "chỉ lấy run trong tháng được hỏi" {
+  add_run 11 success 1 completed 2026-11-30T23:59:59Z; ran 11
+  add_run 12 success 1 completed 2026-12-31T23:59:59Z; ran 12
+  reconcile
+  [ "$(missing | jq -r .run_id)" = 12 ]
+}
+
+@test "bổ sung bằng ledger.sh thì hết thiếu, kể cả khi ghi sang tháng sau" {
+  add_run 11 success; ran 11
+  export NOW=1798848000   # 2027-01-02: ledger.sh ghi vào file 2027-01
+  reconcile
+  [ "$status" -eq 3 ]
+  "$AI/ledger.sh" "$(missing)"
+  [ -f "$FAKE_GH_STATE/files/ledger/ledger/2027-01.jsonl" ]
+  reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "API lỗi: thoát 1, không in dòng thiếu" {
+  add_run 11 success; ran 11
+  for call in "contents/ledger/2026-12.jsonl?ref=ledger" "actions/runs/11/attempts/1/jobs?per_page=100"; do
+    export FAKE_GH_FAIL="GET repos/o/r/$call=500"
+    reconcile
+    [ "$status" -eq 1 ]
+    run grep -c '^{' <<<"$output"
+    [ "$output" = 0 ]
+  done
+}
+
+@test "tham số sai: thoát 2" {
+  for a in "" 2026-13 2026-1 "2026-12; ls"; do
+    run "$AI/reconcile.sh" "$a"
+    [ "$status" -eq 2 ]
+  done
+}

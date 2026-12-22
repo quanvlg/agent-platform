@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Tìm lần chạy agent.yml đã lấy khoá mà thiếu dòng sổ cái. Chỉ đọc.
+# Dùng: reconcile.sh <YYYY-MM>
+#   0 đủ | 3 có dòng thiếu (in ra stdout, mỗi dòng một JSON) | 1 lỗi API | 2 sai tham số
+# Người vận hành xem rồi tự gọi: ledger.sh '<dòng>'.
+# Khoá so khớp là (run_id, attempt); dòng cũ thiếu attempt coi là 1. ledger.sh ghi vào file
+# của tháng hiện tại, nên đọc mọi file từ tháng được hỏi tới tháng này.
+# GitHub chỉ trả tối đa 1000 run cho một bộ lọc `created`.
+# Env: REPO, LEDGER_BRANCH (mặc định ledger), NOW (tuỳ chọn).
+set -euo pipefail
+# shellcheck source=scripts/ai/common.sh
+source "$(dirname "$0")/common.sh"
+
+month="${1:-}"
+if (( $# != 1 )) || ! [[ "$month" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
+  echo "Dùng: reconcile.sh <YYYY-MM>" >&2
+  exit 2
+fi
+
+year=${month%-*}
+mon=$((10#${month#*-}))
+case "$mon" in
+  4|6|9|11) last=30 ;;
+  2) if (( (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 )); then last=29; else last=28; fi ;;
+  *) last=31 ;;
+esac
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"; rm -f "$API_STATUS_FILE"' EXIT
+
+fail() { echo "::error::reconcile: $1" >&2; exit 1; }
+
+# Sổ cái: tháng được hỏi tới tháng hiện tại.
+t="$(now)"
+current="$(date -u -d "@$t" +%Y-%m 2>/dev/null || date -u -r "$t" +%Y-%m)"
+: > "$tmp/ledger"
+m="$month" y=$year n=$mon
+while [[ ! "$m" > "$current" || "$m" == "$month" ]]; do
+  path="ledger/$m.jsonl"
+  if cur="$(api "repos/$REPO/contents/$path?ref=${LEDGER_BRANCH:-ledger}")"; then
+    jq -r .content <<<"$cur" | tr -d '\n' | base64 -d >> "$tmp/ledger" || fail "không đọc được $path"
+    echo >> "$tmp/ledger"
+  elif [[ "$(api_status)" != 404 ]]; then
+    fail "không đọc được $path (HTTP $(api_status))"
+  fi
+  n=$((n + 1))
+  if (( n > 12 )); then n=1; y=$((y + 1)); fi
+  m="$(printf '%04d-%02d' "$y" "$n")"
+done
+have="$(jq -r 'select(.run_id != null) | "\(.run_id) \(.attempt // 1)"' "$tmp/ledger")" \
+  || fail "sổ cái có dòng không phải JSON"
+
+api --paginate "repos/$REPO/actions/workflows/agent.yml/runs?created=$month-01T00:00:00Z..$month-${last}T23:59:59Z&per_page=100" \
+  --jq '.workflow_runs[] | [.id, .run_attempt, .status, .conclusion // "-", (.updated_at | fromdateiso8601)] | @tsv' \
+  > "$tmp/runs" || fail "không lấy được danh sách run"
+
+: > "$tmp/missing"
+while IFS=$'\t' read -r id attempts status conclusion ts; do
+  for (( a = 1; a <= attempts; a++ )); do
+    # Attempt cuối còn chạy thì finalize chưa kịp ghi.
+    if (( a == attempts )) && [[ "$status" != completed ]]; then continue; fi
+    grep -qxF "$id $a" <<<"$have" && continue
+    jobs="$(api --paginate "repos/$REPO/actions/runs/$id/attempts/$a/jobs?per_page=100" \
+      --jq '.jobs[] | select(.conclusion != "skipped") | .name')" || fail "không lấy được job của run $id"
+    # Tên job của workflow được gọi có dạng "<job gọi> / <job>".
+    grep -qE '(^| / )(agent|finalize)$' <<<"$jobs" || continue
+    result="$conclusion"
+    if (( a != attempts )); then
+      result="$(api "repos/$REPO/actions/runs/$id/attempts/$a" --jq .conclusion)" \
+        || fail "không lấy được attempt $a của run $id"
+    fi
+    case "$result" in success|cancelled) ;; *) result=failure ;; esac
+    # Lần chạy lại: updated_at là của attempt cuối.
+    jq -nc --argjson ts "$ts" --arg run "$id" --argjson attempt "$a" --arg result "$result" \
+      '{ts:$ts, task:null, mode:null, run_id:$run, attempt:$attempt, result:$result, reason:"reconciled",
+        duration_s:null, role:null, model:null, tokens:null, cost_usd:null, rounds:null,
+        verify_result:null, merged:null, manual_edit:null, reverted:null, usage:[]}' >> "$tmp/missing"
+  done
+done < "$tmp/runs"
+
+[[ -s "$tmp/missing" ]] || exit 0
+cat "$tmp/missing"
+exit 3

@@ -133,3 +133,8 @@ Sau đó review độc lập và bug hunt.
   - Đã chạy: Bats 490 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 12/12 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Hai test nối cả run (đạt vòng một, đạt vòng hai) dùng script thật và remote git tạm; `claude`, `gh` và `verify.sh` là giả
   - Chưa chạy: workflow trên GitHub, model thật, sáu ca của gói; `README.md` (bảng kiểm chứng GĐ4) chưa điền vì cần link các ca đó
   - Diễn giải: lần build đầu thất bại luôn tính là không xanh, kể cả khi chưa gọi model
+- Bug hunt thủ công W011-3 (2026-12-23, phiên Claude Code, Opus; chính người viết tự săn nên không tính là độc lập):
+  - Chưa chạy skill `bug-hunter`. Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23; Owner chưa xác nhận riêng việc này
+  - Phạm vi: `report.sh`. Phần `publish`, `publish.sh`, `pr.sh` giao phiên khác săn
+  - Đã xác nhận: 1, đã sửa. `finalize` chết ở attempt 1 rồi được chạy lại lẻ thì sổ cái chỉ có dòng attempt 2 với 0 token; báo cáo coi là đủ số liệu. Nay ghi thiếu một dòng
+  - Còn hở: attempt chạy lại mà thất bại thì không phân biệt được 0 token thật với dòng attempt trước bị mất. Chạy `reconcile.sh` trước khi lập báo cáo

@@ -148,6 +148,22 @@ full_batch() {
   has '| Token mỗi PR merge | 700 (thiếu 2 dòng) | 1 | chưa tính được |'
 }
 
+@test "chỉ chạy lại finalize: thành công với 0 token mà thiếu dòng attempt trước thì ghi thiếu" {
+  owner "1,5,10,false,true,2026-12-10,false"
+  led 1 build 1 2 success 0 0 0
+  report
+  [ "$status" -eq 0 ]
+  has '| Token mỗi PR merge | không có số liệu (thiếu 1 dòng) | 1 | chưa tính được |'
+  # Có dòng attempt 1 thì 0 là đúng: attempt 2 không gọi model.
+  led 1 build 1 1 success 900 1
+  report
+  has '| Token mỗi PR merge | 900 | 1 | 900 |'
+  # Thất bại trước khi gọi model: 0 là số thật.
+  led 1 build 2 1 failure 0 0 0
+  report
+  has '| Token mỗi PR merge | 900 | 1 | 900 |'
+}
+
 @test "mọi token đều null: tử số không in 0" {
   led 1 build 1 1 success null
   owner "1,5,10,false,true,2026-12-10,false"

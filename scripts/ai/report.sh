@@ -55,6 +55,13 @@ jq -nr --argjson now "$now" "${args[@]}" '
       | if $r.run != null and .seen[$k] then .dup += 1
         else .seen[$k] = true | .rows += [$r] end);
 
+  # Thành công thì phải có attempt đã gọi model. Dòng 0 token mà không có attempt trước là do chỉ chạy
+  # lại finalize sau khi attempt đó chết trước lúc ghi sổ: token bị thiếu, không phải 0.
+  def lost_tokens:
+    . as $all | map(. as $r
+      | if .result == "success" and .tokens == 0 and ($all | any(.run == $r.run and .attempt < $r.attempt) | not)
+        then .tokens = null else . end);
+
   # --- CSV ---
   def bool($where):
     if . == "" then null else ascii_downcase
@@ -116,7 +123,7 @@ jq -nr --argjson now "$now" "${args[@]}" '
     | "| \(join(" | ")) |";
   def pct($n; $d): if $d == 0 then "" else "\($n * 100 / $d | num)%" end;
 
-  (ledger_rows | dedup) as $led | $led.rows as $runs | csv_rows as $csvrows
+  (ledger_rows | dedup) as $led | ($led.rows | lost_tokens) as $runs | csv_rows as $csvrows
   | ([$runs[].task | numbers | tostring] + ($csvrows | keys) | unique | sort_by(tonumber)
      | map(. as $id
        | ([$runs[] | select(.task == ($id | tonumber))]) as $mine

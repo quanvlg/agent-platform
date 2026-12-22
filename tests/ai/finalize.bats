@@ -208,6 +208,8 @@ usage_dropped() {
     USAGE_FILE="$f" run "$AI/finalize.sh"
     [ "$status" -eq 0 ]
     [ "$(jq -c '[.usage,.tokens,.attempt]' "$L")" = '[[],null,1]' ]
+    # Job agent bị skip là chuyện thường, không phải usage hỏng.
+    case "$output" in *"::warning::"*) return 1 ;; esac
   done
 }
 

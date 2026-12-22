@@ -19,6 +19,12 @@ mark_failed() {
   case "$rc" in
     0)
       label_add "$1" ai:failed || errors=$((errors + 1))
+      rc=0
+      label_remove "$1" ai:done || rc=$?
+      if (( rc != 0 && rc != 4 )); then
+        echo "::error::Không gỡ được nhãn ai:done của issue #$1" >&2
+        errors=$((errors + 1))
+      fi
       comment "$1" "janitor: đã chuyển task sang ai:failed. Lý do: $2. Gắn lại nhãn để chạy lại." \
         || errors=$((errors + 1))
       ;;

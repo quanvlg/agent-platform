@@ -86,3 +86,25 @@ setup() {
   lacks_label 7 ai:running
   [ "$(jq -r .result "$L")" = "success" ]
 }
+
+@test "gắn kết quả mới thì gỡ kết quả còn lại" {
+  for c in success:ai:done:ai:failed failure:ai:failed:ai:done; do
+    export RESULT="${c%%:*}"
+    new="$(cut -d: -f2,3 <<<"$c")" old="$(cut -d: -f4,5 <<<"$c")"
+    printf 'ai:running\n%s\n' "$old" > "$FAKE_GH_STATE/labels/7"
+    run "$AI/finalize.sh"
+    [ "$status" -eq 0 ]
+    has_label 7 "$new"
+    lacks_label 7 "$old"
+  done
+}
+
+@test "lỗi khi gỡ kết quả còn lại: khoá đã nhả, báo lỗi, thoát 1" {
+  printf 'ai:running\nai:failed\n' > "$FAKE_GH_STATE/labels/7"
+  export RESULT=success FAKE_GH_FAIL="DELETE repos/o/r/issues/7/labels/ai:failed=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+  grep -qF "::error::Không gỡ được nhãn ai:failed" <<<"$output"
+}

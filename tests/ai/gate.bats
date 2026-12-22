@@ -145,4 +145,27 @@ setup() {
   [ "$status" -eq 0 ]
   [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
   has_label 7 ai:failed
+  lacks_label 7 ai:done
+}
+
+@test "lỗi gỡ nhãn kích hoạt: gate lỗi ở cả ba đường (bash 3.2 và 5 như nhau)" {
+  export FAKE_GH_FAIL="DELETE repos/o/r/issues/7/labels/ai:plan=500"
+  # đường chính: khoá đã lấy, phải báo locked=true
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of locked)" = "true" ]
+  lacks_label 7 ai:running
+  # đang bận: comment vẫn được gửi, khoá cũ giữ nguyên
+  : > "$GITHUB_OUTPUT"
+  seed_lock 999 3 500 3000
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of locked)" != "true" ]
+  grep -q "đang bận" "$FAKE_GH_STATE/comments/7"
+  [ "$(lock_field run_id)" = "999" ]
+  # bị từ chối
+  export ISSUE_AUTHOR_ASSOCIATION=CONTRIBUTOR
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  grep -q "OWNER" "$FAKE_GH_STATE/comments/7"
 }

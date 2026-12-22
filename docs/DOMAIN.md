@@ -44,7 +44,7 @@ Không tự suy ra database schema từ bảng khái niệm này.
 | BR-006 | Chỉ run giữ khoá được nhả khoá | — | Run khác: thoát 5, không xoá | lock.bats "release bởi run khác" |
 | BR-007 | Khoá đã lấy thì luôn được nhả: `finalize` nhả trước khi làm việc khác | `locked=true` | Nhãn hay sổ cái lỗi vẫn không giữ khoá | finalize.bats "gắn nhãn lỗi" |
 | BR-012 | Chỉ run giữ khoá được đổi nhãn kết quả; job không được chạy lại lẻ | "Re-run failed jobs" giữ output cũ của gate | agent, verify, publish dừng đỏ khi `run_attempt` khác attempt của gate; `finalize` không giữ khoá thì không đụng nhãn, thoát 1 | workflow.bats, finalize.bats "không có khoá" |
-| BR-008 | Janitor chỉ dọn khoá của run đã kết thúc hoặc không còn | Run `completed` hoặc API trả 404 | Xoá ref, issue → `ai:failed` (kể cả khi chưa có `ai:running`; không đụng nếu đã có kết quả và không còn nhãn kích hoạt). Quá `started_at + ttl` mà run còn chạy hoặc không hỏi được: giữ khoá, báo `::error::`, thoát 1 | janitor.bats |
+| BR-008 | Janitor chỉ dọn khoá của run đã kết thúc hoặc không còn | Run `completed` hoặc API trả 404 | Xoá ref, issue → `ai:failed` (kể cả khi chưa có `ai:running`; không đụng nếu đã có kết quả và không còn nhãn kích hoạt, hoặc run mới của chính issue đã lấy khoá). Xoá ref lỗi thì không đổi nhãn nào, thoát 1. Quá `started_at + ttl` mà run còn chạy hoặc không hỏi được: giữ khoá, báo `::error::`, thoát 1 | janitor.bats |
 | BR-009 | Body issue được chốt hash lúc gắn nhãn | Qua gate | Output `body_sha256`; các bước sau chỉ dùng bản này | gate.bats "đường chính" |
 | BR-010 | Lỗi sổ cái không làm hỏng task | — | Chỉ cảnh báo | finalize.bats "sổ cái lỗi" |
 | BR-011 | SPEC `approved`: test chấp nhận phải đỏ; `done`: phải xanh | Có `tests/acceptance/<id>/` | Sai kỳ vọng thì `ci-gate` đỏ | `tests/ci/acceptance.bats` |
@@ -77,12 +77,12 @@ Nhãn của issue (`ai:*`):
 
 - Missing/invalid input: tên người gắn nhãn sai định dạng thì bỏ qua; `RESULT` lạ thì finalize thoát 2 mà không động vào gì.
 - Duplicate request: gắn hai nhãn gần nhau thì một run lấy khoá, run kia báo bận.
-- Concurrent updates: sổ cái thử lại khi gặp 409. Janitor đọc danh sách `ai:running` *trước* khi đọc khoá, và chỉ gắn `ai:failed` nếu chính nó gỡ được `ai:running`.
+- Concurrent updates: sổ cái thử lại khi gặp 409. Janitor đọc danh sách `ai:running` *trước* khi đọc khoá, và chỉ gắn `ai:failed` nếu chính nó gỡ được `ai:running`. Issue `ai:running` mà không giữ khoá có thể do `finalize` đang chạy dở: janitor chờ 30 giây rồi đọc lại khoá, còn kẹt mới dọn.
 - Metadata khoá sai kiểu: `lock.sh inspect` thoát 1 và không in gì; khoá kẹt tới khi Owner xoá tay `refs/locks/ai`.
 - `finalize` gắn nhãn kết quả trước, thành công mới gỡ `ai:running` và kết quả cũ. `janitor` thì gỡ `ai:running` trước, vì việc gỡ được là cách nó biết `finalize` chưa xử lý; gắn `ai:failed` lỗi ở đó thì issue mất nhãn trạng thái và chỉ còn log lỗi.
 - Invalid state transition: `finalize` không giữ khoá (khoá của run khác hoặc không có khoá) thì không xoá, không đổi nhãn, thoát 1. Muốn chạy lại thì gắn lại nhãn.
 - External dependency unavailable: OmniRoute không phản hồi trong 10 giây thì job agent lỗi, finalize gắn `ai:failed` và nhả khoá.
-- Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn sau khi run kết thúc.
+- Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn sau khi run kết thúc. Gate gỡ kết quả cũ trước, nhãn kích hoạt sau, để janitor phân biệt được kết quả của lần trước.
 
 ## Domain acceptance scenarios
 

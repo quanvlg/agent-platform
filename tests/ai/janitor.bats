@@ -5,7 +5,7 @@ load helper
 
 setup() {
   setup_fake_github
-  export NOW=10000
+  export NOW=10000 JANITOR_RECHECK_SECONDS=0
 }
 
 @test "không có khoá, không issue kẹt: không làm gì" {
@@ -242,4 +242,153 @@ orphan() {
   run "$AI/janitor.sh"
   [ "$status" -eq 1 ]
   [ "$(cat "$FAKE_GH_STATE/labels/7")" = ai:plan ]
+}
+
+# stub <tên lệnh> <thân bash>: đặt lệnh giả trước PATH.
+stub() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/usr/bin/env bash\n%s\n' "$2" > "$BATS_TEST_TMPDIR/bin/$1"
+  chmod +x "$BATS_TEST_TMPDIR/bin/$1"
+  [[ ":$PATH:" == *":$BATS_TEST_TMPDIR/bin:"* ]] || export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+# in_wait <thân bash>: chạy trong lúc janitor chờ trước khi đọc lại.
+in_wait() { stub sleep "echo \"\$1\" >> \"$BATS_TEST_TMPDIR/slept\"; $1"; }
+labels() { sort "$FAKE_GH_STATE/labels/$1" 2>/dev/null | paste -sd , -; }
+
+# Issue 7 còn ai:running nhưng khoá đã được nhả: finalize đang chạy dở, hoặc đã chết.
+released() {
+  echo 7 > "$FAKE_GH_STATE/open_issues"
+  echo ai:running > "$FAKE_GH_STATE/labels/7"
+}
+
+@test "finalize vừa nhả khoá, gắn xong nhãn trong lúc janitor chờ: giữ ai:done, không comment" {
+  released
+  in_wait "echo ai:done > '$FAKE_GH_STATE/labels/7'"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(labels 7)" = ai:done ]
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+@test "finalize chết thật sau khi nhả khoá: chờ xong vẫn ai:running thì chuyển sang ai:failed" {
+  seed_running 9000
+  export FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=500"
+  RUN_ID=111 RUN_ATTEMPT=1 ISSUE_NUMBER=7 MODE=plan RESULT=success RUN_URL=u run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  rm -f "$FAKE_GH_STATE/comments/7"
+  unset FAKE_GH_FAIL
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(labels 7)" = ai:failed ]
+  grep -q janitor "$FAKE_GH_STATE/comments/7"
+}
+
+@test "chờ 30 giây đúng một lần dù nhiều issue kẹt; không có issue nghi kẹt thì không chờ" {
+  unset JANITOR_RECHECK_SECONDS
+  in_wait :
+  seed_running 9000
+  echo in_progress > "$FAKE_GH_STATE/runs/111"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ ! -f "$BATS_TEST_TMPDIR/slept" ]
+  printf '7\n8\n9\n' > "$FAKE_GH_STATE/open_issues"
+  echo ai:running | tee "$FAKE_GH_STATE/labels/8" > "$FAKE_GH_STATE/labels/9"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/slept")" = 30 ]
+  [ "$(labels 7),$(labels 8),$(labels 9)" = ai:running,ai:failed,ai:failed ]
+}
+
+@test "trong lúc chờ, run mới của chính issue đó lấy khoá: không đụng" {
+  released
+  in_wait "source '$BATS_TEST_DIRNAME/helper.bash'; seed_lock 222 7 9999 3000"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(labels 7)" = ai:running ]
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+@test "trong lúc chờ, issue khác lấy khoá: issue kẹt vẫn được dọn, issue kia giữ nguyên" {
+  released
+  in_wait "source '$BATS_TEST_DIRNAME/helper.bash'; seed_lock 222 8 9999 3000
+printf '7\n8\n' > '$FAKE_GH_STATE/open_issues'; echo ai:running > '$FAKE_GH_STATE/labels/8'"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(labels 7),$(labels 8)" = ai:failed,ai:running ]
+}
+
+@test "chờ xong mà không đọc lại được khoá: không đổi nhãn nào, thoát 1" {
+  released
+  in_wait :
+  stub gh "[[ ! -f '$BATS_TEST_TMPDIR/slept' || \"\$*\" != *git/ref/locks/ai* ]] || export FAKE_GH_FAIL=\"GET \$2=500\"
+exec '$BATS_TEST_DIRNAME/fixtures/gh' \"\$@\""
+  run "$AI/janitor.sh"
+  [ "$status" -eq 1 ]
+  [ -f "$BATS_TEST_TMPDIR/slept" ]
+  [ "$(labels 7)" = ai:running ]
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+# after_release <thân bash>: chạy ngay sau khi janitor xoá xong khoá mồ côi. Có sẵn hàm
+# take_lock <issue>: run 222 lấy khoá với commit mới.
+after_release() {
+  stub gh "take_lock() {
+  jq -nc --argjson i \"\$1\" '{sha:\"moi\", tree:{sha:\"tree0\"}, message:({run_id:\"222\", issue:\$i, mode:\"plan\", started_at:9999, ttl:3000} | tojson)}' > '$FAKE_GH_STATE/commits/moi'
+  echo moi > '$FAKE_GH_STATE/refs/locks_ai'
+}
+'$BATS_TEST_DIRNAME/fixtures/gh' \"\$@\" || exit \$?
+[[ \"\$*\" != *'DELETE repos/o/r/git/refs/locks/ai'* ]] || { $1; }"
+}
+
+@test "vừa nhả khoá mồ côi thì run mới của chính issue đó lấy khoá: không đụng" {
+  seed_running 9000
+  echo completed > "$FAKE_GH_STATE/runs/111"
+  in_wait :
+  after_release "take_lock 7"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ ! -f "$BATS_TEST_TMPDIR/slept" ]
+  [ "$(lock_field run_id)" = 222 ]
+  [ "$(labels 7)" = ai:running ]
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+@test "vừa nhả khoá mồ côi thì issue khác lấy khoá, hoặc API còn trả khoá vừa xoá: vẫn dọn" {
+  local c
+  for c in "take_lock 8" "echo clock > '$FAKE_GH_STATE/refs/locks_ai'"; do
+    seed_running 9000
+    rm -f "$FAKE_GH_STATE/comments/7"
+    echo completed > "$FAKE_GH_STATE/runs/111"
+    after_release "$c"
+    run "$AI/janitor.sh"
+    [ "$status" -eq 0 ]
+    [ "$(labels 7)" = ai:failed ]
+    grep -q janitor "$FAKE_GH_STATE/comments/7"
+  done
+}
+
+@test "vừa nhả khoá mồ côi mà không đọc lại được khoá: không đổi nhãn, thoát 1" {
+  seed_running 9000
+  echo completed > "$FAKE_GH_STATE/runs/111"
+  stub gh "[[ -f '$FAKE_GH_STATE/refs/locks_ai' || \"\$*\" != *git/ref/locks/ai* ]] || export FAKE_GH_FAIL=\"GET \$2=500\"
+exec '$BATS_TEST_DIRNAME/fixtures/gh' \"\$@\""
+  run "$AI/janitor.sh"
+  [ "$status" -eq 1 ]
+  [ "$(labels 7)" = ai:running ]
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+@test "xoá khoá mồ côi bị lỗi: không đổi nhãn issue nào, thoát 1; lần sau dọn được" {
+  seed_running 9000
+  echo completed > "$FAKE_GH_STATE/runs/111"
+  printf '7\n9\n' > "$FAKE_GH_STATE/open_issues"
+  echo ai:running > "$FAKE_GH_STATE/labels/9"
+  FAKE_GH_FAIL="DELETE repos/o/r/git/refs/locks/ai=500" run "$AI/janitor.sh"
+  [ "$status" -eq 1 ]
+  kept
+  [ "$(labels 9)" = ai:running ]
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(labels 7),$(labels 9)" = ai:failed,ai:failed ]
 }

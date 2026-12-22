@@ -197,3 +197,51 @@ setup() {
   [ "$status" -ne 0 ]
   grep -qF "error connecting" <<<"$output"
 }
+
+# die_at <nhãn>: gate bị giết hẳn ngay trước khi gỡ nhãn đó.
+die_at() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/gh" <<SH
+#!/usr/bin/env bash
+if [[ "\$*" == *"DELETE repos/o/r/issues/7/labels/$1"* ]]; then kill -KILL "\$PPID"; exit 1; fi
+exec "$BATS_TEST_DIRNAME/fixtures/gh" "\$@"
+SH
+  chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$AI/gate.sh"
+  [ "$status" -eq 137 ]
+}
+
+@test "gate bị giết ở bất kỳ bước gỡ nhãn nào mà finalize không chạy: janitor vẫn báo thất bại" {
+  local at
+  for at in ai:done ai:failed ai:plan; do
+    rm -f "$FAKE_GH_STATE/refs/locks_ai" "$FAKE_GH_STATE/runs/111"
+    printf 'ai:plan\nai:done\n' > "$FAKE_GH_STATE/labels/7"
+    die_at "$at"
+    echo completed > "$FAKE_GH_STATE/runs/111"
+    run "$AI/janitor.sh"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$FAKE_GH_STATE/labels/7")" = ai:failed ] || { echo "$at: $(cat "$FAKE_GH_STATE/labels/7")"; return 1; }
+  done
+}
+
+@test "giới hạn: gate bị giết trước khi gỡ nhãn kích hoạt rồi finalize chạy: nhãn kích hoạt nằm lại" {
+  printf 'ai:plan\nai:done\n' > "$FAKE_GH_STATE/labels/7"
+  die_at ai:plan
+  [ "$(output_of locked)" = true ]
+  MODE=plan RESULT=failure RUN_URL=u run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  [ "$(sort "$FAKE_GH_STATE/labels/7" | paste -sd , -)" = ai:failed,ai:plan ]
+}
+
+@test "lỗi API khi gỡ nhãn cũ: vẫn gỡ nhãn kích hoạt" {
+  local old
+  for old in ai:done ai:failed; do
+    rm -f "$FAKE_GH_STATE/refs/locks_ai"
+    printf 'ai:plan\n%s\n' "$old" > "$FAKE_GH_STATE/labels/7"
+    FAKE_GH_FAIL="DELETE repos/o/r/issues/7/labels/$old=500" run "$AI/gate.sh"
+    [ "$status" -eq 1 ]
+    [ "$(output_of proceed)" != true ]
+    [ "$(cat "$FAKE_GH_STATE/labels/7")" = "$old" ]
+  done
+}

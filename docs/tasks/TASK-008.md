@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-008 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-007 |
 | Wave / Parallel | 5 / No |
@@ -45,9 +45,9 @@ Biết mỗi lần gọi model tốn bao nhiêu token, và mỗi run đã lấy 
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Chờ |
-| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Chờ |
-| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Chờ |
+| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Đang làm |
+| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Đang làm |
+| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Đang làm |
 | W008-4 | Nối vào finalize và chạy thử | Khó | W008-1 đến W008-3 | Chờ |
 
 Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008-3 được sửa file này. Task High: Owner duyệt kế hoạch trước.
@@ -116,3 +116,5 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+
+- W008-1 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): `usage.sh`, 7 test. Đối chiếu với hai JSON thật của W014-3: khớp. Không có `modelUsage` thì vẫn in một dòng `model: null`, nên W008-4 phải nhận được `null`. Vai trò chỉ gồm `boss` và `worker`.

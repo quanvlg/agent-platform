@@ -11,7 +11,7 @@ setup() {
 
 # make_case <id> <status> <ts|py> <exit-code>
 make_case() {
-  printf -- '---\nid: "%s"\nstatus: %s\n---\n# t\n' "$1" "$2" > "spec/$1.md"
+  printf -- '---\nid: "%s"\nstatus: %s\n---\n# t\n\n## Acceptance criteria\n\n- [ ] **AC1**: t\n' "$1" "$2" > "spec/$1.md"
   mkdir -p "tests/acceptance/$1"
   if [[ "$3" == ts ]]; then touch "tests/acceptance/$1/a.test.ts"; else touch "tests/acceptance/$1/test_a.py"; fi
   echo "$4" > "tests/acceptance/$1/.rc"

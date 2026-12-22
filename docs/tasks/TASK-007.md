@@ -166,3 +166,11 @@ Hành vi cần có:
   - Đã chạy (macOS): toàn bộ `tests/` bằng bats 1.13.0, `bash scripts/check.sh`, ShellCheck 0.11.0.1, actionlint 1.7.12 (qua `uvx`, kèm ShellCheck), zizmor 1.33.1 `--offline .github`: đạt.
   - Chưa chạy và lý do: hành vi thật trên GitHub, kể cả "Re-run failed jobs" (W007-5); actionlint qua Docker (máy không chạy Docker).
   - Điều bất thường hoặc cần quyết định: "Re-run all jobs" khi khoá cũ còn thì gate báo bận và gỡ nhãn; chờ janitor dọn rồi gắn lại nhãn (W007-5 cần thử). Mục 4 đến 7 nằm ở PR tiếp theo.
+
+- Báo cáo W007-6, phần 2: mục 4 đến 7 (2026-12-22, phiên Claude Code):
+  - Đã đổi: `scripts/ai/{janitor,finalize,common}.sh`, `tests/ai/{janitor,finalize,lock,gate}.bats`, `tests/ai/fixtures/gh` (GET nhãn của issue, lỗi mạng `net`), `docs/DOMAIN.md`.
+  - Test đỏ trước khi sửa: ba test khoá mồ côi của janitor; finalize "gắn nhãn kết quả lỗi"; gate "lỗi mạng".
+  - Test bù ở mục 7 xanh ngay; mỗi test đỏ khi cấy lỗi tương ứng.
+  - Mục 5 ở janitor giữ như cũ: "gắn nhãn trước rồi mới gỡ `ai:running`" mâu thuẫn với "chỉ gắn `ai:failed` khi chính janitor gỡ được `ai:running`". Gắn lỗi ở đó thì issue mất nhãn trạng thái. Đề xuất: khi gắn lỗi thì gắn lại `ai:running` để lần sau dọn.
+  - Giới hạn: janitor nhả khoá rồi mới đọc nhãn; đọc lỗi thì thoát 1 và lần sau không còn khoá để biết issue đó.
+  - Chưa chạy: hành vi thật trên GitHub (W007-5).

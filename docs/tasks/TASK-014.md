@@ -44,7 +44,7 @@ Trả lời sớm câu hỏi quan trọng nhất: AI viết SPEC và code có đ
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Sẵn sàng |
+| W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Đang làm |
 | W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Xong |
 | W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Chờ |
 | W014-4 | Quyết định | Owner | W014-3 | Chờ |
@@ -114,3 +114,8 @@ Owner đọc điều khoản hiện hành của từng gói model định dùng 
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 
 - Báo cáo W014-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): `ai/prompts/{boss,worker}.md`, PR #14. Mẫu test TypeScript cũ trượt lint `strictTypeChecked`, đã thay ở prompt và CONTRACTS §2. Chưa chạy với model.
+
+- W014-1 (2026-12-22): Supervisor đọc giúp theo uỷ quyền, chỉ phần của Anthropic. Đây là cách hiểu của Supervisor, không phải tư vấn pháp lý; AC1 chờ Owner xác nhận.
+  - [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) (hiệu lực 2025-10-08) cấm truy cập tự động, trừ khi dùng API key hoặc được cho phép rõ.
+  - [Claude Code, Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance): đăng nhập bằng gói thuê bao dành cho việc dùng thông thường của Claude Code và ứng dụng chính thức; hạn mức gói giả định một người dùng bình thường. Không được thu giữ hay làm trung gian cho phiên đăng nhập Claude.ai.
+  - Kết luận tạm: thử tay trên máy Owner bằng Claude Code chính thức thì làm được. Chạy tự động qua OmniRoute bằng gói thuê bao Claude thì **không nên**; dùng API key. Chưa đọc điều khoản của OpenAI và OmniRoute.

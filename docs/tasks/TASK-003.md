@@ -63,7 +63,7 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 |---|---|---|---|---|
 | W003-1 | Cập nhật hướng dẫn cài đặt và lịch janitor | Dễ | TASK-002 | Xong |
 | W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Xong |
-| W003-3 | Tạo App, environment, Tailscale, biến | Owner | W003-1, W003-2 | Chờ |
+| W003-3 | Tạo App, environment, Tailscale, biến | Owner | W003-1, W003-2 | Đang làm |
 | W003-4 | Chạy 8 kịch bản và kiểm 3 giả định | Vừa | W003-3 | Chờ |
 | W003-5 | Review độc lập và bug hunt | Khó | W003-4 | Chờ |
 
@@ -169,3 +169,5 @@ W003-1 và W003-2 làm song song được.
   - Giới hạn: không kiểm secret cấp organization, giá trị rỗng của biến, tham số của rule. Có kiểm thêm `OMNIROUTE_CI_KEY` không nằm ở cấp repo.
 
 - Báo cáo W003-1 (2026-12-22): README GĐ2 và lịch janitor, PR #13. Chưa mở giao diện GitHub để kiểm nhãn nút.
+
+- W003-3 (2026-12-22, theo uỷ quyền của Owner): Supervisor đã tạo environment `ai-publish` và `ai-agent` (chỉ nhánh `main`), biến `AI_ENABLED=false`, nhánh `ledger`. `check_setup.sh` còn FAIL hai mục: 4 secret và biến `OMNIROUTE_HEALTH_URL`. Owner phải tự làm phần App, Tailscale và secret. Đổi `AI_ENABLED` thành `true` sau khi mọi mục PASS.

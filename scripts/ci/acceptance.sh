@@ -11,7 +11,7 @@ set -euo pipefail
 ACCEPT_DIR="${ACCEPT_DIR:-tests/acceptance}"
 SPEC_DIR="${SPEC_DIR:-spec}"
 # Cho phép thay lệnh chạy test khi tự kiểm script (bats).
-VITEST_CMD="${VITEST_CMD:-pnpm exec vitest run}"
+VITEST_CMD="${VITEST_CMD:-npx --no -- vitest run}"
 PYTEST_CMD="${PYTEST_CMD:-uv run --frozen pytest -q}"
 
 spec_status() {

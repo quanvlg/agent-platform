@@ -224,3 +224,10 @@ W002-1 và W002-2 làm song song được.
 - Remaining risks: phiên bản trong `.tool-versions` mẫu (node 26.14.0, pnpm 12.26.0, python 3.14.10, uv 0.13.13) lấy từ registry ngày 2026-12-08; repo sản phẩm thật có thể cần khác.
 - Next action: giao W002-1 và W002-2.
 - Human decision required: không còn. R-01 đã chốt ngày 2026-12-17.
+
+- Báo cáo W002-1 (2026-12-22, claude-sonnet-5-6):
+  - Đã đổi: `.github/actions/setup/action.yml`, `.github/workflows/product-ci.yml`, `scripts/ci/acceptance.sh`, `bootstrap/product/{.tool-versions,CODEOWNERS,AGENTS.md}`
+  - Test đỏ trước khi sửa: không có, gói không yêu cầu test mới.
+  - Đã chạy: `grep -rn pnpm .github scripts bootstrap` → không in gì. `LC_ALL=C npx --yes bats@1.13.0 tests/ci` → 10/10 pass. `bash scripts/check.sh` → progress, whitespace, bats-admin, bats-ai, bats-ci PASS; shellcheck, actionlint, zizmor SKIP (chưa cài công cụ). Script bước "Đọc .tool-versions" chạy tay trong thư mục tạm: chỉ Python → rc 0; có `package.json` thiếu lockfile → `::error::`, rc 1; đủ lockfile → rc 0. `npx --no -- vitest run` ở thư mục trống → rc 1, không tự tải.
+  - Chưa chạy và lý do: shellcheck, actionlint, zizmor (chưa cài, CI sẽ chạy); action và workflow trên GitHub (chưa push, kiểm ở W002-5).
+  - Điều bất thường hoặc cần quyết định: `docs/SECURITY.md` còn nhắc `pnpm install` (Owner sửa); `owner-review/1-mvp/03-cai-dat.md` dòng 3 còn ghi mẫu dùng pnpm, ngoài phạm vi gói.

@@ -1,6 +1,6 @@
 name: setup
 description: >
-  Cài toolchain theo .tool-versions của repo sản phẩm (node, pnpm, python, uv)
+  Cài toolchain theo .tool-versions của repo sản phẩm (node, npm, python, uv)
   rồi cài deps từ lockfile. Dùng chung cho ci, agent và verify để mọi nơi chạy
   cùng một môi trường.
 
@@ -36,24 +36,22 @@ runs:
         get() { awk -v k="$1" '$1==k {print $2}' .tool-versions; }
         {
           echo "node=$(get nodejs)"
-          echo "pnpm=$(get pnpm)"
           echo "python=$(get python)"
           echo "uv=$(get uv)"
           [[ -f package.json ]] && echo "has-ts=true" || echo "has-ts=false"
           [[ -f pyproject.toml ]] && echo "has-py=true" || echo "has-py=false"
         } >> "$GITHUB_OUTPUT"
-
-    - if: steps.detect.outputs.has-ts == 'true'
-      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      with:
-        version: ${{ steps.detect.outputs.pnpm }}
+        if [[ -f package.json && ! -f package-lock.json ]]; then
+          echo "::error::Thiếu package-lock.json ở gốc repo" >&2
+          exit 1
+        fi
 
     - if: steps.detect.outputs.has-ts == 'true'
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ steps.detect.outputs.node }}
-        cache: pnpm
-        cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+        cache: npm
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
 
     - if: steps.detect.outputs.has-py == 'true'
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -64,10 +62,10 @@ runs:
         cache-dependency-glob: ${{ inputs.working-directory }}/uv.lock
 
     - if: inputs.install == 'true' && steps.detect.outputs.has-ts == 'true'
-      name: pnpm install (frozen, không chạy lifecycle script)
+      name: npm ci (không chạy lifecycle script)
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: pnpm install --frozen-lockfile --ignore-scripts
+      run: npm ci --ignore-scripts
 
     - if: inputs.install == 'true' && steps.detect.outputs.has-py == 'true'
       name: uv sync (frozen)

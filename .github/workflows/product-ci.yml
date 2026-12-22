@@ -51,14 +51,14 @@ jobs:
         with:
           working-directory: repo
       - if: steps.setup.outputs.has-ts == 'true'
-        run: pnpm run format:check
+        run: npm run format:check
       - if: steps.setup.outputs.has-ts == 'true'
-        run: pnpm run lint
+        run: npm run lint
       - if: steps.setup.outputs.has-ts == 'true'
-        run: pnpm run typecheck
+        run: npm run typecheck
       - if: steps.setup.outputs.has-ts == 'true'
         name: Unit test + coverage (không gồm tests/acceptance)
-        run: pnpm run test:coverage
+        run: npm run test:coverage
       - if: steps.setup.outputs.has-ts == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

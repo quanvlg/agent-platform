@@ -8,6 +8,11 @@
 #   done      Đã cài đặt                     -> test PHẢI xanh
 #
 # Chạy từ gốc repo sản phẩm. Thoát 0 khi mọi id đúng kỳ vọng.
+#
+# Test do AI viết, chạy cùng user với script này nên sửa được file trên đĩa. Vì vậy bộ chấm, mọi SPEC
+# và chính script này được nạp hết vào bộ nhớ trước khi test đầu tiên chạy.
+# Giới hạn còn lại: báo cáo JUnit do tiến trình test ghi, nên test cố ý vẫn giả được báo cáo.
+# Người duyệt phải đọc file test.
 set -euo pipefail
 
 ACCEPT_DIR="${ACCEPT_DIR:-tests/acceptance}"
@@ -15,21 +20,32 @@ SPEC_DIR="${SPEC_DIR:-spec}"
 # Cho phép thay lệnh chạy test khi tự kiểm script (bats).
 VITEST_CMD="${VITEST_CMD:-npx --no -- vitest run}"
 PYTEST_CMD="${PYTEST_CMD:-uv run --frozen pytest -q}"
-REPORT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/acceptance_report.py"
+grader="$(<"$(dirname "${BASH_SOURCE[0]}")/acceptance_report.py")"
+# File rỗng chạy bằng python -c sẽ thoát 0.
+[[ -n "$grader" ]] || { echo "::error::Không đọc được acceptance_report.py" >&2; exit 1; }
+# Đường dẫn đầy đủ, để test không chèn được python3 khác vào PATH.
+python="$(command -v python3)"
+
+# grade <nội dung SPEC> <junit.xml...>: chấm bằng bản trong bộ nhớ. -S: không nạp site-packages.
+grade() {
+  local text="$1"
+  shift
+  printf '%s\n' "$text" | "$python" -I -S -c "$grader" - "$@"
+}
 
 spec_status() {
-  # In giá trị `status:` trong khối front-matter đầu file (giữa hai dòng ---).
+  # In giá trị `status:` trong khối front-matter đầu SPEC (giữa hai dòng ---).
   awk '
     NR == 1 && $0 != "---" { exit }
     NR > 1 && $0 == "---" { exit }
     NR > 1 && $1 == "status:" { print $2; exit }
-  ' "$1"
+  ' <<<"$1"
 }
 
-# vitest_has_error <spec> <junit.xml>: chỉ để chọn câu tóm tắt, không quyết định đạt hay không.
+# vitest_has_error <nội dung SPEC> <junit.xml>: chỉ để chọn câu tóm tắt, không quyết định đạt hay không.
 vitest_has_error() {
   local reasons
-  reasons="$(python3 -I "$REPORT" "$1" "$2" 2>&1 || true)"
+  reasons="$(grade "$1" "$2" 2>&1 || true)"
   grep -q '(error) không được phép khi approved$' <<<"$reasons"
 }
 
@@ -69,6 +85,8 @@ run_tool() {
   printf '\n::%s::\n' "$token"
 }
 
+# Vòng một: đọc mọi thứ cần từ đĩa. Test của id trước không đổi được SPEC của id sau.
+run_ids=() texts=() statuses=() ts_counts=() py_counts=()
 for id in $ids; do
   dir="$ACCEPT_DIR/$id"
   spec="$SPEC_DIR/$id.md"
@@ -78,7 +96,8 @@ for id in $ids; do
     continue
   fi
 
-  status="$(spec_status "$spec")"
+  text="$(<"$spec")"
+  status="$(spec_status "$text")"
   case "$status" in
     approved|done) ;;
     *)
@@ -98,71 +117,84 @@ for id in $ids; do
     continue
   fi
 
-  echo "::group::$id ($status)"
-  reports=()
-  all_green=true
-  bad_error=false
-  missing=false
-
-  if (( n_ts > 0 )); then
-    out="$tmp/$id-vitest.xml"
-    # Vitest lọc theo chuỗi con: dấu / cuối để 1 không khớp 10, --exclude để
-    # không chạy thư mục tests/acceptance lồng ở nơi khác (vd. apps/x/).
-    # shellcheck disable=SC2086  # cố ý tách lệnh thành từ
-    run_tool $VITEST_CMD "--exclude=**/*/$ACCEPT_DIR/**" "$dir/" --reporter=default --reporter=junit "--outputFile=$out"
-    echo "vitest $dir -> $rc"
-    [[ "$rc" == 0 ]] || all_green=false
-    if [[ -s "$out" ]]; then
-      reports+=("$out")
-    else
-      missing=true
-      failures+=("$id: vitest không tạo báo cáo")
-    fi
-  fi
-
-  if (( n_py > 0 )); then
-    out="$tmp/$id-pytest.xml"
-    # shellcheck disable=SC2086
-    run_tool $PYTEST_CMD --continue-on-collection-errors "$dir" "--junitxml=$out"
-    echo "pytest $dir -> $rc"
-    case "$rc" in
-      0) ;;
-      1) all_green=false ;;
-      *) all_green=false; bad_error=true ;;
-    esac
-    if [[ -s "$out" ]]; then
-      reports+=("$out")
-    else
-      missing=true
-      failures+=("$id: pytest không tạo báo cáo")
-    fi
-  fi
-  echo "::endgroup::"
-
-  report_rc=0
-  if (( ${#reports[@]} > 0 )); then
-    python3 -I "$REPORT" "$spec" "${reports[@]}" 2>"$tmp/reasons" || report_rc=$?
-    sed "s/^/$id: /" "$tmp/reasons" >&2
-  fi
-
-  # Mã thoát của công cụ chỉ dùng để gợi ý lý do, không quyết định đạt hay không.
-  if (( report_rc != 0 )); then
-    if [[ "$status" == "done" ]]; then
-      failures+=("$id: SPEC đã done nhưng test chấp nhận không đạt")
-    elif [[ "$all_green" == true && "$missing" == false ]]; then
-      failures+=("$id: SPEC chưa cài đặt nhưng test chấp nhận đã xanh (test không kiểm được gì)")
-    elif [[ "$bad_error" == true ]]; then
-      failures+=("$id: test chấp nhận lỗi thu thập/cấu hình, không phải đỏ do chưa có code")
-    elif (( n_ts > 0 )) && vitest_has_error "$spec" "$tmp/$id-vitest.xml"; then
-      failures+=("$id: test chấp nhận lỗi import hoặc cấu hình (hoặc exception khác), không phải đỏ do assertion")
-    else
-      failures+=("$id: test chấp nhận chưa đỏ đúng cách")
-    fi
-  fi
+  run_ids+=("$id") texts+=("$text") statuses+=("$status") ts_counts+=("$n_ts") py_counts+=("$n_py")
 done
 
-if (( ${#failures[@]} > 0 )); then
-  for f in "${failures[@]}"; do echo "::error::$f" >&2; done
-  exit 1
-fi
-echo "Test chấp nhận: mọi id đúng kỳ vọng."
+# Vòng hai nằm trọn trong một hàm và thoát ngay trên dòng gọi: Bash đọc script dần theo dòng, nên phần
+# nào chưa đọc thì test ghi đè được.
+main() {
+  local i
+  for ((i = 0; i < ${#run_ids[@]}; i++)); do
+    id="${run_ids[i]}" text="${texts[i]}" status="${statuses[i]}" n_ts="${ts_counts[i]}" n_py="${py_counts[i]}"
+    dir="$ACCEPT_DIR/$id"
+
+    echo "::group::$id ($status)"
+    reports=()
+    all_green=true
+    bad_error=false
+    missing=false
+
+    if (( n_ts > 0 )); then
+      out="$tmp/$id-vitest.xml"
+      # Vitest lọc theo chuỗi con: dấu / cuối để 1 không khớp 10, --exclude để
+      # không chạy thư mục tests/acceptance lồng ở nơi khác (vd. apps/x/).
+      # shellcheck disable=SC2086  # cố ý tách lệnh thành từ
+      run_tool $VITEST_CMD "--exclude=**/*/$ACCEPT_DIR/**" "$dir/" --reporter=default --reporter=junit "--outputFile=$out"
+      echo "vitest $dir -> $rc"
+      [[ "$rc" == 0 ]] || all_green=false
+      if [[ -s "$out" ]]; then
+        reports+=("$out")
+      else
+        missing=true
+        failures+=("$id: vitest không tạo báo cáo")
+      fi
+    fi
+
+    if (( n_py > 0 )); then
+      out="$tmp/$id-pytest.xml"
+      # shellcheck disable=SC2086
+      run_tool $PYTEST_CMD --continue-on-collection-errors "$dir" "--junitxml=$out"
+      echo "pytest $dir -> $rc"
+      case "$rc" in
+        0) ;;
+        1) all_green=false ;;
+        *) all_green=false; bad_error=true ;;
+      esac
+      if [[ -s "$out" ]]; then
+        reports+=("$out")
+      else
+        missing=true
+        failures+=("$id: pytest không tạo báo cáo")
+      fi
+    fi
+    echo "::endgroup::"
+
+    report_rc=0
+    if (( ${#reports[@]} > 0 )); then
+      grade "$text" "${reports[@]}" 2>"$tmp/reasons" || report_rc=$?
+      sed "s/^/$id: /" "$tmp/reasons" >&2
+    fi
+
+    # Mã thoát của công cụ chỉ dùng để gợi ý lý do, không quyết định đạt hay không.
+    if (( report_rc != 0 )); then
+      if [[ "$status" == "done" ]]; then
+        failures+=("$id: SPEC đã done nhưng test chấp nhận không đạt")
+      elif [[ "$all_green" == true && "$missing" == false ]]; then
+        failures+=("$id: SPEC chưa cài đặt nhưng test chấp nhận đã xanh (test không kiểm được gì)")
+      elif [[ "$bad_error" == true ]]; then
+        failures+=("$id: test chấp nhận lỗi thu thập/cấu hình, không phải đỏ do chưa có code")
+      elif (( n_ts > 0 )) && vitest_has_error "$text" "$tmp/$id-vitest.xml"; then
+        failures+=("$id: test chấp nhận lỗi import hoặc cấu hình (hoặc exception khác), không phải đỏ do assertion")
+      else
+        failures+=("$id: test chấp nhận chưa đỏ đúng cách")
+      fi
+    fi
+  done
+
+  if (( ${#failures[@]} > 0 )); then
+    for f in "${failures[@]}"; do echo "::error::$f" >&2; done
+    exit 1
+  fi
+  echo "Test chấp nhận: mọi id đúng kỳ vọng."
+}
+main; exit

@@ -105,3 +105,10 @@ W006-1 và W006-3 làm song song được, và song song với TASK-007.
   - Quyết định: không tính test nằm trong `describe`; khi `done` không chặn test thừa đã pass.
   - Chưa chạy: PR thử trên repo thử (chờ W002-5).
   - Giới hạn: code test chạy cùng user với công cụ nên có thể cố ý ghi đè báo cáo. Owner vẫn phải đọc test khi duyệt SPEC.
+- Báo cáo sửa sau review, chống sửa bộ chấm (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `scripts/ci/acceptance.sh`, `scripts/ci/acceptance_report.py`, `scripts/ai/verify.sh`, `scripts/ai/publish.sh` (câu nhắc ở thân PR `plan`), test tương ứng, CONTRACTS §2 và §3.
+  - Bộ chấm và mọi SPEC được đọc vào bộ nhớ trước test đầu tiên; phần script chạy sau test nằm trong một hàm, vì Bash đọc file dần theo dòng.
+  - Trong mục Acceptance criteria, dòng có checkbox hoặc bắt đầu bằng `AC<số>` mà sai mẫu thì không đạt, có nêu số dòng.
+  - Với pytest thật: test tự sửa rồi khôi phục bộ chấm trước đây `pass`, nay `fail_code`.
+  - **Giới hạn còn lại, đã tái hiện:** test ghi đè file JUnit lúc pytest thoát vẫn làm `verify.sh` in `pass`. Chặn hẳn cần chạy test bằng user khác hoặc chấm ở job khác. Người duyệt phải đọc file test.
+  - Chưa chạy: Vitest thật, GitHub Actions, actionlint, zizmor.

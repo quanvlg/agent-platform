@@ -229,6 +229,9 @@ round="$(jq -r '.round // empty' "$out/meta.json" 2>/dev/null || true)"
       "$server" "$REPO" "$commit" "$spec"
   fi
   cat "$tmp/table"
+  if [[ "$mode" == plan ]]; then
+    printf '\nTest do AI viết: đọc các file test trong tests/acceptance/%s/ trước khi merge.\n' "$issue"
+  fi
   printf '\nSố vòng: %s\nRun: %s/%s/actions/runs/%s\n' "$round" "$server" "$REPO" "$GITHUB_RUN_ID"
 } >"$tmp/body"
 

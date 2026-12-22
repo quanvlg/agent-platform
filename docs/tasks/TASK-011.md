@@ -113,3 +113,9 @@ Sau đó review độc lập và bug hunt.
   - Diễn giải: `spec/`, `tests/acceptance/`, `ai/`, `scripts/ai/` chỉ cấm ở gốc repo, để `src/ai/` vẫn sửa được; tên file cấm ở mọi thư mục. Đổi tên tính là xoá cộng thêm: 2 file và toàn bộ số dòng
   - Còn hở: file mà cấu hình của từng repo trỏ tới với tên khác (ví dụ `setupFiles`), và script do `package.json` gọi (`tools/`, `scripts/`), không nhận ra được theo tên
   - Supervisor review (2026-12-22): đạt; thêm cấm `scripts/**` ở gốc, vì `package.json` có thể gọi script ở đó trong bước kiểm. File cấu hình mà từng repo tự trỏ tới (vd `setupFiles`) vẫn không nhận ra được theo tên; người review PR phải để ý.
+- Báo cáo W011-2 (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `scripts/ai/publish.sh`, `tests/ai/publish.bats`
+  - Test đỏ trước khi sửa: 7 test chế độ build; 18 test cũ giữ nguyên và xanh
+  - SPEC ở base không có hoặc không phải `approved`: thoát 13 `spec_invalid`, cùng mã với `prepare_build.sh`, chưa đẩy gì. Kiểm `git diff --cached` không đạt: thoát 1, vì `check_patch.sh` đáng ra đã chặn
+  - Phép đổi status là cùng một đoạn awk với `verify.sh`; có test so hai đoạn, tự bỏ qua khi `verify.sh` chưa có trên nhánh. Khác một điểm: publish giữ nguyên file thiếu xuống dòng cuối, bản tạm của `verify.sh` thì thêm vào
+  - `publish.sh build` không tự biết kết quả kiểm: workflow chỉ được gọi khi `verify.sh` in `pass`

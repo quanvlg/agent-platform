@@ -2,7 +2,7 @@
 # publish.sh với remote là repo git tạm và gh giả. Remote không biết gì về API giả,
 # nên "SHA hiện tại của main" do FAKE_GH_STATE/refs/heads_main quyết định.
 
-# shellcheck disable=SC2016  # dấu ` và $1 trong nháy đơn là chữ thật
+# shellcheck disable=SC2016,SC2030,SC2031  # dấu ` và $1 trong nháy đơn là chữ thật; mỗi test một tiến trình
 
 load helper
 
@@ -269,4 +269,192 @@ posts() { grep -c '^POST repos/o/r/pulls' "$FAKE_GH_STATE/calls"; }
     [ "$status" -eq 2 ] || { echo "$v: $status $output"; return 1; }
   done
   [ ! -e "$FAKE_GH_STATE/calls" ]
+}
+
+# --- chế độ build ---
+
+SPEC_OK='---\nid: 42\nstatus: approved   # chú thích approved\nsize: S\n---\n\nstatus: approved\n\n## Acceptance criteria\n\n- [ ] **AC1**: Trả về 200\n- [ ] **AC2**: Ghi log\n'
+
+# build_base <SPEC theo cú pháp printf, "-" là không có file>: base mới có SPEC, test, code; patch sửa code.
+build_base() {
+  SEED="$BATS_TEST_TMPDIR/seed"
+  mkdir -p "$SEED/spec" "$SEED/src" "$SEED/tests/acceptance/42"
+  # shellcheck disable=SC2059
+  [ "$1" = - ] || printf -- "$1" >"$SEED/spec/42.md"
+  printf -- '---\nid: 9\nstatus: approved\nsize: S\n---\n' >"$SEED/spec/9.md"
+  echo 'test stub' >"$SEED/tests/acceptance/42/a.test.ts"
+  echo 'a' >"$SEED/src/a.ts"
+  echo 'old' >"$SEED/src/old.ts"
+  echo '*.md -diff' >>"$SEED/.gitattributes"
+  if [ -n "${2:-}" ]; then chmod "$2" "$SEED/spec/42.md"; fi
+  build_commit
+  echo 'b' >"$SEED/src/a.ts"
+  echo 'mới' >"$SEED/src/có dấu.ts"
+  git -C "$SEED" mv src/old.ts src/new.ts
+  build_patch
+}
+build_commit() {
+  git -C "$SEED" add -A && git -C "$SEED" commit -qm base
+  git -C "$SEED" push -q "$REMOTE" main
+  BASE="$(git -C "$SEED" rev-parse HEAD)"
+  export BASE_SHA="$BASE"
+  echo "$BASE" >"$FAKE_GH_STATE/refs/heads_main"
+  rm -rf "$PRODUCT"
+  git clone -q --depth 1 "file://$REMOTE" "$PRODUCT"
+}
+build_patch() {
+  git -C "$SEED" add -A
+  git -C "$SEED" diff --cached --binary HEAD >"$OUT/patch.diff"
+  git -C "$SEED" reset -q --hard HEAD
+  set_sha
+}
+set_sha() {
+  PATCH_SHA="$(shasum -a 256 "$OUT/patch.diff" | cut -d' ' -f1)"
+  export PATCH_SHA256="$PATCH_SHA"
+}
+build() { run bash "$SCRIPTS/publish.sh" build 42 S "$OUT" "$PRODUCT" </dev/null; }
+B1=ai/build-42-777-1
+
+@test "build đạt: SPEC đích đổi đúng một dòng sang done, file khác đúng như patch" {
+  build_base "$SPEC_OK"
+  build
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "${lines[${#lines[@]}-1]}" = 501 ]
+  [ "$(branches)" = "$B1" ]
+  git -C "$REMOTE" show "$BASE:spec/42.md" | sed '3s/ approved / done /' >"$BATS_TEST_TMPDIR/want"
+  git -C "$REMOTE" show "$B1:spec/42.md" | cmp - "$BATS_TEST_TMPDIR/want"
+  grep -qx 'status: done   # chú thích approved' "$BATS_TEST_TMPDIR/want"
+  [ "$(git -C "$REMOTE" -c core.quotePath=false diff --no-renames --name-only "$BASE" "$B1" | tr '\n' ,)" = \
+    "spec/42.md,src/a.ts,src/có dấu.ts,src/new.ts,src/old.ts," ]
+  local body
+  body="$(jq -r .body "$FAKE_GH_STATE/pulls/501.json")"
+  [[ "$body" == *"Issue: #42"* && "$body" == *"/o/r/blob/$(git -C "$REMOTE" rev-parse "$B1")/spec/42.md"* ]] || return 1
+  [[ "$body" == *'| AC1 | `Trả về 200` |'* && "$body" == *'| AC2 | `Ghi log` |'* ]] || return 1
+  [[ "$body" == *"Số vòng: 2"* && "$body" == *"/o/r/actions/runs/777"* ]] || return 1
+  [ "$(grep -ciE 'close|fix|resolve' <<<"$body")" = 0 ]
+}
+
+@test "build: giữ mode của SPEC và việc thiếu xuống dòng cuối file" {
+  build_base '---\nid: 42\nstatus: approved\nsize: S\n---\ncuối' 755
+  build
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(git -C "$REMOTE" ls-tree "$B1" spec/42.md | cut -d' ' -f1)" = 100755 ]
+  printf -- '---\nid: 42\nstatus: done\nsize: S\n---\ncuối' >"$BATS_TEST_TMPDIR/want"
+  git -C "$REMOTE" show "$B1:spec/42.md" | cmp - "$BATS_TEST_TMPDIR/want"
+}
+
+# Cùng bảng dạng với verify.sh: nhận khi có đúng "status: approved", theo sau là hết dòng hoặc dấu cách.
+@test "build: các dạng dòng status được nhận" {
+  local s n=0
+  for s in 'status: approved' 'status: approved ' 'status: approved # approved' 'status: approved x'; do
+    n=$((n + 1))
+    build_base "---\nid: 42\n$s\nsize: S\n---\nn$n\n"
+    GITHUB_RUN_ATTEMPT=$n build
+    [ "$status" -eq 0 ] || { echo "$s: $output"; return 1; }
+    [ "$(git -C "$REMOTE" show "ai/build-42-777-$n:spec/42.md" | sed -n 3p)" = "${s/approved/done}" ] || { echo "$s"; return 1; }
+    rm "$FAKE_GH_STATE"/pulls/*.json
+  done
+}
+
+@test "build: SPEC ở base không phải approved: thoát 13, không đẩy" {
+  local s
+  for s in \
+    '---\nid: 42\nstatus: done\n---\nstatus: approved\n' \
+    '---\nid: 42\nstatus:  approved\n---\n' \
+    '---\nid: 42\nstatus:approved\n---\n' \
+    '---\nid: 42\n status: approved\n---\n' \
+    '---\nid: 42\nstatus: "approved"\n---\n' \
+    '---\nid: 42\nstatus: Approved\n---\n' \
+    '---\nid: 42\nstatus: approved-x\n---\n' \
+    '---\nid: 42\nstatus: approved\t# x\n---\n' \
+    '---\r\nid: 42\r\nstatus: approved\r\n---\r\n' \
+    '# x\n---\nstatus: approved\n---\n' \
+    '-'; do
+    rm -f "$BATS_TEST_TMPDIR/seed/spec/42.md"
+    build_base "$s"
+    build
+    [ "$status" -eq 13 ] || { echo "$s: $status $output"; return 1; }
+    [[ "$output" == *spec_invalid* ]] || return 1
+    no_push || return 1
+  done
+}
+
+@test "build: phép đổi status giống hệt verify.sh" {
+  [ -f "$AI/verify.sh" ] || skip "verify.sh chưa có trên nhánh này"
+  local f
+  for f in verify publish; do
+    sed -n '/NR == 1 && \$0 != "---"/,/END { if (!done) exit 1 }/s/^ *//p' "$AI/$f.sh" >"$BATS_TEST_TMPDIR/$f.awk"
+    [ -s "$BATS_TEST_TMPDIR/$f.awk" ] || return 1
+  done
+  diff "$BATS_TEST_TMPDIR/verify.awk" "$BATS_TEST_TMPDIR/publish.awk"
+}
+
+@test "build: patch chạm SPEC hay test bị check_patch chặn, thoát 7, không đẩy" {
+  local f
+  for f in spec/42.md spec/9.md tests/acceptance/42/a.test.ts; do
+    build_base "$SPEC_OK"
+    echo them >>"$SEED/$f"
+    build_patch
+    build
+    [ "$status" -eq 7 ] || { echo "$f: $status $output"; return 1; }
+    no_push || return 1
+  done
+}
+
+@test "build: dù check_patch bỏ sót, git diff --cached vẫn chặn SPEC và test bị sửa, không đẩy" {
+  stub_check 0
+  local f
+  for f in spec/42.md tests/acceptance/42/a.test.ts; do
+    build_base "$SPEC_OK"
+    echo them >>"$SEED/$f"
+    build_patch
+    build
+    [ "$status" -eq 1 ] || { echo "$f: $status $output"; return 1; }
+    [[ "$output" == *"diff --cached"* ]] || return 1
+    no_push || return 1
+  done
+}
+
+@test "build: file trong patch mà không đổi gì sau khi áp thì dừng, không đẩy" {
+  build_base "$SPEC_OK"
+  printf -- '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-b\n+a\n--- a/src/old.ts\n+++ b/src/old.ts\n@@ -1 +1 @@\n-old\n+x\n' >"$OUT/patch.diff"
+  set_sha
+  stub_check 0
+  build
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"diff --cached"* ]] || return 1
+  no_push
+}
+
+@test "build: từng điều kiện dừng có sẵn vẫn đúng, không đẩy" {
+  build_base "$SPEC_OK"
+  AI_ENABLED=false build
+  [ "$status" -eq 9 ]
+  PATCH_SHA256="${BASE}${BASE:0:24}" build
+  [ "$status" -eq 1 ]
+  echo 1111111111111111111111111111111111111111 >"$FAKE_GH_STATE/refs/heads_main"
+  build
+  [ "$status" -eq 8 ]
+  echo "$BASE" >"$FAKE_GH_STATE/refs/heads_main"
+  mkdir -p "$FAKE_GH_STATE/pulls"
+  jq -nc '{number:9, state:"open", body:"khac", user:{login:"bot"},
+    head:{ref:"ai/build-42-1-1", repo:{full_name:"o/r"}}}' >"$FAKE_GH_STATE/pulls/9.json"
+  build
+  [ "$status" -eq 6 ]
+  no_push
+}
+
+@test "build: chạy lại không tạo PR thứ hai; PR lỗi thì dùng tiếp nhánh cũ" {
+  build_base "$SPEC_OK"
+  FAKE_GH_FAIL_ONCE="POST repos/o/r/pulls=500" build
+  [ "$status" -eq 1 ]
+  [ "$(branches)" = "$B1" ]
+  sleep 1
+  GITHUB_RUN_ATTEMPT=2 build
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  GITHUB_RUN_ATTEMPT=3 build
+  [ "$status" -eq 0 ]
+  [ "${lines[${#lines[@]}-1]}" = 501 ]
+  [ "$(branches)" = "$B1" ]
+  [ "$(posts)" -eq 2 ]
 }

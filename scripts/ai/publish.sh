@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Đưa patch của job agent thành nhánh và PR (docs/tasks/TASK-009.md W009-4).
+# Đưa patch của job agent thành nhánh và PR (docs/tasks/TASK-009.md W009-4, TASK-011.md W011-2).
+# Chế độ build đổi thêm status của SPEC đích từ approved sang done; chỉ gọi khi verify.sh in pass.
 #
 #   publish.sh <plan|build> <issue> <S|M> <out-dir> <repo-dir>
 #     out-dir  artifact của job agent: patch.diff, meta.json
 #     repo-dir checkout repo sản phẩm tại base_sha
 #   in số PR | 0 đạt | 6 pr_exists | 7 patch_forbidden | 8 base_moved | 9 ai_disabled
-#             | 2 sai tham số | 1 lỗi khác
+#             | 13 spec_invalid (build: SPEC ở base không phải approved) | 2 sai tham số | 1 lỗi khác
 #
 # Env: AI_ENABLED, PATCH_SHA256 và BASE_SHA (output của job agent), REPO, GH_TOKEN, PR_AUTHOR,
 #      GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_SERVER_URL, DEFAULT_BRANCH (mặc định main).
@@ -91,6 +92,54 @@ bash "$scripts/check_patch.sh" "$mode" "$issue" "$size" "$tmp/patch" "$work" >&2
 # Bước 5. Chỉ ghi index (--cached): nội dung commit không qua chuyển đổi của working tree.
 # Ngày lấy từ base để cùng patch và base luôn ra cùng một commit, nhờ đó chạy lại nối tiếp được.
 g apply --cached --whitespace=nowarn "$tmp/patch" || fail "không áp được patch"
+
+spec="spec/$issue.md"
+# Đổi status của SPEC trong index. Phép đổi phải giống hệt verify.sh: test so hai đoạn awk.
+mark_done() {
+  local entry blob
+  entry="$(g ls-tree "$BASE_SHA" -- "$spec")" || fail "không đọc được $spec"
+  [[ "$entry" =~ ^(100644|100755)\ blob\  ]] || fail "spec_invalid: không có $spec ở base" 13
+  entry="${entry%% *}"
+  # Đọc từ index, để patch lỡ sửa SPEC thì check_staged thấy.
+  g cat-file blob ":$spec" >"$tmp/spec.old" || fail "không đọc được $spec"
+  awk '
+    NR == 1 && $0 != "---" { exit 1 }
+    NR > 1 && $0 == "---" { closed = 1 }
+    !closed && !done && /^status: approved( |$)/ { sub(/approved/, "done"); done = 1 }
+    { print }
+    END { if (!done) exit 1 }
+  ' "$tmp/spec.old" >"$tmp/spec.new" || fail "spec_invalid: $spec không ở trạng thái approved" 13
+  # awk luôn thêm xuống dòng cuối file; bỏ đi nếu bản gốc không có.
+  if [[ -n "$(tail -c 1 "$tmp/spec.old")" ]]; then
+    printf '%s' "$(<"$tmp/spec.new")" >"$tmp/spec.old"
+    mv "$tmp/spec.old" "$tmp/spec.new"
+  fi
+  blob="$(g hash-object -w --no-filters "$tmp/spec.new")" || fail "không ghi được $spec"
+  g update-index --cacheinfo "$entry,$blob,$spec" || fail "không ghi được $spec"
+}
+
+# Đường dẫn không có ký tự điều khiển (check_patch đã chặn) nên mỗi dòng một đường dẫn.
+check_staged() {
+  # Thắng .gitattributes của repo sản phẩm: mọi file đều so theo dòng.
+  echo '* diff' >"$work/.git/info/attributes"
+  local diff=(diff --cached --no-renames)
+  [[ "$(g "${diff[@]}" --numstat -- "$spec")" == $'1\t1\t'"$spec" ]] ||
+    fail "git diff --cached: $spec phải khác đúng một dòng"
+  g "${diff[@]}" --quiet -- tests/acceptance || fail "git diff --cached: tests/acceptance/ bị đổi"
+  # Chiều ngược cho tên nguồn của file đổi tên.
+  {
+    g apply --numstat -z "$tmp/patch" && g apply -R --numstat -z "$tmp/patch"
+  } >"$tmp/numstat" || fail "không đọc được danh sách file trong patch"
+  { tr '\0' '\n' <"$tmp/numstat" | cut -f3-; echo "$spec"; } | sort -u >"$tmp/want"
+  g "${diff[@]}" --name-only -z >"$tmp/names" || fail "không đọc được danh sách file đã đổi"
+  tr '\0' '\n' <"$tmp/names" | sort -u | cmp -s - "$tmp/want" ||
+    fail "git diff --cached: danh sách file khác danh sách trong patch"
+}
+if [[ "$mode" == build ]]; then
+  mark_done
+  check_staged
+fi
+
 date="@$(g log -1 --format=%ct "$BASE_SHA") +0000"
 email="$PR_AUTHOR@users.noreply.github.com"
 title="ai($mode): issue #$issue"
@@ -128,9 +177,14 @@ fi
 # Bước 7. Chỉ AC lấy từ SPEC, đặt trong code span: không mention, không "closes #", không HTML.
 round="$(jq -r '.round // empty' "$out/meta.json" 2>/dev/null || true)"
 [[ "$round" =~ ^[0-9]{1,2}$ ]] || round="không rõ"
-g show "HEAD:spec/$issue.md" >"$tmp/spec" 2>/dev/null || : >"$tmp/spec"
+g show "HEAD:$spec" >"$tmp/spec" 2>/dev/null || : >"$tmp/spec"
 {
-  printf 'Issue: #%s\n\n| AC | Nội dung |\n| --- | --- |\n' "$issue"
+  printf 'Issue: #%s\n' "$issue"
+  if [[ "$mode" == build ]]; then
+    printf 'SPEC: %s/%s/blob/%s/%s\n\nCác AC đạt trong job agent, CI của PR này chạy lại:\n' \
+      "$server" "$REPO" "$commit" "$spec"
+  fi
+  printf '\n| AC | Nội dung |\n| --- | --- |\n'
   tr -d '\000-\010\013-\037\177' <"$tmp/spec" |
     sed -n 's/^- \[[ x]\] \*\*\(AC[0-9][0-9]*\)\*\*: */\1	/p' |
     awk -F'\t' 'NR <= 50 {

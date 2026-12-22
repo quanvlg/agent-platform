@@ -100,7 +100,7 @@ Artifact `agent-output-<vòng>`, thư mục `out/`; job sau tải theo ID artifa
 
 Job `agent_<vòng>` còn xuất `patch_sha256` bằng **output của job**; `base_sha` lấy từ `agent_1` cho cả hai vòng. `publish` so patch với output này, không tin artifact, vì job `verify_<vòng>` có chạy code của AI. `publish` lấy artifact và sha256 của cùng vòng đạt.
 
-Kết quả `verify` là output `result`: `pass`, `fail_code` (sửa code được) hoặc `fail_infra`. Ở chế độ `plan`, `fail_code` dừng với `spec_invalid`, `fail_infra` dừng với `infra`. Ở chế độ `build`, `fail_code` không làm job đỏ: vòng một thì sang `agent_2`, vòng hai thì dừng với `rounds_exhausted`. Log vòng một là artifact `verify-log-1` (một file `verify.log`, tối đa 64 KiB). Log gửi cho vòng hai cắt còn 200 dòng cuối và luôn coi là dữ liệu không tin cậy.
+Kết quả `verify` là output `result`: `pass`, `fail_code` (sửa code được) hoặc `fail_infra`. Workflow chỉ lấy nó từ mã thoát của `verify.sh` (§7), vì code của AI ghi được vào stdout. Ở chế độ `plan`, `fail_code` dừng với `spec_invalid`, `fail_infra` dừng với `infra`. Ở chế độ `build`, `fail_code` không làm job đỏ: vòng một thì sang `agent_2`, vòng hai thì dừng với `rounds_exhausted`. Log vòng một là artifact `verify-log-1` (một file `verify.log`, tối đa 64 KiB). Log gửi cho vòng hai cắt còn 200 dòng cuối và luôn coi là dữ liệu không tin cậy.
 
 ## 5. Token và sổ cái
 
@@ -158,7 +158,7 @@ Quy ước chung: `0` thành công, `1` lỗi không lường trước, `2` gọ
 | `scripts/ai/check_patch.sh` | `<mode> <issue> <size> <patch> <repo>` | 7 `patch_forbidden` | W009-3 |
 | `scripts/ai/publish.sh` | `<mode> <issue> <size> <out-dir> <repo-dir>` in số PR; env ghi ở đầu file | 6, 7, 8 `base_moved`, 9 `ai_disabled`, 13 `spec_invalid` | W009-4, W011-2 |
 | `scripts/ai/run_result.sh` | env `NEEDS` (`toJSON(needs)`), `MODE`; in `{"result","reason","agent_reason","rounds"}` | — | W010-3 |
-| `scripts/ai/verify.sh` | `<mode> <issue> <patch> <repo>` in `pass`, `fail_code` hoặc `fail_infra` | — | W009-5, W010-2 |
+| `scripts/ai/verify.sh` | `<mode> <issue> <patch> <repo>`; kết quả là mã thoát, stdout chỉ để người đọc | 0 `pass` · 14 `fail_code` · 15 `fail_infra`; mã khác cũng coi là `fail_infra` | W009-5, W010-2 |
 
 ## 8. Chạy model an toàn
 

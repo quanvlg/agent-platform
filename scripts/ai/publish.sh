@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Đưa patch của job agent thành nhánh và PR (docs/tasks/TASK-009.md W009-4, TASK-011.md W011-2).
-# Chế độ build đổi thêm status của SPEC đích từ approved sang done; chỉ gọi khi verify.sh in pass.
+# Chế độ build đổi thêm status của SPEC đích từ approved sang done; chỉ gọi khi verify.sh thoát 0.
 #
 #   publish.sh <plan|build> <issue> <S|M> <out-dir> <repo-dir>
 #     out-dir  artifact của job agent: patch.diff, meta.json

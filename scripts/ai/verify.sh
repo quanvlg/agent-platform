@@ -2,9 +2,9 @@
 # Kiểm patch của AI trên một bản sao tạm của repo sản phẩm.
 # Dùng: verify.sh <plan|build> <issue> <patch> <repo>
 #   repo là gốc checkout tại base_sha, đã cài thư viện bằng action setup.
-# In đúng một dòng ra stdout: pass | fail_code (sửa code được) | fail_infra. Lý do ra stderr,
-# output của lệnh con vào $OUT/verify.log (dữ liệu không tin cậy).
-# Thoát 0 khi có kết quả, 2 sai tham số. Mã khác 0 nghĩa là KHÔNG có kết quả, dù stdout có gì.
+# Kết quả là MÃ THOÁT: 0 pass | 14 fail_code (sửa code được) | 15 fail_infra | 2 sai tham số.
+# Mã khác cũng phải coi là fail_infra. stdout có tên kết quả, chỉ để người đọc: code của AI chạy cùng
+# user nên ghi được vào đó. Lý do ra stderr, output của lệnh con vào $OUT/verify.log (không tin cậy).
 # Env: OUT, VERIFY_TIMEOUT (giây cho mỗi lệnh, mặc định 180).
 #
 # Lệnh con chạy code do AI viết: không nhận biến của Actions, không giữ stdout của script này, và
@@ -27,17 +27,29 @@ mkdir -p "$OUT"
 log="$(cd "$OUT" && pwd)/verify.log"
 : >"$log"
 tmp="$(cd "$(mktemp -d)" && pwd -P)"
+code="" # mã thoát của kết quả, chỉ finish đặt
 # shellcheck disable=SC2329,SC2317  # gọi qua trap
-cleanup() { chmod -R u+w "$tmp" && rm -r "$tmp"; }
+cleanup() {
+  local rc=$?
+  # Bash 3.2 có thể thoát 0 khi chết vì set -u và có trap EXIT: chỉ finish mới được thoát 0 hay 14.
+  if [[ -n "$code" ]]; then rc="$code"; elif (( rc == 0 || rc == 14 )); then rc=1; fi
+  { chmod -R u+w "$tmp" && rm -r "$tmp"; } || rc=1
+  exit "$rc"
+}
 trap cleanup EXIT
 work="$tmp/repo"
 mkdir "$tmp/home" "$work"
 
-# finish <kết quả> [lý do]: nơi duy nhất in ra stdout. Lúc này không còn lệnh con nào chạy.
+# finish <kết quả> [lý do]: nơi duy nhất in ra stdout và đặt mã thoát.
 finish() {
   [[ -z "${2:-}" ]] || echo "verify: $2" >&2
   echo "$1"
-  exit 0
+  case "$1" in
+    pass) code=0 ;;
+    fail_code) code=14 ;;
+    *) code=15 ;;
+  esac
+  exit "$code"
 }
 infra() { finish fail_infra "$1"; }
 

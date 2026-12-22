@@ -379,9 +379,10 @@ jobs:
           working-directory: repo
           cache: "false"
 
-      # verify.sh chạy code do AI viết, và code đó ghi được vào file output lẫn script của bước này.
-      # Vì vậy ghi đè file output sau khi verify.sh xong (ghi nối thì một heredoc dở dang nuốt được kết
-      # quả), và gói cả thân trong main để Bash đọc hết script trước khi chạy.
+      # verify.sh chạy code do AI viết. Code đó ghi được vào stdout của verify.sh, nên chỉ lấy kết quả
+      # từ mã thoát: 0 pass, 14 fail_code, còn lại là fail_infra. Nó cũng ghi được vào file output lẫn
+      # script của bước này, nên ghi đè file output sau khi verify.sh xong (ghi nối thì một heredoc dở
+      # dang nuốt được kết quả), và gói cả thân trong main để Bash đọc hết script trước khi chạy.
       # Build ra fail_code thì bước vẫn xanh: job đỏ sẽ làm GitHub bỏ qua vòng hai.
       - name: Chạy verify.sh
         id: verify
@@ -393,16 +394,16 @@ jobs:
           VERIFY_TIMEOUT: "120"
         run: |
           main() {
-            result=fail_infra reason=infra
-            if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh "$MODE" "$ISSUE_NUMBER" out/patch.diff repo)"; then
-              case "$(tail -n 1 <<<"$printed")" in
-                pass) result=pass reason="" ;;
-                fail_code)
-                  result=fail_code reason=""
-                  if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
-                  ;;
-              esac
-            fi
+            rc=0 result=fail_infra reason=infra
+            OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh \
+              "$MODE" "$ISSUE_NUMBER" out/patch.diff repo >/dev/null || rc=$?
+            case "$rc" in
+              0) result=pass reason="" ;;
+              14)
+                result=fail_code reason=""
+                if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
+                ;;
+            esac
             printf 'result=%s\nreason=%s\n' "$result" "$reason" >"$GITHUB_OUTPUT"
             echo "verify: $result"
             [[ "$result" == pass || ( "$MODE" == build && "$result" == fail_code ) ]]
@@ -711,9 +712,10 @@ jobs:
           working-directory: repo
           cache: "false"
 
-      # verify.sh chạy code do AI viết, và code đó ghi được vào file output lẫn script của bước này.
-      # Vì vậy ghi đè file output sau khi verify.sh xong (ghi nối thì một heredoc dở dang nuốt được kết
-      # quả), và gói cả thân trong main để Bash đọc hết script trước khi chạy.
+      # verify.sh chạy code do AI viết. Code đó ghi được vào stdout của verify.sh, nên chỉ lấy kết quả
+      # từ mã thoát: 0 pass, 14 fail_code, còn lại là fail_infra. Nó cũng ghi được vào file output lẫn
+      # script của bước này, nên ghi đè file output sau khi verify.sh xong (ghi nối thì một heredoc dở
+      # dang nuốt được kết quả), và gói cả thân trong main để Bash đọc hết script trước khi chạy.
       # Build ra fail_code thì bước vẫn xanh: job đỏ sẽ làm GitHub bỏ qua vòng hai.
       - name: Chạy verify.sh
         id: verify
@@ -725,16 +727,16 @@ jobs:
           VERIFY_TIMEOUT: "120"
         run: |
           main() {
-            result=fail_infra reason=infra
-            if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh "$MODE" "$ISSUE_NUMBER" out/patch.diff repo)"; then
-              case "$(tail -n 1 <<<"$printed")" in
-                pass) result=pass reason="" ;;
-                fail_code)
-                  result=fail_code reason=""
-                  if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
-                  ;;
-              esac
-            fi
+            rc=0 result=fail_infra reason=infra
+            OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh \
+              "$MODE" "$ISSUE_NUMBER" out/patch.diff repo >/dev/null || rc=$?
+            case "$rc" in
+              0) result=pass reason="" ;;
+              14)
+                result=fail_code reason=""
+                if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
+                ;;
+            esac
             printf 'result=%s\nreason=%s\n' "$result" "$reason" >"$GITHUB_OUTPUT"
             echo "verify: $result"
             [[ "$result" == pass || ( "$MODE" == build && "$result" == fail_code ) ]]

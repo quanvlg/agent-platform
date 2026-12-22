@@ -186,8 +186,8 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
     - `prepare_plan.sh` thoát 1 (issue rỗng, quá dài, đổi nội dung) không có mã phù hợp ở §6, nên `reason` trống.
     - `verify.sh` thoát khác 0 hoặc in giá trị lạ được coi là `fail_infra`.
   - Thời gian: tổng timeout giữ nguyên nên TTL 4500 giây vẫn vừa đủ. Job `agent` còn khoảng 170 giây ngoài model. `verify.sh plan` tối đa khoảng 6 phút trong job 10 phút; chế độ `build` có thể vượt 10 phút, phải tính lại khi nối.
-  - Rủi ro mở: action `setup` bật cache npm và uv, và lưu cache ở cuối job `verify`, sau khi code của AI đã chạy. Code đó có thể sửa cache mà CI dùng lại. Cần quyết định trước khi chạy với issue thật.
-  - Owner cần có: biến repo `OMNIROUTE_BASE_URL`, secret `OMNIROUTE_CI_KEY` trong environment `ai-agent`, quyền Pull requests ghi cho App. `check_setup.sh` và README chưa nhắc hai tên đầu.
+  - Cache: action `setup` có thêm input `cache` (mặc định bật cho CI); job `verify` tắt, vì cache được lưu ở cuối job, sau khi code của AI đã chạy, rồi CI dùng lại. Đã đọc mã nguồn tại đúng SHA đang ghim: `setup-node` tự bật cache theo `packageManager` nếu `package-manager-cache` không phải `false`; `setup-uv` chỉ lưu khi `enable-cache` là `true`.
+  - Owner cần có: biến repo `OMNIROUTE_BASE_URL`, secret `OMNIROUTE_CI_KEY` trong environment `ai-agent`, quyền Pull requests ghi cho App. `check_setup.sh` kiểm hai tên đầu.
   - Phải thử trên GitHub: `vars.AI_ENABLED` trong reusable workflow và khi đổi giữa run; output của job lỗi có tới `finalize` không; tải artifact theo ID; bước dọn của checkout khi `.git` đã dời; `claude` chạy trên ubuntu-24.04 và qua OmniRoute; hình dạng lỗi hết lượt; đẩy nhánh và tạo PR bằng token App; `app-slug[bot]` khớp tác giả PR; repo sản phẩm riêng tư; thời gian thật của `agent` và `verify`; bước quá giờ có ra `infra` không; "Re-run all jobs" với artifact trùng tên.
 - Báo cáo sửa sau review, phần usage và khoá (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
   - Đã đổi: `scripts/ai/run_model.sh`, `scripts/ai/finalize.sh`, `tests/ai/{run_model,finalize}.bats`, `tests/ai/fixtures/claude-bin/claude`. `usage.sh` không cần sửa

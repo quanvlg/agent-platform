@@ -12,7 +12,7 @@ Nguồn thiết kế: [`DESIGN_v2.md`](DESIGN_v2.md) (bản v2.1, 2026-12-16). F
 
 ## Hiện trạng
 
-GĐ1 có CI và mẫu ruleset. GĐ2 có cơ chế khoá, dọn khoá và ghi sổ cái. [Các job mô phỏng](../.github/workflows/agent.yml#L134-L170) chưa sinh SPEC hay PR. Xem [tiến độ](../PROGRESS.md) để phân biệt kết quả kiểm tra local và các kịch bản chờ chạy trên GitHub.
+GĐ1 có CI và mẫu ruleset. GĐ2 có cơ chế khoá, dọn khoá và ghi sổ cái. [Workflow](../.github/workflows/agent.yml) đã nối `ai:plan` và `ai:build` tới bước mở PR, nhưng chưa chạy trên GitHub thật. Xem [tiến độ](../PROGRESS.md) để phân biệt kết quả kiểm tra local và các kịch bản chờ chạy trên GitHub.
 
 ## Goals
 

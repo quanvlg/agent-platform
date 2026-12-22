@@ -2,15 +2,14 @@
 
 ## Status
 
-- Status: Draft. Mã GĐ1–GĐ2 đã vào `main` của platform (PR #1, #2, #5) và `ci-gate` xanh. Workflow dùng chung **chưa chạy trên repo sản phẩm**.
-- Kiểm tra ngày 2026-12-22: 56/56 test Bats đạt với `gh` giả (`tests/ai/fixtures/gh`). ShellCheck, actionlint và zizmor chạy trong CI. Hành vi thật của GitHub API chưa kiểm.
-- Repository baseline: `edb9c3c`.
+- Status: Draft. Code đã nối `ai:plan` và `ai:build` tới bước mở PR. Workflow dùng chung **chưa chạy trên repo sản phẩm**.
+- Test Bats dùng `gh`, `claude` giả; ShellCheck, actionlint và zizmor chạy trong CI. Hành vi thật của GitHub API chưa kiểm, xem [checklist](RUNBOOK.md#3-thử-trên-github-thật).
 
 Mục nào chưa kiểm trên GitHub thì ghi rõ `Assumption`.
 
 ## Context and components
 
-- Users/actors: Owner (người duy nhất); GitHub App của agent (ghi issue, ref, nhánh, PR); Claude Code và model khác hãng (từ GĐ3).
+- Users/actors: Owner (người duy nhất); GitHub App của agent (ghi issue, ref, nhánh, PR); Claude Code gọi model qua OmniRoute (Boss, Worker).
 - Runtime components: GitHub Actions trong repo sản phẩm, gọi reusable workflow của repo này, pin theo SHA.
 - External systems: GitHub (Issues, Actions, Rulesets, OIDC), OmniRoute (cổng gọi model), Tailscale (tailnet riêng tới OmniRoute).
 - Data stores: chỉ có git. Khoá nằm ở ref `refs/locks/ai`; sổ cái ở nhánh `ledger`, mỗi tháng một file `ledger/YYYY-MM.jsonl`.
@@ -26,25 +25,31 @@ graph TD
 
 ## Main workflow
 
-GĐ2 (hiện tại): agent, verify và publish còn là job giả.
+`ai:plan` chạy một vòng. `ai:build` có vòng hai khi vòng một ra `fail_code`. Code đã nối đủ, chưa chạy trên GitHub thật.
 
 ```mermaid
 sequenceDiagram
     actor Owner
     participant Gate as gate (ai-publish)
-    participant Agent as agent (ai-agent)
-    participant Verify as verify (không secret)
+    participant Agent as agent_1, agent_2 (ai-agent)
+    participant Verify as verify_1, verify_2 (không secret)
     participant Publish as publish (ai-publish)
     participant Fin as finalize (always)
-    Owner->>Gate: gắn nhãn ai:plan
+    Owner->>Gate: gắn nhãn ai:plan hoặc ai:build
     Gate->>Gate: OIDC: platform_ref == job_workflow_sha
     Gate->>Gate: AI_ENABLED, quyền write, issue do OWNER viết, hash body
     Gate->>Gate: tạo refs/locks/ai (422 và đọc được khoá = bận → comment, gỡ nhãn)
     Gate->>Agent: ai:running
-    Agent->>Agent: vào tailnet, preflight OmniRoute
-    Agent->>Verify: artifact patch (GĐ2: rỗng)
-    Verify->>Publish: OK
-    Publish->>Fin: (GĐ2: chưa tạo PR)
+    Agent->>Agent: vào tailnet, preflight OmniRoute, kiểm AI_ENABLED, gọi model
+    Agent->>Verify: artifact patch.diff, sha256 và base_sha qua output
+    Verify->>Verify: check_patch.sh rồi verify.sh
+    opt ai:build và vòng một ra fail_code
+        Verify->>Agent: log vòng một
+        Agent->>Verify: patch vòng hai, tính từ base_sha
+    end
+    Verify->>Publish: vòng đạt cuối cùng
+    Publish->>Publish: AI_ENABLED, sha256, base_sha, check_patch.sh → nhánh ai/*, mở PR
+    Publish->>Fin: số PR, hoặc mã lý do dừng
     Fin->>Fin: nhả khoá → ai:done / ai:failed → sổ cái
 ```
 
@@ -56,9 +61,9 @@ sequenceDiagram
 | `scripts/ai/gate.sh` | Kiểm điều kiện, lấy khoá, đổi nhãn | env vào → `$GITHUB_OUTPUT`: `proceed`, `locked`, `mode`, `body_sha256` | `lock.sh` |
 | `scripts/ai/finalize.sh` | Nhả khoá, gắn nhãn kết quả, ghi sổ cái | env `RESULT` ∈ success/failure/cancelled | `lock.sh`, `ledger.sh` |
 | `scripts/ai/ledger.sh` | Thêm một dòng JSON vào sổ cái | `ledger.sh '<json>'`, thử lại tối đa 3 lần | contents API |
-| `scripts/ai/janitor.sh` | Dọn khoá quá hạn và issue kẹt | không tham số | `lock.sh` |
+| `scripts/ai/janitor.sh` | Dọn khoá của run đã kết thúc và issue kẹt | không tham số | `lock.sh` |
 | `scripts/ci/acceptance.sh` | Test chấp nhận theo `status:` của SPEC | `approved` → phải đỏ; `done` → phải xanh | vitest, pytest |
-| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`, `omniroute_health_url` | các script trên |
+| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`, `omniroute_health_url`, `omniroute_base_url` | các script trên |
 | `.github/workflows/janitor.yml` | Dọn định kỳ (reusable) | inputs `platform_repository`, `platform_ref` | `janitor.sh` |
 | `.github/workflows/product-ci.yml` | CI cho repo sản phẩm (reusable), job `ci-gate` | inputs `platform_*`, `diff_cover_threshold` | `.github/actions/setup` |
 | `bootstrap/` | File chép sang repo sản phẩm; ruleset | `scripts/admin/bootstrap_product.sh`, `apply_ruleset.sh` | — |
@@ -67,7 +72,7 @@ sequenceDiagram
 
 - Source of truth: GitHub. Trạng thái task là nhãn của issue; khoá là ref.
 - Persistent data: sổ cái (nhánh `ledger`); metadata khoá `{run_id, issue, mode, started_at, ttl}` nằm trong message của commit mà ref trỏ tới.
-- Ephemeral state/cache: artifact `agent-output`, giữ 3 ngày.
+- Ephemeral state/cache: artifact `agent-output-1`, `agent-output-2`, `verify-log-1`, giữ 3 ngày.
 - Retention/backup: sổ cái nằm trong git, không có backup riêng.
 - State transitions: xem `DOMAIN.md`.
 
@@ -75,7 +80,7 @@ sequenceDiagram
 
 - Language/framework: bash (chạy được từ 3.2), `gh`, `jq`; YAML của GitHub Actions.
 - Runtime/OS/container: `ubuntu-24.04` (GitHub-hosted).
-- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID` và `TS_OAUTH_SECRET` (từ GĐ3 thêm `OMNIROUTE_CI_KEY`). `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
+- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` và `OMNIROUTE_CI_KEY`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
 - Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot chỉ sửa SHA ở `uses`, phải sửa tay `platform_ref` cho khớp).
 - Observability: log của Actions, comment trên issue, sổ cái.
 
@@ -83,7 +88,7 @@ sequenceDiagram
 
 - External timeout/retry: preflight OmniRoute timeout 10 giây, không thử lại (thất bại nhanh). Sổ cái [thử ghi tối đa 3 lần](../scripts/ai/ledger.sh#L19-L38). Mọi job có `timeout-minutes`.
 - Duplicate execution/idempotency: khoá nguyên tử (tạo ref trùng nhận 422). Caller lọc nhãn để `ai:running` không kích hoạt run mới.
-- Recovery strategy: `finalize` chạy với `if: always()`, nhả khoá trước rồi mới đổi nhãn. `janitor` chạy mỗi 15 phút, dọn khoá của run đã kết thúc hoặc quá TTL (50 phút), và dọn issue kẹt ở `ai:running`.
+- Recovery strategy: `finalize` chạy với `if: always()`, nhả khoá trước rồi mới đổi nhãn. `janitor` chạy mỗi 15 phút, dọn khoá của run đã kết thúc hoặc không còn; run còn chạy quá TTL (115 phút) thì giữ khoá và báo lỗi để Owner huỷ run. `janitor` cũng dọn issue kẹt ở `ai:running`.
 
 ## Migration and rollback
 

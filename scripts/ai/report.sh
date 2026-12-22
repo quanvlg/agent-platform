@@ -11,8 +11,9 @@
 #   reverted     PR có bị revert trong 14 ngày sau merge không
 #
 # Tổng issue là hợp của CSV và sổ cái, để issue thất bại chưa điền CSV không bị bỏ sót.
-# "Xanh vòng đầu": lần build đầu tiên của issue thành công và usage chỉ có worker vòng 1.
-# Sổ cái luôn ghi rounds: 0 và verify_result: null nên không dùng hai trường đó.
+# "Xanh vòng đầu": lần build đầu tiên của issue thành công với rounds là 1. Không suy từ usage,
+# vì usage có thể thiếu một vòng. Dòng cũ luôn ghi rounds: 0: build thành công mà rounds không phải số
+# nguyên từ 1 trở lên thì là thiếu dữ liệu.
 # Env: NOW (tuỳ chọn, giây epoch).
 set -euo pipefail
 
@@ -45,8 +46,7 @@ jq -nr --argjson now "$now" "${args[@]}" '
           attempt: (.attempt // 1),
           run: (.run_id | if . == null then null else tostring end),
           tokens: (.tokens | if type == "number" and . >= 0 then . else null end),
-          rounds: [ (.usage | if type == "array" then .[] else empty end)
-                    | select(type == "object" and .role == "worker") | .round | numbers ] } ];
+          rounds: (.rounds | if type == "number" and . >= 1 and . == floor then . else null end) } ];
 
   # Giữ dòng đầu của mỗi (run_id, attempt); dòng không có run_id thì không so trùng được.
   def dedup:
@@ -126,8 +126,8 @@ jq -nr --argjson now "$now" "${args[@]}" '
            # true, false, hoặc null khi sổ cái không đủ để kết luận.
            green: (if ($mine | length) == 0 or any($builds[]; .mode != "build" or .ts == null) then null
                    elif ($builds | length) == 0 or $builds[0].result != "success" then false
-                   elif ($builds[0].rounds | length) == 0 then null
-                   else ($builds[0].rounds | max) == 1 end) })) as $issues
+                   elif $builds[0].rounds == null then null
+                   else $builds[0].rounds == 1 end) })) as $issues
   | ($issues | length) as $n
   | ($issues | map(select(.merged == true))) as $prs
   | ($issues | count(.merged == null)) as $unmerged

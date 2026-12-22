@@ -19,18 +19,50 @@ mark_failed() {
   case "$rc" in
     0)
       label_add "$1" ai:failed || errors=$((errors + 1))
-      rc=0
-      label_remove "$1" ai:done || rc=$?
-      if (( rc != 0 && rc != 4 )); then
-        echo "::error::Không gỡ được nhãn ai:done của issue #$1" >&2
-        errors=$((errors + 1))
-      fi
-      comment "$1" "janitor: đã chuyển task sang ai:failed. Lý do: $2. Gắn lại nhãn để chạy lại." \
-        || errors=$((errors + 1))
+      finish_failed "$1" "$2"
       ;;
     4) echo "Issue #$1 đã được xử lý trước đó, bỏ qua" ;;
     *) errors=$((errors + 1)) ;;
   esac
+}
+
+# finish_failed <issue> <lý do>: phần sau khi đã gắn ai:failed.
+finish_failed() {
+  local rc=0
+  label_remove "$1" ai:done || rc=$?
+  if (( rc != 0 && rc != 4 )); then
+    echo "::error::Không gỡ được nhãn ai:done của issue #$1" >&2
+    errors=$((errors + 1))
+  fi
+  comment "$1" "janitor: đã chuyển task sang ai:failed. Lý do: $2. Gắn lại nhãn để chạy lại." \
+    || errors=$((errors + 1))
+}
+
+# mark_orphan <issue> <mode> <lý do>: issue của khoá vừa dọn. Nếu gate chết trước khi gắn
+# ai:running thì issue không có nhãn đó nhưng vẫn chưa được xử lý.
+mark_orphan() {
+  local labels rc=0
+  if ! labels="$(api "repos/$REPO/issues/$1/labels" --jq '.[].name')"; then
+    echo "::error::Không đọc được nhãn của issue #$1" >&2
+    errors=$((errors + 1))
+    return
+  fi
+  if grep -qxF ai:running <<<"$labels"; then
+    mark_failed "$1" "$3"
+    return
+  fi
+  # finalize đã xử lý xong: có kết quả và không còn nhãn kích hoạt.
+  if grep -qxE 'ai:(done|failed)' <<<"$labels" && ! grep -qxF "ai:$2" <<<"$labels"; then
+    echo "Issue #$1 đã được xử lý trước đó, bỏ qua"
+    return
+  fi
+  if ! label_add "$1" ai:failed; then
+    errors=$((errors + 1))
+    return
+  fi
+  label_remove "$1" "ai:$2" || rc=$?
+  if (( rc != 0 && rc != 4 )); then errors=$((errors + 1)); fi
+  finish_failed "$1" "$3"
 }
 
 # Lấy danh sách issue đang ai:running TRƯỚC khi đọc khoá: gate luôn lấy khoá trước khi
@@ -59,7 +91,7 @@ if (( rc == 0 )); then
     rc=0
     "$AI_DIR/lock.sh" release-stale "$(jq -r .sha <<<"$info")" || rc=$?
     case "$rc" in
-      0) mark_failed "$issue" "$reason" ;;
+      0) mark_orphan "$issue" "$(jq -r .mode <<<"$info")" "$reason" ;;
       5)
         # Chủ mới có thể là chính issue đang ai:running: không đụng nhãn nào cả.
         echo "Khoá vừa đổi chủ, để lần sau"

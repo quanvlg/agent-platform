@@ -158,3 +158,19 @@ Hành vi cần có:
   - Medium: mọi lỗi 422 bị hiểu là "đang bận"; bash thực thi lệnh nằm trong metadata khoá; gate dừng giữa chừng thì issue không có thông báo; sổ cái ngừng ghi ở khoảng 98 KB.
   - Low: nhãn kết quả lỗi thì issue mất hết nhãn; lỗi mạng không để lại log.
   - Supervisor đối chiếu ba lỗi đầu với code: đúng. Đang sửa ở gói W007-6 (khoá) và cùng W008-3 (sổ cái). W007-5 phải thử thêm "Re-run failed jobs".
+
+- Báo cáo W007-6, phần 1: lỗi 1 đến 3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review):
+  - Đã đổi: `scripts/ai/{gate,finalize,lock}.sh`, `.github/workflows/agent.yml`, `tests/ai/{finalize,gate,lock}.bats`, `tests/ai/workflow.bats` (mới), `docs/DOMAIN.md`, `docs/ARCHITECTURE.md`.
+  - Test đỏ trước khi sửa: finalize "khoá thuộc run khác", "không có khoá", "inspect lỗi một lần", "inspect lỗi kéo dài"; gate "đường chính" (output `attempt`); hai test workflow; lock "422 mà không đọc được khoá", "502 nhưng khoá của mình", hai test metadata độc.
+  - Sửa hai test cũ, mỗi cái một commit riêng: `8ae57fb` (test chốt hành vi sai) và `f14f13e` (thêm `seed_lock` trong vòng lặp, assertion giữ nguyên).
+  - Đã chạy (macOS): toàn bộ `tests/` bằng bats 1.13.0, `bash scripts/check.sh`, ShellCheck 0.11.0.1, actionlint 1.7.12 (qua `uvx`, kèm ShellCheck), zizmor 1.33.1 `--offline .github`: đạt.
+  - Chưa chạy và lý do: hành vi thật trên GitHub, kể cả "Re-run failed jobs" (W007-5); actionlint qua Docker (máy không chạy Docker).
+  - Điều bất thường hoặc cần quyết định: "Re-run all jobs" khi khoá cũ còn thì gate báo bận và gỡ nhãn; chờ janitor dọn rồi gắn lại nhãn (W007-5 cần thử). Mục 4 đến 7 nằm ở PR tiếp theo.
+
+- Báo cáo W007-6, phần 2: mục 4 đến 7 (2026-12-22, phiên Claude Code):
+  - Đã đổi: `scripts/ai/{janitor,finalize,common}.sh`, `tests/ai/{janitor,finalize,lock,gate}.bats`, `tests/ai/fixtures/gh` (GET nhãn của issue, lỗi mạng `net`), `docs/DOMAIN.md`.
+  - Test đỏ trước khi sửa: ba test khoá mồ côi của janitor; finalize "gắn nhãn kết quả lỗi"; gate "lỗi mạng".
+  - Test bù ở mục 7 xanh ngay; mỗi test đỏ khi cấy lỗi tương ứng.
+  - Mục 5 ở janitor giữ như cũ: "gắn nhãn trước rồi mới gỡ `ai:running`" mâu thuẫn với "chỉ gắn `ai:failed` khi chính janitor gỡ được `ai:running`". Gắn lỗi ở đó thì issue mất nhãn trạng thái. Đề xuất: khi gắn lỗi thì gắn lại `ai:running` để lần sau dọn.
+  - Giới hạn: janitor nhả khoá rồi mới đọc nhãn; đọc lỗi thì thoát 1 và lần sau không còn khoá để biết issue đó.
+  - Chưa chạy: hành vi thật trên GitHub (W007-5).

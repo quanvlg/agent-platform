@@ -54,6 +54,7 @@ jobs:
       contents: read
       id-token: write # chỉ để đọc job_workflow_sha từ OIDC token
     outputs:
+      attempt: ${{ steps.gate.outputs.attempt }}
       proceed: ${{ steps.gate.outputs.proceed }}
       locked: ${{ steps.gate.outputs.locked }}
       mode: ${{ steps.gate.outputs.mode }}
@@ -104,6 +105,7 @@ jobs:
           ISSUE_AUTHOR_ASSOCIATION: ${{ github.event.issue.author_association }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: platform/scripts/ai/gate.sh
 
   agent:
@@ -114,6 +116,16 @@ jobs:
     environment: ai-agent
     permissions: {}
     steps:
+      - name: Chặn chạy lại lẻ job
+        env:
+          GATE_ATTEMPT: ${{ needs.gate.outputs.attempt }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [[ "$GATE_ATTEMPT" != "$RUN_ATTEMPT" ]]; then
+            echo "::error::Job chạy lại mà không giữ khoá (gate ở attempt $GATE_ATTEMPT, hiện tại $RUN_ATTEMPT). Hãy gắn lại nhãn trên issue." >&2
+            exit 1
+          fi
+
       - name: Vào tailnet (node ephemeral, tag:ci)
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
@@ -144,11 +156,21 @@ jobs:
           retention-days: 3
 
   verify:
-    needs: agent
+    needs: [gate, agent]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     steps:
+      - name: Chặn chạy lại lẻ job
+        env:
+          GATE_ATTEMPT: ${{ needs.gate.outputs.attempt }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [[ "$GATE_ATTEMPT" != "$RUN_ATTEMPT" ]]; then
+            echo "::error::Job chạy lại mà không giữ khoá (gate ở attempt $GATE_ATTEMPT, hiện tại $RUN_ATTEMPT). Hãy gắn lại nhãn trên issue." >&2
+            exit 1
+          fi
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: agent-output
@@ -161,12 +183,22 @@ jobs:
           fi
 
   publish:
-    needs: verify
+    needs: [gate, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: ai-publish
     permissions: {}
     steps:
+      - name: Chặn chạy lại lẻ job
+        env:
+          GATE_ATTEMPT: ${{ needs.gate.outputs.attempt }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [[ "$GATE_ATTEMPT" != "$RUN_ATTEMPT" ]]; then
+            echo "::error::Job chạy lại mà không giữ khoá (gate ở attempt $GATE_ATTEMPT, hiện tại $RUN_ATTEMPT). Hãy gắn lại nhãn trên issue." >&2
+            exit 1
+          fi
+
       - run: echo "::notice::GĐ2 chưa tạo PR"
 
   finalize:

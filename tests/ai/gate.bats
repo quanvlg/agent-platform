@@ -5,7 +5,7 @@ load helper
 
 setup() {
   setup_fake_github
-  export NOW=1000 RUN_ID=111 LOCK_TTL_SECONDS=3000
+  export NOW=1000 RUN_ID=111 RUN_ATTEMPT=1 LOCK_TTL_SECONDS=3000
   export AI_ENABLED=true LABEL=ai:plan SENDER=owner ISSUE_NUMBER=7
   export ISSUE_AUTHOR_ASSOCIATION=OWNER ISSUE_BODY="hello"
   export GITHUB_OUTPUT="$BATS_TEST_TMPDIR/out"
@@ -20,6 +20,7 @@ setup() {
   [ "$(output_of proceed)" = "true" ]
   [ "$(output_of locked)" = "true" ]
   [ "$(output_of mode)" = "plan" ]
+  [ "$(output_of attempt)" = "1" ]
   # sha256 của chuỗi "hello"
   [ "$(output_of body_sha256)" = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" ]
   [ "$(lock_field run_id)" = "111" ]
@@ -168,4 +169,31 @@ setup() {
   run "$AI/gate.sh"
   [ "$status" -ne 0 ]
   grep -q "OWNER" "$FAKE_GH_STATE/comments/7"
+}
+
+@test "lỗi API khi đọc quyền: gate lỗi, không khoá, không chạy" {
+  export FAKE_GH_FAIL="GET repos/o/r/collaborators/owner/permission=500"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of proceed)" != "true" ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:plan
+}
+
+@test "SENDER sai định dạng: bỏ qua, không gọi API" {
+  for sender in '' 'a/b' 'a b' '../x' 'x[bot]y' $'a\nb'; do
+    : > "$GITHUB_OUTPUT"
+    SENDER="$sender" run "$AI/gate.sh"
+    [ "$status" -eq 0 ]
+    [ "$(output_of proceed)" = "false" ]
+    [ ! -s "$FAKE_GH_STATE/calls" ]
+  done
+}
+
+@test "lỗi mạng (không có mã HTTP): vẫn in log" {
+  # label_add ai:running gọi api trần, nên set -e còn hiệu lực bên trong api().
+  export FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=net"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  grep -qF "error connecting" <<<"$output"
 }

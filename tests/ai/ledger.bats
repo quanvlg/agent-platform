@@ -122,3 +122,51 @@ GH
   [ "$(grep -c '"9001"' "$F")" = "1" ]
   [ "$(puts)" = "1" ]
 }
+
+# gh bọc ngoài: GET nội dung trả đúng $FAKE_GET, các lời gọi khác về gh giả.
+fake_get() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/gh" <<'GH'
+#!/usr/bin/env bash
+if [[ "$*" == "api repos/o/r/contents/"* ]]; then
+  echo "GET contents" >> "$FAKE_GH_STATE/calls"
+  printf '%s\n' "$FAKE_GET"
+  exit 0
+fi
+exec "$REAL_FAKE_GH" "$@"
+GH
+  chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+  export FAKE_GET="$1" REAL_FAKE_GH="$BATS_TEST_DIRNAME/fixtures/gh"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+@test "nội dung đọc về không dùng được: thoát 1 ngay, không PUT, không thử lại" {
+  for body in \
+    '{"sha":"s","size":2000000,"encoding":"none","content":""}' \
+    '{"sha":"s","size":10,"encoding":"base64","content":""}' \
+    '{"sha":"s","size":10,"encoding":"base64","content":null}' \
+    '{"sha":"s","size":10,"encoding":"base64","content":"\n"}' \
+    '{"sha":"s","size":10,"content":"e30K"}' \
+    '{"sha":"s","size":10,"encoding":"base64","content":"!!!!"}' \
+    '{"sha":"s","size":10,"encoding":"base64","content":"e30"}' \
+    '{"sha":"s","encoding":"base64","content":""}' \
+    '[{"name":"x"}]'; do
+    rm -f "$FAKE_GH_STATE/calls"
+    fake_get "$body"
+    run "$AI/ledger.sh" '{"run_id":"9001"}'
+    [ "$status" -eq 1 ]
+    case "$output" in *"Không đọc được nội dung sổ cái"*) ;; *) echo "$body: $output"; return 1 ;; esac
+    [ "$(cat "$FAKE_GH_STATE/calls")" = "GET contents" ]
+    [ ! -f "$F" ]
+  done
+}
+
+@test "file rỗng thật (size 0): vẫn ghi được" {
+  mkdir -p "$(dirname "$F")"
+  : > "$F"
+  sha="$(shasum "$F" | cut -c1-40)"
+  fake_get "{\"sha\":\"$sha\",\"size\":0,\"encoding\":\"base64\",\"content\":\"\"}"
+  run "$AI/ledger.sh" '{"run_id":"9001"}'
+  [ "$status" -eq 0 ]
+  [ "$(cat "$F")" = '{"run_id":"9001"}' ]
+}

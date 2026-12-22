@@ -15,7 +15,7 @@ usage() {
   exit 2
 }
 
-(( $# == 8 )) && [[ "$1" == ensure ]] || usage
+[[ $# -eq 8 && "$1" == ensure ]] || usage
 mode="$2" issue="$3" branch="$4" patch="$5" base="$6" title="$7" body_file="$8"
 [[ "$mode" == plan || "$mode" == build ]] || usage
 [[ "$issue" =~ ^[0-9]+$ ]] || usage

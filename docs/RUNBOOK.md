@@ -205,6 +205,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 | A9 | S: ở run A8 bấm Re-run all jobs, chờ xong rồi chạy tay `janitor` | `gate` báo bận, comment vào `#A`; sau `janitor`: khoá mất, `#A` sang `ai:failed` kèm lý do | README GĐ2, ca cancel cả finalize; TASK-007 AC1; quyền Actions của App |
 
 - A7, A8 phải bấm trong khoảng một phút đầu của job `agent_1`. Trễ hơn thì model đã được gọi và tốn token.
+- `janitor` chờ 30 giây khi thấy issue `ai:running` mà không giữ khoá, rồi mới dọn. Job chạy lâu hơn chừng đó là bình thường.
 - Lịch `janitor` có thể dọn trước khi kịp làm A9. Khi đó ghi lại là lịch tự chạy đã dọn, và bỏ phần "báo bận" (C2 cũng thử việc này).
 - Khoá không tự mất ngoài ca A8 và D4 thì **không xoá ref**: ghi trạng thái và báo Owner.
 - Run quá TTL mà còn chạy chỉ kiểm bằng Bats, vì tạo thật phải chờ hơn 115 phút (W007-5 bước 3).

@@ -7,7 +7,7 @@
 | Field | Value |
 |---|---|
 | Project | agent-platform |
-| Overall status | Build. Mã GĐ1–GĐ2 đã vào `main`, đang viết GĐ3–GĐ4; chờ Owner cài App và secret để thử trên GitHub |
+| Overall status | Build. Mã GĐ1–GĐ2 đã vào `main`; mã offline của hai luồng `ai:plan`, `ai:build` đã xong. Chưa chạy trên GitHub, chưa gọi model thật; chờ Owner cài App và secret |
 | Current milestone | M1 |
 | Updated at | 2026-12-23 |
 | Human Owner | Quan Dao Minh |
@@ -20,7 +20,7 @@ Theo [kế hoạch v2.1](docs/DESIGN_v2.md#thứ-tự-triển-khai), mỗi mốc
 |---|---|---|---|---|
 | M0 | Chốt scope, rủi ro, stack và AC đầu tiên | Done | TASK-001, 004, 005 Done | Human |
 | M1 | GĐ1 Nền: `ci-gate` bắt buộc, ruleset, template repo sản phẩm | In Progress | TASK-002: 5 PR thử, ruleset, CI main | Human/AI |
-| M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái (job giả) | Blocked | TASK-003: 8 kịch bản, 3 giả định, review và bug hunt. TASK-014: thử tay ba issue | Human/AI |
+| M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái | Blocked | TASK-003: 8 kịch bản, 3 giả định, review và bug hunt. TASK-014: thử tay ba issue | Human/AI |
 | M2.5 | Kiểm chứng trước khi gọi model | In Progress | TASK-006, 007, 008: test theo AC, chuyển SPEC, phục hồi, sổ cái và ghi token đạt | Human/AI |
 | M3 | GĐ3 `ai:plan`: Boss, script kiểm test, PR spec | In Progress | Owner duyệt 3–5 SPEC thật | Human/AI |
 | M4 | GĐ4 `ai:build` cho `size:S` | In Progress | 10 issue S, kiểm chứng MVP và quyết định theo KPI | Human/AI |

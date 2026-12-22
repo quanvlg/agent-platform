@@ -148,7 +148,7 @@ W003-1 và W003-2 làm song song được.
 
 ## Risk / rollback
 - Risk: GitHub không cho tạo `refs/locks/ai`; secret environment không đọc được trong reusable workflow; khoá kẹt nếu cả finalize lẫn janitor đều lỗi.
-- Mitigation: `LOCK_REF` đổi được (dự phòng `heads/locks/ai` + ruleset chặn push); janitor độc lập với `AI_ENABLED`; có thể xoá ref bằng tay.
+- Mitigation: `lock.sh` nhận `LOCK_REF` (dự phòng `heads/locks/ai` + ruleset chặn push), nhưng chưa workflow nào truyền: phải sửa cả `agent.yml` và `janitor.yml`; janitor độc lập với `AI_ENABLED`; có thể xoá ref bằng tay.
 - Rollback: `AI_ENABLED=false`; xoá caller `agent.yml`/`janitor.yml` khỏi repo sản phẩm; `gh api -X DELETE repos/<owner>/<repo>/git/refs/locks/ai` (thao tác xoá: Owner duyệt theo `docs/SECURITY.md` §0).
 
 ## Handoff

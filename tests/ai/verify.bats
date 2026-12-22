@@ -30,6 +30,7 @@ EOF
 #!/usr/bin/env bash
 echo "npx \$*" >> "$C/calls"
 grep -H '^status:' spec/*.md > "$C/status"
+[[ -f "$C/acceptance.sh" ]] && . "$C/acceptance.sh"
 exec "$runner" "\$@"
 EOF
   cat > "$b/uv" <<EOF
@@ -293,6 +294,44 @@ EOF
   not_called npx
   echo 'echo x >> spec/9.md' | step test:coverage
   result fail_infra
+}
+
+# writable: chép scripts ra chỗ mà test giả sửa được.
+writable() {
+  S="$BATS_TEST_TMPDIR/scripts"
+  cp -R "$BATS_TEST_DIRNAME/../../scripts" "$S"
+  VERIFY="$S/ai/verify.sh"
+}
+plan_green() {
+  base ts
+  patch spec_case 4 approved ts 0
+  echo n >> "$W/spec/4.md"
+  git -C "$W" add -A
+  git -C "$W" diff --cached --binary HEAD > "$P"
+}
+
+@test "test chấp nhận sửa bộ chấm rồi khôi phục: SPEC có test xanh vẫn fail_code" {
+  writable
+  plan_green
+  step acceptance <<EOF
+touch "$C/evil"
+cp "$S/ci/acceptance_report.py" "$C/old.py"
+echo 'import shutil; shutil.copy("$C/old.py", "$S/ci/acceptance_report.py")' > "$S/ci/acceptance_report.py"
+EOF
+  MODE=plan result fail_code
+  [ -e "$C/evil" ]
+}
+
+@test "test chấp nhận sửa SPEC rồi ghi đè verify.sh để bỏ bước so dấu: fail_infra" {
+  writable
+  ts
+  step acceptance <<EOF
+touch "$C/evil"
+echo x >> spec/9.md
+for ((i = 0; i < 3000; i++)); do echo 'echo pass; exit 0'; done > "$S/ai/verify.sh"
+EOF
+  result fail_infra
+  [ -e "$C/evil" ]
 }
 
 @test "output rất lớn: log bị giới hạn, giữ phần cuối" {

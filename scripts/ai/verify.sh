@@ -249,27 +249,34 @@ seal() {
     done | sha
   )
 }
-sealed="$(seal)"
+# Từ đây chạy code của AI. Bash đọc script dần theo dòng, nên gói cả phần còn lại vào một hàm:
+# code đó có ghi đè file này thì cũng không đổi được các bước sau.
+main() {
+  local name
+  sealed="$(seal)"
 
-if [[ "$mode" == build ]]; then
-  if (( has_ts )); then
-    steps=(format:check lint typecheck test:coverage)
-    for name in "${steps[@]}"; do
-      jq -e --arg n "$name" '.scripts[$n] | type == "string" and length > 0' "$work/package.json" \
-        >/dev/null 2>&1 || infra "package.json thiếu script $name"
-    done
-    for name in "${steps[@]}"; do check "npm run $name" "" npm run "$name"; done
+  if [[ "$mode" == build ]]; then
+    if (( has_ts )); then
+      steps=(format:check lint typecheck test:coverage)
+      for name in "${steps[@]}"; do
+        jq -e --arg n "$name" '.scripts[$n] | type == "string" and length > 0' "$work/package.json" \
+          >/dev/null 2>&1 || infra "package.json thiếu script $name"
+      done
+      for name in "${steps[@]}"; do check "npm run $name" "" npm run "$name"; done
+    fi
+    if (( has_py )); then
+      check "ruff format" "" uv run --frozen ruff format --check
+      check "ruff check" "" uv run --frozen ruff check
+      # pyright: 2 lỗi nghiêm trọng, 3 cấu hình, 4 tham số. pytest: 4 sai cách gọi.
+      check pyright "2 3 4" uv run --frozen pyright
+      check pytest "4" uv run --frozen pytest --ignore=tests/acceptance --cov --cov-report=xml:coverage.xml
+    fi
+    [[ "$(seal)" == "$sealed" ]] || infra "SPEC, test chấp nhận hoặc script chấm bị đổi khi đang chạy kiểm tra"
   fi
-  if (( has_py )); then
-    check "ruff format" "" uv run --frozen ruff format --check
-    check "ruff check" "" uv run --frozen ruff check
-    # pyright: 2 lỗi nghiêm trọng, 3 cấu hình, 4 tham số. pytest: 4 sai cách gọi.
-    check pyright "2 3 4" uv run --frozen pyright
-    check pytest "4" uv run --frozen pytest --ignore=tests/acceptance --cov --cov-report=xml:coverage.xml
-  fi
+
+  check "test chấp nhận" "" "$ci_dir/acceptance.sh"
   [[ "$(seal)" == "$sealed" ]] || infra "SPEC, test chấp nhận hoặc script chấm bị đổi khi đang chạy kiểm tra"
-fi
-
-check "test chấp nhận" "" "$ci_dir/acceptance.sh"
-[[ "$(seal)" == "$sealed" ]] || infra "SPEC, test chấp nhận hoặc script chấm bị đổi khi đang chạy kiểm tra"
-finish pass
+  finish pass
+}
+# main luôn thoát qua finish, nên Bash không đọc tiếp file sau dòng này.
+main

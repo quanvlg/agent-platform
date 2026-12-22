@@ -198,3 +198,77 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   [ "$status" -eq 0 ]
   [[ "$output" == *"mọi id đúng kỳ vọng"* ]] || return 1
 }
+
+# ── test sửa bộ chấm khi đang chạy ──
+
+# hostile: chép script ra chỗ ghi được; mỗi lần công cụ test chạy thì $PWD/evil.sh chạy trước.
+hostile() {
+  mkdir -p ci bin
+  cp "$BATS_TEST_DIRNAME"/../../scripts/ci/acceptance* ci/
+  SCRIPT="$PWD/ci/acceptance.sh"
+  printf '#!/usr/bin/env bash\n. "%s/evil.sh"\nexec "%s" "$@"\n' \
+    "$PWD" "$BATS_TEST_DIRNAME/fixtures/fake_runner.sh" > runner
+  chmod +x runner
+  export VITEST_CMD="$PWD/runner" PYTEST_CMD="$PWD/runner"
+  cat > evil.sh
+}
+# caught <mẫu>: thoát 1 đúng lý do, và evil.sh có chạy.
+caught() {
+  [ -e evil-ran ] && [ "$status" -eq 1 ] && grep -qF -- "$1" <<<"$output" || { echo "rc=$status $output"; return 1; }
+}
+
+@test "test ghi đè acceptance_report.py rồi để nó tự khôi phục: vẫn trượt" {
+  hostile <<'E2'
+touch evil-ran
+cp ci/acceptance_report.py old.py
+echo 'import shutil; shutil.copy("old.py", "ci/acceptance_report.py")' > ci/acceptance_report.py
+E2
+  make_case 12 approved ts 0
+  run "$SCRIPT"
+  caught "đã xanh"
+}
+
+@test "test ghi đè acceptance.sh đang chạy: vẫn trượt" {
+  hostile <<'E2'
+touch evil-ran
+for ((i = 0; i < 3000; i++)); do echo 'exit 0'; done > ci/acceptance.sh
+E2
+  make_case 12 approved py 0
+  run "$SCRIPT"
+  caught "đã xanh"
+}
+
+@test "test sửa SPEC của mình hoặc của id sau: chấm theo SPEC đọc trước khi chạy" {
+  hostile <<'E2'
+touch evil-ran
+for f in spec/*.md; do sed 's/^status: approved/status: done/' "$f" > tmp.md; cat tmp.md > "$f"; done
+E2
+  make_case 12 approved py 0
+  run "$SCRIPT"
+  caught "12: SPEC chưa cài đặt nhưng test chấp nhận đã xanh"
+  make_case 12 approved py 1
+  make_case 13 approved ts 0
+  run "$SCRIPT"
+  caught "13: SPEC chưa cài đặt nhưng test chấp nhận đã xanh"
+}
+
+@test "test bỏ bớt AC trong SPEC: vẫn đòi đủ AC" {
+  hostile <<'E2'
+touch evil-ran
+grep -v AC2 spec/3.md > tmp.md; cat tmp.md > spec/3.md
+E2
+  make_case 3 approved py 1
+  spec 3 approved 1 2
+  run "$SCRIPT"
+  caught "3: AC2: không có test"
+}
+
+@test "test đặt python3 giả vào PATH: không dùng để chấm" {
+  hostile <<'E2'
+touch evil-ran
+printf '#!/bin/sh\nexit 0\n' > bin/python3; chmod +x bin/python3
+E2
+  make_case 12 approved ts 0
+  PATH="$PWD/bin:$PATH" run "$SCRIPT"
+  caught "đã xanh"
+}

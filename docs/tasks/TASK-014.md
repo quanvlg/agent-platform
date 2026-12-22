@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-014 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-002 |
 | Wave / Parallel | 3 / Yes |
@@ -45,7 +45,7 @@ Trả lời sớm câu hỏi quan trọng nhất: AI viết SPEC và code có đ
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
 | W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Sẵn sàng |
-| W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Chờ |
+| W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Đang làm |
 | W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Chờ |
 | W014-4 | Quyết định | Owner | W014-3 | Chờ |
 

@@ -16,3 +16,6 @@ jobs:
     with:
       platform_repository: __GH_OWNER__/agent-platform
       platform_ref: __PLATFORM_SHA__
+    secrets:
+      APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}

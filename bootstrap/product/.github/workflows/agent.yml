@@ -21,3 +21,8 @@ jobs:
       platform_ref: __PLATFORM_SHA__
       ai_enabled: ${{ vars.AI_ENABLED }}
       omniroute_health_url: ${{ vars.OMNIROUTE_HEALTH_URL }}
+    secrets:
+      APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+      TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}

@@ -28,16 +28,16 @@ on:
         type: string
         required: true
     # Các secret này là secret của environment (ai-agent / ai-publish) trong repo sản phẩm.
-    # Job khai báo `environment:` sẽ đọc thẳng secret của environment; caller không truyền.
+    # Job khai báo `environment:` sẽ đọc thẳng secret của environment; caller phải truyền theo tên.
     secrets:
       APP_CLIENT_ID:
-        required: false
+        required: true
       APP_PRIVATE_KEY:
-        required: false
+        required: true
       TS_OAUTH_CLIENT_ID:
-        required: false
+        required: true
       TS_OAUTH_SECRET:
-        required: false
+        required: true
 
 permissions: {}
 

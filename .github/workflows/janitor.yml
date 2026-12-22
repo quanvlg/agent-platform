@@ -11,12 +11,12 @@ on:
       platform_ref:
         type: string
         required: true
-    # Secret của environment ai-publish trong repo sản phẩm; caller không truyền.
+    # Secret của environment ai-publish trong repo sản phẩm; caller phải truyền theo tên.
     secrets:
       APP_CLIENT_ID:
-        required: false
+        required: true
       APP_PRIVATE_KEY:
-        required: false
+        required: true
 
 permissions: {}
 

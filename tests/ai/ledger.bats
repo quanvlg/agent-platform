@@ -45,3 +45,80 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$(grep -c '^PUT' "$FAKE_GH_STATE/calls")" = "3" ]
 }
+
+seed() { mkdir -p "$(dirname "$F")"; printf '%s\n' "$@" > "$F"; }
+puts() { grep -c '^PUT' "$FAKE_GH_STATE/calls" || true; }
+
+@test "cùng run_id và attempt: bỏ qua, không ghi" {
+  seed '{"task":1,"run_id":"9001","attempt":2}'
+  run "$AI/ledger.sh" '{"task":1,"run_id":"9001","attempt":2,"result":"success"}'
+  [ "$status" -eq 0 ]
+  case "$output" in *"đã có, bỏ qua"*) ;; *) return 1 ;; esac
+  [ "$(wc -l < "$F" | tr -d ' ')" = "1" ]
+  [ "$(puts)" = "0" ]
+}
+
+@test "cùng run_id khác attempt, hoặc run_id khác: ghi thêm" {
+  seed '{"run_id":"9001","attempt":1}'
+  run "$AI/ledger.sh" '{"run_id":"9001","attempt":2}'
+  [ "$status" -eq 0 ]
+  run "$AI/ledger.sh" '{"run_id":"900","attempt":1}'
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$F" | tr -d ' ')" = "3" ]
+}
+
+@test "dòng cũ thiếu attempt coi là 1; run_id số và chuỗi là một" {
+  seed '{"run_id":"9001"}' '{"run_id":9002,"attempt":"1"}'
+  run "$AI/ledger.sh" '{"run_id":"9001","attempt":1}'
+  [ "$status" -eq 0 ]
+  run "$AI/ledger.sh" '{"run_id":"9002"}'
+  [ "$status" -eq 0 ]
+  [ "$(puts)" = "0" ]
+  run "$AI/ledger.sh" '{"run_id":"9001","attempt":2}'
+  [ "$status" -eq 0 ]
+  [ "$(puts)" = "1" ]
+}
+
+@test "dòng cũ hỏng trong sổ cái không chặn kiểm trùng và được giữ nguyên" {
+  seed 'hỏng {' '[1]' '{"run_id":"9001"}'
+  run "$AI/ledger.sh" '{"run_id":"9001"}'
+  [ "$status" -eq 0 ]
+  [ "$(puts)" = "0" ]
+  run "$AI/ledger.sh" '{"run_id":"9002"}'
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 1p "$F")" = 'hỏng {' ]
+  [ "$(wc -l < "$F" | tr -d ' ')" = "4" ]
+}
+
+@test "dòng mới không có run_id hoặc không phải object: thoát 2, không gọi API" {
+  for line in '{"task":1}' '{"run_id":""}' '{"run_id":null}' '[1]' '5' '{"run_id":"a"} {"run_id":"b"}'; do
+    run "$AI/ledger.sh" "$line"
+    [ "$status" -eq 2 ]
+  done
+  [ ! -f "$FAKE_GH_STATE/calls" ]
+}
+
+@test "409 rồi thấy run khác đã ghi đúng dòng đó: bỏ qua, không ghi lần hai" {
+  # gh bọc ngoài: ở lần PUT đầu, "run khác" ghi dòng trùng rồi trả 409.
+  seed '{"run_id":"1"}'
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/gh" <<'GH'
+#!/usr/bin/env bash
+if [[ " $* " == *" -X PUT "* && ! -f "$FAKE_GH_STATE/raced" ]]; then
+  touch "$FAKE_GH_STATE/raced"
+  echo "PUT raced" >> "$FAKE_GH_STATE/calls"
+  echo '{"run_id":"9001","attempt":1,"by":"other"}' >> "$RACE_FILE"
+  echo "gh: Conflict (HTTP 409)" >&2
+  exit 1
+fi
+exec "$REAL_FAKE_GH" "$@"
+GH
+  chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+  export RACE_FILE="$F" REAL_FAKE_GH="$BATS_TEST_DIRNAME/fixtures/gh"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  run "$AI/ledger.sh" '{"run_id":"9001","attempt":1}'
+  [ "$status" -eq 0 ]
+  case "$output" in *"đã có, bỏ qua"*) ;; *) return 1 ;; esac
+  [ "$(grep -c '"9001"' "$F")" = "1" ]
+  [ "$(puts)" = "1" ]
+}

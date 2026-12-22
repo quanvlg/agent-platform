@@ -154,3 +154,12 @@ untouched() {
   has_label 7 ai:running
   has_label 7 ai:failed
 }
+
+@test "nhả khoá trước khi đụng nhãn" {
+  export RESULT=success
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  release="$(grep -n '^DELETE repos/o/r/git/refs/locks/ai$' "$FAKE_GH_STATE/calls" | cut -d: -f1)"
+  label="$(grep -nE '^(POST|DELETE) repos/o/r/issues/7/labels' "$FAKE_GH_STATE/calls" | head -n 1 | cut -d: -f1)"
+  [ "$release" -lt "$label" ]
+}

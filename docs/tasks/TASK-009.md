@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-009 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-006, TASK-008 |
 | Wave / Parallel | 6 / No |
@@ -48,8 +48,8 @@ Owner gắn `ai:plan` lên issue và nhận một PR chứa SPEC cùng test ch�
 |---|---|---|---|---|
 | W009-0 | Chọn model, cấp key OmniRoute cho CI | Owner | TASK-008 | Chờ |
 | W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Chờ |
-| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Chờ |
-| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Chờ |
+| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Đang làm |
+| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Đang làm |
 | W009-4 | `publish.sh`: đưa patch thành PR | Khó | W009-3 | Chờ |
 | W009-5 | Nối vào `agent.yml` | Khó | W009-0 đến W009-4 | Chờ |
 | W009-6 | Thử tấn công và 3–5 SPEC thật | Khó | W009-5 | Chờ |
@@ -151,3 +151,6 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+
+- 2026-12-22: Supervisor duyệt kế hoạch W009-2 và W009-3 theo uỷ quyền của Owner, làm trước khi TASK-006 và TASK-008 đóng vì hai script này độc lập, chưa workflow nào gọi.
+- W009-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): `prepare_plan.sh`, 9 test. Phiên thực thi báo prompt của ba issue ở W014-3 khớp từng byte với bản điền tay. Dấu bọc nằm sẵn trong `boss.md`; script không lọc thẻ giả, hàng rào thật là `check_patch.sh`. W009-5 phải lấy tiêu đề và nội dung issue từ payload sự kiện, vì hash chỉ tính trên nội dung.

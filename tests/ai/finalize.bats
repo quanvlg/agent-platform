@@ -12,14 +12,15 @@ setup() {
   L="$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl"
 }
 
-@test "success: nhả khoá, ai:done, không comment, ghi sổ cái" {
+@test "success: nhả khoá, ai:done, comment ghi chế độ, ghi sổ cái" {
   export RESULT=success
   run "$AI/finalize.sh"
   [ "$status" -eq 0 ]
   [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
   has_label 7 ai:done
   lacks_label 7 ai:running
-  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+  grep -qF "AI đã xong (plan). Run: $RUN_URL" "$FAKE_GH_STATE/comments/7"
+  [ "$(grep -c '^---$' "$FAKE_GH_STATE/comments/7")" = "1" ]
   [ "$(jq -r .result "$L")" = "success" ]
   [ "$(jq -r .task "$L")" = "7" ]
   [ "$(jq -r .mode "$L")" = "plan" ]

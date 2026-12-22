@@ -145,3 +145,10 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
     - Không test `finalize` cũ nào phải đổi vì quy tắc `tokens` 0; chỉ thêm test mới
   - Việc ngoài phạm vi: `report.sh` tính "xanh vòng đầu" theo `usage`, vì khi đó sổ cái luôn ghi `rounds` 0. Nếu thiếu usage của vòng hai, issue chạy hai vòng bị tính là xanh vòng đầu. Nay nên dùng `rounds`
   - Phải thử trên GitHub: bốn ca (đạt vòng một, đạt vòng hai, đỏ cả hai, `fail_infra`); điều kiện `!cancelled()` khi vòng hai bị bỏ qua; output của job lỗi hoặc bị huỷ có tới `finalize` không; `steps.agent.outcome == 'skipped'` trong output của job; tải artifact và log theo ID; kết quả của job và bước quá giờ; thời gian thật của `verify` khi không có cache
+- Sửa W010-3 sau review độc lập (2026-12-23, phiên Claude Code, Opus; chờ Supervisor review):
+  - `verify`: code của AI ghi được một heredoc dở dang vào file output để nuốt `result` thật, hoặc sửa phần chưa đọc của script bước. Nay workflow ghi đè file output và gói thân bước trong `main; exit`
+  - Vòng hai ra patch y hệt vòng một thì dừng với `model_error`, không chạy `verify_2`
+  - "Re-run failed jobs": attempt đó ghi `rounds` và `tokens` là 0
+  - Bước chuẩn bị prompt lỗi mà không có mã riêng thì là `infra`
+  - `reconcile.sh` nhận cả `agent` (run cũ) lẫn `agent_1`, `agent_2`. `janitor.sh`, `scripts/admin` và `bootstrap` không dựa vào tên job cũ
+  - Giới hạn: `VERIFY_TIMEOUT` 120 giây áp cho cả `acceptance.sh`, mà script đó chạy test của mọi SPEC. Repo nhiều SPEC có thể thành `fail_infra`; cần đo khi thử trên GitHub

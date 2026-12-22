@@ -204,7 +204,8 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 | A8 | O: gắn lại `ai:plan` cho `#A`. S: khi `agent_1` bắt đầu, chạy `gh api -X POST "repos/$R/actions/runs/<run-id>/force-cancel"` | `finalize` không chạy; khoá và `ai:running` còn lại | Dựng cảnh cho A9 |
 | A9 | S: ở run A8 bấm Re-run all jobs, chờ xong rồi chạy tay `janitor` | `gate` báo bận, comment vào `#A`; sau `janitor`: khoá mất, `#A` sang `ai:failed` kèm lý do | README GĐ2, ca cancel cả finalize; TASK-007 AC1; quyền Actions của App |
 
-- **Run đầu tiên có `agent_1` (A4): S báo ngay khi có log, O tìm địa chỉ OmniRoute, tên máy, IP tailnet của máy đó và tên tailnet**, nhất là ở bước Tailscale. Tìm trên máy O, bằng lệnh ở 3.5. Thấy thì O đặt `AI_ENABLED=false`, xoá log của run rồi báo. IP phải tìm riêng: URL dùng tên thì GitHub không che IP.
+- **Run đầu tiên có `agent_1` (A4): S báo ngay khi có log, O tìm tên đầy đủ và tên ngắn của máy OmniRoute, IP tailnet của nó và tên tailnet**, nhất là ở bước Tailscale. Tìm trên máy O, bằng lệnh ở 3.5. Thấy thì O đặt `AI_ENABLED=false`, xoá log của run rồi báo. Phải tìm đủ cả bốn, vì GitHub chỉ che URL và tên máy ghi trong URL.
+- Không bật "Enable debug logging" trên repo thử khi chưa cần: các bước in nhiều hơn, dễ lộ địa chỉ hơn.
 - A7, A8 phải bấm trong khoảng một phút đầu của job `agent_1`. Trễ hơn thì model đã được gọi và tốn token.
 - `janitor` chờ 30 giây khi thấy issue `ai:running` mà không giữ khoá, rồi mới dọn. Job chạy lâu hơn chừng đó là bình thường.
 - Lịch `janitor` có thể dọn trước khi kịp làm A9. Khi đó ghi lại là lịch tự chạy đã dọn, và bỏ phần "báo bận" (C2 cũng thử việc này).
@@ -238,7 +239,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 
 - Sửa issue sau khi gắn nhãn: đã thử ở C2.
 - Tài khoản không có quyền: `R` thuộc tài khoản cá nhân nên GitHub không có vai chỉ gắn được nhãn. O đăng nhập tài khoản phụ (không phải collaborator), mở `#A` và xác nhận không có chỗ gắn nhãn. Nhánh "gate bỏ qua" chỉ được Bats chứng minh.
-- **O tìm key và địa chỉ OmniRoute trong log và artifact** của C2, C3, T1, T2, và làm lại với các run ở 3.6. Dán key khi được hỏi, rồi chạy lại lệnh với tên máy của OmniRoute; lệnh không in giá trị và không lưu vào lịch sử shell. Mọi file phải cho số 0:
+- **O tìm key và địa chỉ OmniRoute trong log và artifact** của C2, C3, T1, T2, và làm lại với các run ở 3.6. Dán key khi được hỏi, rồi chạy lại lệnh lần lượt với tên đầy đủ, tên ngắn, IP tailnet của máy OmniRoute và tên tailnet; lệnh không in giá trị và không lưu vào lịch sử shell. Mọi file phải cho số 0:
 
   ```sh
   d="$(mktemp -d)"; read -rs KEY

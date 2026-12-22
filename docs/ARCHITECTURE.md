@@ -80,7 +80,7 @@ sequenceDiagram
 
 - Language/framework: bash (chạy được từ 3.2), `gh`, `jq`; YAML của GitHub Actions.
 - Runtime/OS/container: `ubuntu-24.04` (GitHub-hosted).
-- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` và `OMNIROUTE_CI_KEY`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
+- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `OMNIROUTE_CI_KEY`, `OMNIROUTE_HEALTH_URL` và `OMNIROUTE_BASE_URL`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
 - Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot chỉ sửa SHA ở `uses`, phải sửa tay `platform_ref` cho khớp).
 - Observability: log của Actions, comment trên issue, sổ cái.
 

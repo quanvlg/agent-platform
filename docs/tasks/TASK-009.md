@@ -203,6 +203,7 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Vì sao: log của repo thử công khai, Actions in biến và input của từng bước, và `curl -S` in tên máy khi lỗi
   - Đã đổi: `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` từ biến repo thành secret của `ai-agent`, truyền theo tên; bỏ hai input của `agent.yml`. Thay cho dòng "biến repo `OMNIROUTE_BASE_URL`" ở báo cáo W009-5
   - Bước "Che địa chỉ OmniRoute" đứng trước Tailscale, che thêm tên máy của hai URL. Tên máy ngắn cũng bị che, nên log có thể bị che thừa. URL trống hoặc sai dạng thì dừng với `infra`
+  - Theo review độc lập: bước Tailscale chạy `log-mode: quiet`, vì khi bật debug nó in tên máy, IP và tên tailnet
   - Preflight chỉ in mã thoát của curl và mã HTTP. `check_setup.sh` báo `FAIL` khi hai tên này còn là biến repo hoặc secret cấp repo
   - Test đỏ trước khi sửa: 4 ở `workflow.bats`; 16 trên 19 ở `check_setup.bats`, phần lớn vì cảnh dựng chung đã đổi, hai ca mới là "thiếu secret địa chỉ" và "còn là biến repo hoặc secret cấp repo"
   - Cần biết: Actions bỏ trống output của job nếu output chứa chuỗi bị che, nên không đặt tên máy trùng chữ dùng trong output (vd `infra`, `true`)

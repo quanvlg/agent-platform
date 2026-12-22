@@ -171,6 +171,8 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
+          # Khi bật debug, chế độ khác in `tailscale status`: tên máy, IP, tên tailnet.
+          log-mode: quiet
           version: 1.106.5
 
       - name: Preflight OmniRoute
@@ -507,6 +509,8 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
+          # Khi bật debug, chế độ khác in `tailscale status`: tên máy, IP, tên tailnet.
+          log-mode: quiet
           version: 1.106.5
 
       - name: Preflight OmniRoute

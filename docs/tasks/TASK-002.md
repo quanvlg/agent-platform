@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-002 |
-| Status | Ready |
+| Status | In Progress |
 | Milestone | M1 |
 | Risk | Medium |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
@@ -61,11 +61,11 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Sẵn sàng |
-| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Sẵn sàng |
-| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Chờ |
-| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Chờ |
-| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Chờ |
+| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Xong |
+| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Xong |
+| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Xong |
+| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Xong |
+| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Đang làm |
 | W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Chờ |
 
 W002-1 và W002-2 làm song song được.

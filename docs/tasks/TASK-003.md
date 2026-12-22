@@ -62,7 +62,7 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
 | W003-1 | Cập nhật hướng dẫn cài đặt và lịch janitor | Dễ | TASK-002 | Chờ |
-| W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Chờ |
+| W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Chờ review |
 | W003-3 | Tạo App, environment, Tailscale, biến | Owner | W003-1, W003-2 | Chờ |
 | W003-4 | Chạy 8 kịch bản và kiểm 3 giả định | Vừa | W003-3 | Chờ |
 | W003-5 | Review độc lập và bug hunt | Khó | W003-4 | Chờ |
@@ -161,3 +161,9 @@ W003-1 và W003-2 làm song song được.
 - Remaining risks: release và janitor đọc rồi mới xoá, không nguyên tử. Khoảng hở chấp nhận được vì chỉ run giữ khoá và janitor (với khoá quá hạn) được xoá; xem đầu `lock.sh`. Janitor có thể đặt nhầm `ai:failed` nếu finalize nhả khoá đúng lúc janitor đang đọc (cửa sổ vài giây, mỗi 15 phút).
 - Next action: Owner làm "Cài đặt" GĐ1 và GĐ2; chạy 8 kịch bản; `/review-task TASK-003`.
 - Human decision required: không còn. Owner duyệt ADR-003 và quyền Actions: read ngày 2026-12-22.
+
+- Báo cáo W003-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review):
+  - Đã đổi: `scripts/admin/check_setup.sh`, `tests/admin/check_setup.bats`. Commit `b1b087f`. Làm trước khi TASK-002 đóng vì không trùng file.
+  - Test đỏ trước khi sửa: 16/16 test mới. Sau đó `tests/admin` 22/22.
+  - Đã chạy: chạy thật trên repo thử, thoát 1. PASS: secret cấp repo, rule main. FAIL: environment, nhánh deploy, secret environment, biến, nhánh ledger (chưa cài, đúng dự kiến).
+  - Giới hạn: không kiểm secret cấp organization, giá trị rỗng của biến, tham số của rule. Có kiểm thêm `OMNIROUTE_CI_KEY` không nằm ở cấp repo.

@@ -14,5 +14,11 @@
       "Bash(git push:*)",
       "Bash(gh pr merge:*)"
     ]
+  },
+  "enabledPlugins": {
+    "ecc@ecc": false,
+    "superpowers@claude-plugins-official": false,
+    "code-review@claude-plugins-official": false,
+    "session-report@claude-plugins-official": true
   }
 }

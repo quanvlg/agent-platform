@@ -5,18 +5,29 @@
 # Thoát 0 nếu khoá và nhãn đều xử lý xong; 1 nếu có bước lỗi; 2 nếu RESULT không hợp lệ.
 # Lỗi ghi sổ cái chỉ cảnh báo, không làm hỏng task.
 #
-# Env: REPO, RUN_ID, ISSUE_NUMBER, MODE, RESULT (success|failure|cancelled), REASON, RUN_URL, NOW.
+# Env: REPO, RUN_ID, RUN_ATTEMPT, ISSUE_NUMBER, MODE, RESULT (success|failure|cancelled), REASON,
+#      RUN_URL, NOW; tuỳ chọn:
+#      AGENT_REASON  mã ở CONTRACTS §6 do job agent xuất, thay cho REASON; giá trị khác bị bỏ qua.
+#      USAGE_FILE    usage.jsonl từ artifact của agent, không tin cậy (CONTRACTS §5).
 set -euo pipefail
 # shellcheck source=scripts/ai/common.sh
 source "$(dirname "$0")/common.sh"
 
-: "${RUN_ID:?}" "${ISSUE_NUMBER:?}" "${MODE:?}" "${RUN_URL:?}"
+: "${RUN_ID:?}" "${RUN_ATTEMPT:?}" "${ISSUE_NUMBER:?}" "${MODE:?}" "${RUN_URL:?}"
+[[ "$RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || { echo "RUN_ATTEMPT không hợp lệ" >&2; exit 2; }
 
 case "${RESULT:-}" in
   success) final=ai:done ;;
   failure|cancelled) final=ai:failed ;;
   *) echo "RESULT không hợp lệ: '${RESULT:-}'" >&2; exit 2 ;;
 esac
+
+if [[ "$RESULT" != success ]]; then
+  case "${AGENT_REASON:-}" in
+    quota|infra|timeout|model_error|rounds_exhausted|patch_forbidden|spec_invalid|base_moved|pr_exists|ai_disabled)
+      REASON="$AGENT_REASON" ;;
+  esac
+fi
 
 errors=0
 duration=null
@@ -79,12 +90,41 @@ else
   errors=$((errors + 1))
 fi
 
+# read_usage: in mảng usage. Sổ cái công khai và file đến từ job không tin cậy, nên chỉ
+# giữ các trường của CONTRACTS §5 đã kiểm kiểu; một dòng sai thì bỏ cả file (thoát 1),
+# vì tổng token thiếu dòng sẽ sai mà không ai biết.
+read_usage() {
+  local file="${USAGE_FILE:-}"
+  if [[ -z "$file" || ( ! -e "$file" && ! -L "$file" ) ]]; then echo '[]'; return; fi
+  [[ -f "$file" && ! -L "$file" ]] || return 1
+  (( $(wc -c < "$file") <= 65536 )) || return 1
+  jq -Rsce '
+    def count: . == null or (type == "number" and . >= 0 and . <= 1e12 and . == floor);
+    split("\n") | map(select(. != "") | fromjson)
+    | if length <= 50 and all(.[];
+        type == "object" and (.role == "boss" or .role == "worker")
+        and (.round | type == "number" and . >= 1 and . <= 100 and . == floor)
+        and (.model | . == null or (type == "string" and test("\\A[A-Za-z0-9._/\\[\\]-]{1,100}\\z")))
+        and ([.input, .output, .cache_write, .cache_read] | all(.[]; count))
+        and (.result == "ok" or .result == "error"))
+      then map({role, round, model, input, output, cache_write, cache_read, result})
+      else error("usage") end
+  ' "$file" 2>/dev/null
+}
+if ! usage="$(read_usage)"; then
+  echo "::warning::usage của agent sai định dạng, ghi tokens: null"
+  usage='[]'
+fi
+
 line="$(jq -nc \
   --argjson ts "$(now)" --argjson task "$ISSUE_NUMBER" --arg mode "$MODE" --arg run "$RUN_ID" \
   --arg result "$RESULT" --arg reason "${REASON:-}" --argjson dur "$duration" \
-  '{ts:$ts, task:$task, mode:$mode, run_id:$run, result:$result, reason:$reason, duration_s:$dur,
-    role:null, model:null, tokens:null, cost_usd:null, rounds:0, verify_result:null,
-    merged:null, manual_edit:null, reverted:null}')"
+  --argjson attempt "$RUN_ATTEMPT" --argjson usage "$usage" \
+  '($usage | map(.input, .output, .cache_write, .cache_read)) as $n
+  | {ts:$ts, task:$task, mode:$mode, run_id:$run, attempt:$attempt, result:$result, reason:$reason, duration_s:$dur,
+    role:null, model:null,
+    tokens:(if ($n | length) == 0 or any($n[]; . == null) then null else ($n | add) end), cost_usd:null, rounds:0, verify_result:null,
+    merged:null, manual_edit:null, reverted:null, usage:$usage}')"
 "$AI_DIR/ledger.sh" "$line" || echo "::warning::Không ghi được sổ cái cho run $RUN_ID"
 
 (( errors == 0 )) || exit 1

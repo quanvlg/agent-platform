@@ -118,7 +118,7 @@ Sau đó review độc lập và bug hunt.
   - Test đỏ trước khi sửa: 7 test chế độ build; 18 test cũ giữ nguyên và xanh
   - SPEC ở base không có hoặc không phải `approved`: thoát 13 `spec_invalid`, cùng mã với `prepare_build.sh`, chưa đẩy gì. Kiểm `git diff --cached` không đạt: thoát 1, vì `check_patch.sh` đáng ra đã chặn
   - Phép đổi status là cùng một đoạn awk với `verify.sh`; có test so hai đoạn, tự bỏ qua khi `verify.sh` chưa có trên nhánh. Khác một điểm: publish giữ nguyên file thiếu xuống dòng cuối, bản tạm của `verify.sh` thì thêm vào
-  - `publish.sh build` không tự biết kết quả kiểm: workflow chỉ được gọi khi `verify.sh` in `pass`
+  - `publish.sh build` không tự biết kết quả kiểm: workflow chỉ được gọi khi `verify.sh` thoát 0
 - Sửa theo review độc lập (2026-12-22, cùng nhánh W011-2; chờ Supervisor review):
   - Bảng AC trong PR lấy bằng `read_acs` của `acceptance_report.py`; hàm này tách ra từ `read_spec`, cách chấm không đổi. AC quá 300 ký tự ghi "đã cắt, đọc SPEC"; quá 50 AC thì ghi số AC bị bỏ phía trên bảng
   - Ký tự điều khiển và `\|` trong AC phải đổi để không thoát khỏi code span; ô đó ghi "đã đổi ký tự, đọc SPEC". Backtick được giữ nguyên

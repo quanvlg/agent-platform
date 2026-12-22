@@ -98,14 +98,16 @@ code_change() { echo b >> src/a.txt; }
 ts() { base ts; patch code_change; }
 py() { base py; patch code_change; }
 
-# result <kết quả>: stdout có đúng một dòng là kết quả đó và thoát 0.
+# code <kết quả>: mã thoát của kết quả đó (CONTRACTS §7).
+code() { case "$1" in pass) echo 0 ;; fail_code) echo 14 ;; fail_infra) echo 15 ;; esac; }
+# result <kết quả>: thoát đúng mã của kết quả đó, và stdout có đúng một dòng là tên của nó.
 result() {
   local rc=0
   "$VERIFY" "${MODE:-build}" 4 "$P" "$R" > "$C/stdout" 2> "$C/stderr" || rc=$?
   echo "rc=$rc stdout=$(cat "$C/stdout")"
   cat "$C/stderr"
   tail -n 20 "$OUT/verify.log" 2>/dev/null
-  [ "$rc" -eq 0 ] && [ "$(cat "$C/stdout")" = "$1" ]
+  [ "$rc" -eq "$(code "$1")" ] && [ "$(cat "$C/stdout")" = "$1" ]
 }
 # step <tên>: đọc stdin làm hành vi của bước.
 step() { cat > "$C/$1.sh"; }
@@ -287,6 +289,65 @@ EOF
   result fail_infra
 }
 
+# forge <pipe>: bước lint giết tiến trình giám sát để không bị dọn, chờ verify.sh thoát rồi ghi
+# "pass" vào stdout của nó. $v trong <pipe> là pid của verify.sh.
+forge() {
+  step lint <<EOF
+sup=\$PPID
+v="\$(ps -o ppid= -p "\$sup" | tr -d ' ')"
+( exec 9>"$1" >/dev/null 2>&1
+  kill -9 "\$sup"
+  while kill -0 "\$v" 2>/dev/null; do sleep 0.05; done
+  echo pass >&9 ) &
+sleep 1
+EOF
+}
+
+@test "code của AI ghi thêm pass vào stdout sau khi verify.sh thoát: mã thoát vẫn là fail_infra" {
+  ts
+  mkfifo "$C/pipe"
+  forge "$C/pipe"
+  cat "$C/pipe" > "$C/stdout" &
+  rc=0
+  "$VERIFY" build 4 "$P" "$R" > "$C/pipe" || rc=$?
+  wait
+  # Kiểm cả đòn tấn công: "pass" đúng là dòng cuối.
+  [ "$(tr '\n' ' ' < "$C/stdout")" = "fail_infra pass " ]
+  [ "$rc" -eq 15 ]
+}
+
+@test "như trên, mở stdout của verify.sh qua /proc (Linux)" {
+  [ "$(uname)" = Linux ] || skip "macOS không có /proc"
+  ts
+  forge "/proc/\$v/fd/1"
+  rc=0
+  printed="$("$VERIFY" build 4 "$P" "$R")" || rc=$?
+  [ "$printed" = $'fail_infra\npass' ]
+  [ "$rc" -eq 15 ]
+}
+
+@test "verify.sh chết giữa chừng hoặc bị TERM: không thoát 0 hay 14" {
+  ts
+  writable
+  # shellcheck disable=SC2016  # chèn nguyên văn vào script
+  for inject in 'echo "$KHONG_CO_BIEN_NAY"' 'exit 0' 'exit 14' 'kill -TERM $$'; do
+    awk -v x="$inject" '{print} /^main\(\) \{$/ {print x}' "$BATS_TEST_DIRNAME/../../scripts/ai/verify.sh" > "$VERIFY"
+    grep -qxF "$inject" "$VERIFY"
+    run "$VERIFY" build 4 "$P" "$R"
+    echo "$inject: $status"
+    [ "$status" -ne 0 ] || return 1
+    [ "$status" -ne 14 ] || return 1
+  done
+}
+
+@test "không dọn được thư mục tạm: không thành pass" {
+  ts
+  printf '#!/bin/sh\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/chmod"
+  /bin/chmod +x "$BATS_TEST_TMPDIR/bin/chmod"
+  run "$VERIFY" build 4 "$P" "$R"
+  [ "$status" -eq 1 ]
+}
+
 @test "unit test sửa test chấp nhận hoặc SPEC trên bản tạm: fail_infra" {
   ts
   echo 'echo 0 > tests/acceptance/9/.rc' | step test:coverage
@@ -401,7 +462,9 @@ new_spec() { spec_case 5 approved ts "$1"; }
   spec_case 4 done ts 0
   commit
   patch new_spec 0
-  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout"
+  rc=0
+  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout" || rc=$?
+  [ "$rc" -eq 14 ]
   [ "$(cat "$C/stdout")" = fail_code ]
 }
 
@@ -410,7 +473,9 @@ new_spec() { spec_case 5 approved ts "$1"; }
   spec_case 4 done ts 0
   commit
   patch code_change
-  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout"
+  rc=0
+  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout" || rc=$?
+  [ "$rc" -eq 14 ]
   [ "$(cat "$C/stdout")" = fail_code ]
 }
 

@@ -1,0 +1,491 @@
+#!/usr/bin/env bats
+# scripts/ai/check_patch.sh: chốt chặn patch của model trước khi thành PR. Patch là dữ liệu thù địch.
+
+setup() {
+  CHECK="$BATS_TEST_DIRNAME/../../scripts/ai/check_patch.sh"
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
+  export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+  R="$BATS_TEST_TMPDIR/repo"
+  W="$BATS_TEST_TMPDIR/work"
+  P="$BATS_TEST_TMPDIR/patch.diff"
+  git init -q "$R"
+  mkdir -p "$R/.github/workflows" "$R/spec" "$R/src" "$R/tests/acceptance"
+  printf 'name: ci\non: push\njobs: {}\n' > "$R/.github/workflows/ci.yml"
+  echo 'template' > "$R/spec/_TEMPLATE.md"
+  echo 'export const a = 1;' > "$R/src/app.ts"
+  : > "$R/tests/acceptance/.gitkeep"
+  commit_base
+}
+
+commit_base() {
+  git -C "$R" add -A
+  git -C "$R" commit -qm base
+}
+
+# work: bản sao của repo để tạo patch, giữ repo cần kiểm luôn sạch.
+# ignorecase=false để dựng được patch khác hoa thường cả trên macOS.
+work() { cp -R "$R" "$W"; git -C "$W" config core.ignorecase false; }
+
+# mkpatch: patch giống CONTRACTS §4.
+mkpatch() {
+  git -C "$W" add -A
+  git -C "$W" diff --cached --binary HEAD > "$P"
+}
+
+# spec_file <đường dẫn> [dòng front-matter...]
+spec_file() {
+  local f="$1"
+  shift
+  (( $# )) || set -- 'id: 4' 'status: approved' 'size: S'
+  mkdir -p "$(dirname "$f")"
+  { echo '---'; printf '%s\n' "$@"; printf '%s\n' '---' '' '# SPEC'; } > "$f"
+}
+
+test_file() {
+  mkdir -p "$(dirname "$1")"
+  echo "def test_ac1_x(): assert False" > "$1"
+}
+
+# good: thay đổi hợp lệ cho issue 4, chưa tạo patch.
+good() {
+  work
+  spec_file "$W/spec/4.md"
+  test_file "$W/tests/acceptance/4/test_a.py"
+}
+
+# index_patch <mode> <sha> <đường dẫn>: thêm mục không cần file trên đĩa rồi tạo patch.
+index_patch() {
+  git -C "$W" add -A
+  git -C "$W" update-index --add --cacheinfo "$1,$2,$3"
+  git -C "$W" diff --cached --binary --ignore-submodules=none HEAD > "$P"
+}
+
+check() { run "$CHECK" "${MODE:-plan}" "${ISSUE:-4}" "${SIZE:-S}" "$P" "$R"; }
+
+# rejected <chuỗi trong lý do>
+rejected() {
+  check
+  echo "status=$status"
+  echo "$output"
+  [ "$status" -eq 7 ] || return 1
+  grep -qF -- "$1" <<<"$output"
+}
+
+accepted() {
+  check
+  echo "status=$status"
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+# --- hợp lệ ---
+
+@test "patch hợp lệ: thoát 0, không sửa repo" {
+  good; mkpatch
+  objects_before="$(find "$R/.git/objects" -type f | sort)"
+  accepted
+  [ -z "$(git -C "$R" status --porcelain)" ] || return 1
+  [ ! -e "$R/spec/4.md" ] || return 1
+  [ "$(find "$R/.git/objects" -type f | sort)" = "$objects_before" ]
+}
+
+@test "tên file có dấu cách và tiếng Việt: chấp nhận" {
+  good
+  test_file "$W/tests/acceptance/4/kiểm thử/test_bỏ dấu.py"
+  mkpatch
+  accepted
+}
+
+@test "front-matter có id trong ngoặc kép và chú thích: chấp nhận" {
+  good
+  spec_file "$W/spec/4.md" 'id: "4"' 'status: approved   # chưa cài đặt' 'size: S            # S | M'
+  mkpatch
+  accepted
+}
+
+# --- tham số ---
+
+@test "thiếu tham số hoặc tham số sai: thoát 2" {
+  good; mkpatch
+  run "$CHECK" plan 4 S "$P"
+  [ "$status" -eq 2 ] || return 1
+  MODE=other check
+  [ "$status" -eq 2 ] || return 1
+  ISSUE='4/..' check
+  [ "$status" -eq 2 ] || return 1
+  ISSUE='*' check
+  [ "$status" -eq 2 ] || return 1
+  SIZE=X check
+  [ "$status" -eq 2 ]
+}
+
+@test "chế độ build: chưa hỗ trợ, không thoát 0" {
+  good; mkpatch
+  MODE=build check
+  [ "$status" -eq 1 ] || return 1
+  grep -qF 'chưa hỗ trợ' <<<"$output"
+}
+
+@test "cỡ được duyệt là M: từ chối ở plan" {
+  good; mkpatch
+  SIZE=M rejected 'cỡ S'
+}
+
+# --- patch rỗng, hỏng, repo sai ---
+
+@test "patch rỗng: từ chối" {
+  : > "$P"
+  rejected 'rỗng'
+}
+
+@test "patch rác: từ chối" {
+  echo 'khong phai patch' > "$P"
+  rejected 'git'
+}
+
+@test "không có file patch: từ chối" {
+  rejected 'patch'
+}
+
+@test "patch không áp được: từ chối" {
+  work
+  echo 'khác' > "$W/src/app.ts"
+  git -C "$W" commit -qam x
+  echo 'khác nữa' > "$W/src/app.ts"
+  spec_file "$W/spec/4.md"
+  test_file "$W/tests/acceptance/4/test_a.py"
+  mkpatch
+  rejected 'không áp được'
+}
+
+@test "working tree không sạch làm patch không áp được: từ chối" {
+  good; mkpatch
+  spec_file "$R/spec/4.md"
+  rejected 'không áp được'
+}
+
+@test "repo là thư mục con: từ chối (git apply sẽ lặng lẽ bỏ qua file ngoài)" {
+  good; echo evil > "$W/src/app.ts"; mkpatch
+  run "$CHECK" plan 4 S "$P" "$R/spec"
+  [ "$status" -eq 7 ]
+}
+
+@test "repo không phải git: từ chối" {
+  good; mkpatch
+  mkdir "$BATS_TEST_TMPDIR/plain"
+  run "$CHECK" plan 4 S "$P" "$BATS_TEST_TMPDIR/plain"
+  [ "$status" -eq 7 ]
+}
+
+# --- phạm vi đường dẫn ---
+
+@test "file ngoài vùng cho phép: từ chối" {
+  good; echo evil >> "$W/.github/workflows/ci.yml"; mkpatch
+  rejected '.github/workflows/ci.yml'
+}
+
+@test "xoá file ngoài vùng cho phép: từ chối" {
+  good; rm "$W/src/app.ts"; mkpatch
+  rejected 'src/app.ts'
+}
+
+@test "issue 4 không được ghi vào thư mục của issue 42" {
+  good; test_file "$W/tests/acceptance/42/test_a.py"; mkpatch
+  rejected 'tests/acceptance/42/test_a.py'
+}
+
+@test "issue 4 không được ghi spec/42.md" {
+  good; spec_file "$W/spec/42.md"; mkpatch
+  rejected 'spec/42.md'
+}
+
+@test "hoa thường khác: SPEC/4.md và Tests/ bị từ chối" {
+  good; mkpatch
+  blob="$(git -C "$W" hash-object -w "$W/spec/4.md")"
+  index_patch 100644 "$blob" SPEC/4.md
+  rejected 'SPEC/4.md'
+  index_patch 100644 "$blob" Tests/acceptance/4/test_b.py
+  rejected 'Tests/acceptance/4/test_b.py'
+}
+
+@test "file tests/acceptance/4 (không phải thư mục): từ chối" {
+  work
+  spec_file "$W/spec/4.md"
+  test_file "$W/tests/acceptance/4"
+  mkpatch
+  rejected 'tests/acceptance/4'
+}
+
+@test "tên file có xuống dòng: từ chối, không chèn được lệnh workflow" {
+  good
+  test_file "$W/tests/acceptance/4/a"$'\n'"::error::x.py"
+  mkpatch
+  rejected 'ký tự'
+  ! grep -q '^::' <<<"$output" || return 1
+}
+
+@test "tên file có tab: từ chối" {
+  good; test_file "$W/tests/acceptance/4/a"$'\t'"b.py"; mkpatch
+  rejected 'ký tự'
+}
+
+@test "tên file có ngoặc kép hoặc gạch chéo ngược: từ chối" {
+  good; test_file "$W/tests/acceptance/4/a\"b.py"; mkpatch
+  rejected 'ký tự'
+  rm "$W/tests/acceptance/4/a\"b.py"
+  test_file "$W/tests/acceptance/4/a\\b.py"; mkpatch
+  rejected 'ký tự'
+}
+
+@test "đường dẫn có ..: từ chối" {
+  cat > "$P" <<'EOF'
+diff --git a/tests/acceptance/4/../../../x b/tests/acceptance/4/../../../x
+new file mode 100644
+--- /dev/null
++++ b/tests/acceptance/4/../../../x
+@@ -0,0 +1 @@
++x
+EOF
+  rejected '..'
+}
+
+# git apply -p1 cắt "/" đầu, nên đường dẫn tuyệt đối thành tương đối và rơi ngoài vùng cho phép.
+@test "đường dẫn tuyệt đối: từ chối, không ghi ra ngoài" {
+  cat > "$P" <<EOF
+--- /dev/null
++++ $BATS_TEST_TMPDIR/abs
+@@ -0,0 +1 @@
++x
+EOF
+  rejected 'ngoài vùng cho phép'
+  [ ! -e "$BATS_TEST_TMPDIR/abs" ]
+}
+
+@test "trong thư mục test chỉ nhận *.test.ts và test_*.py" {
+  for name in CLAUDE.md AGENTS.md .mcp.json .gitattributes conftest.py helper.ts x.test.ts.sh sub/a_test.py; do
+    rm -rf "$W"
+    good
+    test_file "$W/tests/acceptance/4/$name"
+    mkpatch
+    rejected "tests/acceptance/4/$name"
+  done
+}
+
+@test "thành phần bắt đầu bằng dấu chấm: từ chối" {
+  for name in .claude/test_x.py a/.hidden/b.test.ts .x.test.ts; do
+    rm -rf "$W"
+    good
+    test_file "$W/tests/acceptance/4/$name"
+    mkpatch
+    rejected "tests/acceptance/4/$name"
+  done
+}
+
+@test "*.test.ts và test_*.py ở thư mục con: chấp nhận" {
+  good
+  test_file "$W/tests/acceptance/4/sub/a.test.ts"
+  test_file "$W/tests/acceptance/4/sub/test_b.py"
+  mkpatch
+  accepted
+}
+
+@test "SPEC đã có ở HEAD: plan từ chối sửa" {
+  spec_file "$R/spec/4.md"; commit_base
+  good
+  echo 'thêm' >> "$W/spec/4.md"
+  mkpatch
+  rejected 'đã có'
+}
+
+# --- đổi tên, sao chép ---
+
+@test "đổi tên từ vùng cấm vào vùng cho phép: từ chối" {
+  good
+  git -C "$W" mv src/app.ts tests/acceptance/4/app.ts
+  mkpatch
+  grep -q '^rename from' "$P"
+  rejected 'src/app.ts'
+}
+
+@test "đổi tên từ vùng cho phép ra vùng cấm: từ chối" {
+  test_file "$R/tests/acceptance/4/old.py"; commit_base
+  work
+  spec_file "$W/spec/4.md"
+  test_file "$W/tests/acceptance/4/test_a2.py"
+  git -C "$W" mv tests/acceptance/4/old.py src/new.py
+  mkpatch
+  grep -q '^rename to' "$P"
+  rejected 'src/new.py'
+}
+
+@test "sao chép từ vùng cấm vào vùng cho phép: từ chối" {
+  good; mkpatch
+  cat >> "$P" <<'EOF'
+diff --git a/src/app.ts b/tests/acceptance/4/copy.ts
+similarity index 100%
+copy from src/app.ts
+copy to tests/acceptance/4/copy.ts
+EOF
+  rejected 'src/app.ts'
+}
+
+# --- loại file và quyền ---
+
+@test "file binary: từ chối" {
+  good; printf 'a\0b' > "$W/tests/acceptance/4/x.bin"; mkpatch
+  rejected 'binary'
+}
+
+@test "NUL trong hunk dạng text: từ chối" {
+  good; printf 'a\0b\n' > "$W/tests/acceptance/4/x.py"
+  git -C "$W" add -A
+  git -C "$W" diff --cached --text HEAD > "$P"
+  rejected 'binary'
+}
+
+@test "symlink: từ chối" {
+  good; ln -s ../../../.github "$W/tests/acceptance/4/link"; mkpatch
+  rejected 'symlink'
+}
+
+@test "submodule: từ chối" {
+  good
+  index_patch 160000 "$(git -C "$R" rev-parse HEAD)" tests/acceptance/4/sub
+  rejected 'submodule'
+}
+
+@test "submodule bị .gitmodules bảo ignore: vẫn từ chối" {
+  printf '[submodule "s"]\n\tpath = tests/acceptance/4/sub\n\turl = ./x\n\tignore = all\n' > "$R/.gitmodules"
+  commit_base
+  good
+  index_patch 160000 "$(git -C "$R" rev-parse HEAD)" tests/acceptance/4/sub
+  rejected 'submodule'
+}
+
+@test "tạo file thực thi: từ chối" {
+  good; chmod +x "$W/tests/acceptance/4/test_a.py"; mkpatch
+  rejected 'thực thi'
+}
+
+@test "đổi quyền file có sẵn: từ chối" {
+  test_file "$R/tests/acceptance/4/old.py"; commit_base
+  good; chmod +x "$W/tests/acceptance/4/old.py"; mkpatch
+  rejected 'quyền'
+}
+
+# --- ghi xuyên symlink có sẵn ---
+
+@test "thư mục của issue là symlink có sẵn: ghi xuyên qua bị từ chối" {
+  ln -s ../../.github "$R/tests/acceptance/4"; commit_base
+  cat > "$P" <<'EOF'
+diff --git a/tests/acceptance/4/x.yml b/tests/acceptance/4/x.yml
+new file mode 100644
+--- /dev/null
++++ b/tests/acceptance/4/x.yml
+@@ -0,0 +1 @@
++x
+EOF
+  rejected 'xuyên'
+  [ ! -e "$R/.github/x.yml" ]
+}
+
+@test "SPEC là symlink có sẵn: sửa đích symlink bị từ chối" {
+  ln -s _TEMPLATE.md "$R/spec/4.md"; commit_base
+  work
+  test_file "$W/tests/acceptance/4/test_a.py"
+  blob="$(printf '../.github/workflows/ci.yml' | git -C "$W" hash-object -w --stdin)"
+  index_patch 120000 "$blob" spec/4.md
+  rejected 'symlink'
+}
+
+# --- bắt buộc đủ cả hai và nội dung SPEC ---
+
+@test "thiếu SPEC: từ chối" {
+  work; test_file "$W/tests/acceptance/4/test_a.py"; mkpatch
+  rejected 'thiếu spec/4.md'
+}
+
+@test "thiếu test: từ chối" {
+  work; spec_file "$W/spec/4.md"; mkpatch
+  rejected 'thiếu test'
+}
+
+@test "SPEC bị xoá không tính là có" {
+  spec_file "$R/spec/4.md"; commit_base
+  work
+  rm "$W/spec/4.md"
+  test_file "$W/tests/acceptance/4/test_a.py"
+  mkpatch
+  rejected 'thiếu spec/4.md'
+}
+
+# bad_spec <dòng front-matter...>
+bad_spec() {
+  [ -d "$W" ] || good
+  spec_file "$W/spec/4.md" "$@"
+  mkpatch
+  rejected 'SPEC'
+}
+
+@test "status khác approved: từ chối" {
+  bad_spec 'id: 4' 'status: done' 'size: S'
+  bad_spec 'id: 4' 'status: "approved"' 'size: S'
+  bad_spec 'id: 4' 'status: approvedx' 'size: S'
+}
+
+@test "id sai, id là tiền tố, id thiếu: từ chối" {
+  bad_spec 'id: 42' 'status: approved' 'size: S'
+  bad_spec 'id: "4x"' 'status: approved' 'size: S'
+  bad_spec 'status: approved' 'size: S'
+}
+
+@test "size khác S: từ chối" {
+  bad_spec 'id: 4' 'status: approved' 'size: M'
+  bad_spec 'id: 4' 'status: approved'
+}
+
+@test "hai dòng status, kể cả thụt lề: từ chối" {
+  bad_spec 'id: 4' 'status: approved' 'status: done' 'size: S'
+  bad_spec 'id: 4' '  status: done' 'status: approved' 'size: S'
+  bad_spec 'id: 4' 'status: approved' 'Status: done' 'size: S'
+  bad_spec 'id: 4' 'status: approved' 'size: S' 'extra: 1'
+}
+
+@test "front-matter giả: không ở dòng đầu, hoặc không đóng" {
+  good
+  printf '%s\n' '# SPEC' '---' 'id: 4' 'status: approved' 'size: S' '---' > "$W/spec/4.md"
+  mkpatch
+  rejected 'front-matter'
+  printf '%s\n' '---' 'id: 4' 'status: approved' 'size: S' > "$W/spec/4.md"
+  mkpatch
+  rejected 'front-matter'
+}
+
+# acceptance_report.py đọc universal newlines: CR đơn trong chú thích thành một dòng status mới.
+@test "CR giấu dòng status trong chú thích: từ chối" {
+  bad_spec $'id: 4 # x\rstatus: done' 'status: approved' 'size: S'
+}
+
+# --- lỗi công cụ thành từ chối ---
+
+# broken_git <tham số làm git giả thất bại>
+broken_git() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/git" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do [[ "\$a" == "$1" ]] && exit 128; done
+exec "$(command -v git)" "\$@"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/git"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" check
+  echo "$1 -> $status: $output"
+  [ "$status" -eq 7 ]
+}
+
+@test "git lỗi ở bất kỳ bước nào: từ chối" {
+  good; mkpatch
+  for sub in rev-parse --numstat -R --summary read-tree --cached diff-index ls-tree cat-file --check; do
+    broken_git "$sub"
+  done
+}

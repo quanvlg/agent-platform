@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# claude giả cho run_model.bats. Env bị lọc nên nhận kịch bản và ghi lại qua thư mục .fake/ trong cwd.
+f="$PWD/.fake"
+printf '%s\n' "$@" > "$f/args"
+env > "$f/env"
+cat > "$f/stdin"
+echo x >> "$f/calls"
+[[ -d "$HOME" ]] && echo "$HOME" > "$f/home"
+
+result() { # <is_error> [api_error_status]
+  printf '{"type":"result","subtype":"success","is_error":%s,"api_error_status":%s,"result":"SECRET-TEXT","modelUsage":{"m1":{"inputTokens":1,"outputTokens":2,"cacheCreationInputTokens":3,"cacheReadInputTokens":4}}}\n' "$1" "${2:-null}"
+}
+
+case "$(cat "$f/scenario" 2>/dev/null)" in
+  429) result true 429; exit 1 ;;
+  apierr) result true 500; exit 1 ;;
+  exit3) result false; exit 3 ;;
+  noflag) echo '{"type":"result"}' ;;
+  badjson) echo '{"type":' ;;
+  leak) echo "boom $ANTHROPIC_AUTH_TOKEN" >&2; echo "$ANTHROPIC_AUTH_TOKEN"; exit 1 ;;
+  hang) result false; sleep 30 ;;
+  # con cháu lờ TERM: phải bị dừng hẳn, cả khi hết giờ lẫn khi claude đã thoát.
+  hangchild) (trap '' TERM; sleep 4; echo alive > "$f/survivor") >/dev/null 2>&1 & sleep 30 ;;
+  orphan) (trap '' TERM; sleep 4; echo alive > "$f/survivor") >/dev/null 2>&1 & result false ;;
+  *) result false ;;
+esac

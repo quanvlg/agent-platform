@@ -145,6 +145,37 @@ untouched() {
   grep -qF "Không nhả được khoá" <<<"$output"
 }
 
+@test "metadata khoá hỏng: chỉ bảo Owner xoá tay, không nói janitor sẽ dọn" {
+  echo '{"sha":"clock","message":"hong","tree":{"sha":"tree0"}}' > "$FAKE_GH_STATE/commits/clock"
+  export RESULT=success
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  untouched
+  [ "$(grep -c 'Owner xoá tay' <<<"$output")" = 1 ]
+  [ "$(grep -c janitor <<<"$output")" = 0 ]
+  # Chưa đọc được khoá thì không khẳng định run không giữ khoá.
+  [ "$(grep -c 'không giữ khoá' <<<"$output")" = 0 ]
+}
+
+@test "xoá khoá lỗi: báo janitor sẽ dọn, không bảo Owner xoá tay" {
+  export RESULT=success FAKE_GH_FAIL="DELETE repos/o/r/git/refs/locks/ai=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  grep -qF 'janitor sẽ dọn' <<<"$output"
+  [ "$(grep -c 'Owner xoá tay' <<<"$output")" = 0 ]
+}
+
+@test "inspect lỗi một lần rồi thấy khoá của run khác: nói đúng như vậy, không nói janitor" {
+  seed_lock 999 3 500 3000
+  export RESULT=success FAKE_GH_FAIL_ONCE="GET repos/o/r/git/ref/locks/ai=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ "$(lock_field run_id)" = 999 ]
+  untouched
+  grep -qF 'run khác' <<<"$output"
+  [ "$(grep -c 'janitor' <<<"$output")" = 0 ]
+}
+
 @test "gắn nhãn kết quả lỗi: giữ ai:running và nhãn cũ để janitor dọn" {
   printf 'ai:running\nai:failed\n' > "$FAKE_GH_STATE/labels/7"
   export RESULT=success FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=500"

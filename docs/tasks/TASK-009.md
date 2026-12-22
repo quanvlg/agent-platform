@@ -189,3 +189,9 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Rủi ro mở: action `setup` bật cache npm và uv, và lưu cache ở cuối job `verify`, sau khi code của AI đã chạy. Code đó có thể sửa cache mà CI dùng lại. Cần quyết định trước khi chạy với issue thật.
   - Owner cần có: biến repo `OMNIROUTE_BASE_URL`, secret `OMNIROUTE_CI_KEY` trong environment `ai-agent`, quyền Pull requests ghi cho App. `check_setup.sh` và README chưa nhắc hai tên đầu.
   - Phải thử trên GitHub: `vars.AI_ENABLED` trong reusable workflow và khi đổi giữa run; output của job lỗi có tới `finalize` không; tải artifact theo ID; bước dọn của checkout khi `.git` đã dời; `claude` chạy trên ubuntu-24.04 và qua OmniRoute; hình dạng lỗi hết lượt; đẩy nhánh và tạo PR bằng token App; `app-slug[bot]` khớp tác giả PR; repo sản phẩm riêng tư; thời gian thật của `agent` và `verify`; bước quá giờ có ra `infra` không; "Re-run all jobs" với artifact trùng tên.
+- Báo cáo sửa sau review, phần usage và khoá (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `scripts/ai/run_model.sh`, `scripts/ai/finalize.sh`, `tests/ai/{run_model,finalize}.bats`, `tests/ai/fixtures/claude-bin/claude`. `usage.sh` không cần sửa
+  - Test đỏ trước khi sửa: 6 test ở `run_model.bats`, 2 test ở `finalize.bats`. Test "JSON hỏng: không có dòng usage" đổi thành "một dòng usage null" theo yêu cầu mới
+  - `run_model.sh`: đã gọi claude mà không có JSON dùng được, kể cả khi job bị huỷ, thì ghi một dòng null; không có lệnh claude thì thoát 1 trước khi gọi (trước đây 12)
+  - Tên model: hai nơi cùng luật, nhận `:` và `[1m]`, từ chối URL và `host:cổng/đường-dẫn`. `host:cổng` không có đường dẫn không phân biệt được với `model:tag`, nên vẫn lọt
+  - `finalize.sh`: khoá hỏng thì chỉ in cách Owner xoá tay; khoá của run khác thì nói đúng như vậy; "janitor sẽ dọn" chỉ in khi khoá đọc được hoặc lỗi API

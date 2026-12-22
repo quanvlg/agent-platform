@@ -122,3 +122,12 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
 - W008-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): chống trùng theo `run_id` và `attempt`, kiểm lại ở mỗi lần thử. Thêm: không đọc được nội dung cũ (vd file trên 1 MB, API trả `encoding: none`) thì dừng, không ghi đè. Cho tới W008-4, `finalize.sh` chưa ghi `attempt`, nên chạy lại finalize bị coi là trùng.
 
 - W008-3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test, `tests/ai` 105/105): `reconcile.sh` chỉ đọc, dừng khi danh sách run bị cắt hoặc sổ cái không đọc được. `ledger.sh` chọn file theo `.ts` và gửi nội dung qua `--input`, vì Linux giới hạn mỗi tham số 128 KB. Chưa kiểm trên GitHub thật: tên job và lần ghi bằng `--input` (W008-4). Sổ một tháng quá 1 MB thì cả hai script từ chối.
+
+- Báo cáo W008-4, bước 1 đến 4 (2026-12-22, phiên Claude Code):
+  - Đã đổi: `scripts/ai/finalize.sh`, `.github/workflows/agent.yml`, `tests/ai/{finalize,workflow}.bats`; `tests/ai/lock.bats` chỉ thêm env `RUN_ATTEMPT` cho một lời gọi `finalize.sh`.
+  - Test đỏ trước khi sửa: 9 test finalize (usage, attempt, `AGENT_REASON`) và 4 test workflow.
+  - `usage.jsonl` là dữ liệu không tin cậy: tối đa 50 dòng, 64 KB, chỉ giữ các trường của CONTRACTS §5. Một dòng sai thì bỏ cả file, ghi `usage: []`, `tokens: null` và cảnh báo, không in nội dung.
+  - Artifact được tải theo ID và chỉ khi gate chạy ở attempt này. Tải theo tên thì "Re-run failed jobs" sẽ lấy lại artifact cũ và tính token hai lần.
+  - Agent lỗi giữa chừng vẫn upload usage. Mã lý do của agent chỉ dùng khi chính job `agent` là `failure`.
+  - Giới hạn: `finalize` chết ở attempt 1 rồi chạy lại lẻ thì dòng attempt 2 có `tokens: null`; số token của attempt 1 chỉ còn trong artifact (giữ 3 ngày).
+  - Chưa chạy: bước 5 và 6; hành vi thật của artifact, output khi job lỗi và `continue-on-error` trên GitHub.

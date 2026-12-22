@@ -68,9 +68,35 @@ jobs:
           online-audits: false # SHA của PR là merge commit tạm, quét online sẽ báo sai
           advanced-security: false
 
+  python-sample:
+    name: Dự án mẫu Python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
+        with:
+          working-directory: tests/fixtures/py-sample
+      - working-directory: tests/fixtures/py-sample
+        run: uv run --frozen ruff format --check
+      - working-directory: tests/fixtures/py-sample
+        run: uv run --frozen ruff check
+      - working-directory: tests/fixtures/py-sample
+        run: uv run --frozen pyright
+      - name: Unit test + coverage (không gồm tests/acceptance)
+        working-directory: tests/fixtures/py-sample
+        run: uv run --frozen pytest --ignore=tests/acceptance --cov --cov-report=xml:coverage.xml
+      - name: Test chấp nhận theo trạng thái SPEC
+        working-directory: tests/fixtures/py-sample
+        run: ../../../scripts/ci/acceptance.sh
+
   ci-gate:
     if: always()
-    needs: [docs, quality, zizmor]
+    needs: [docs, quality, zizmor, python-sample]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

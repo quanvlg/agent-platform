@@ -29,6 +29,20 @@ def clean(text):
     return text[:200]
 
 
+def read_acs(lines):
+    """Danh sách (số AC, phần còn lại của dòng) theo thứ tự. publish.sh dùng chung để lập bảng trong PR."""
+    acs = []
+    inside = False
+    for line in lines:
+        if line.startswith("## "):
+            inside = line[3:].strip() == "Acceptance criteria"
+        elif inside:
+            found = AC_LINE.match(line)
+            if found:
+                acs.append((found.group(1), line[found.end():]))
+    return acs
+
+
 def read_spec(path):
     """Trả về (status, danh sách số AC theo thứ tự trong mục Acceptance criteria)."""
     with open(path, encoding="utf-8") as f:
@@ -42,16 +56,7 @@ def read_spec(path):
             if len(words) > 1 and words[0] == "status:":
                 status = words[1]
                 break
-    acs = []
-    inside = False
-    for line in lines:
-        if line.startswith("## "):
-            inside = line[3:].strip() == "Acceptance criteria"
-        elif inside:
-            found = AC_LINE.match(line)
-            if found:
-                acs.append(found.group(1))
-    return status, acs
+    return status, [number for number, _ in read_acs(lines)]
 
 
 def forbid_doctype(*_):

@@ -516,7 +516,9 @@ build_forbids() {
 }
 
 @test "build: tên gần giống mục cấm vẫn được" {
-  build_good; put src/ai/model.ts; put src/spec/parse.ts; put src/scripts/run.ts; mkpatch
+  build_good; put src/ai/model.ts; put src/spec/parse.ts; mkpatch
+  accepted
+  build_good; put src/scripts/run.ts; mkpatch
   accepted
   build_good; put docs/package.json.md; put src/tsconfig.ts; mkpatch
   accepted

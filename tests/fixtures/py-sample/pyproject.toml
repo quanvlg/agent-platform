@@ -1,0 +1,25 @@
+# Dự án mẫu để job python-sample trong ci.yml chạy thử phần Python của platform.
+[project]
+name = "py-sample"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[dependency-groups]
+dev = ["pyright>=1.1", "pytest>=9", "pytest-cov>=7", "ruff>=0.14"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+include = ["greet.py", "tests"]
+venvPath = "."
+venv = ".venv"
+extraPaths = ["."]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["."]
+omit = [".venv/*", "tests/*"]

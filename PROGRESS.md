@@ -77,6 +77,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | 2026-12-22 | Duyệt 5 đề xuất trong `owner-review/danh-gia.md`: truyền secret theo tên (ADR-005), thử tay ba issue (TASK-014), xác nhận điều khoản trước khi thử, bổ sung V-05 và V-07 đến V-10 vào task có sẵn, kiểm Python bằng dự án mẫu | Chặn lỗi cài đặt; biết sớm AI viết tốt tới đâu | Owner |
 | 2026-12-22 | Chia task thành gói việc để nhiều worker làm song song; lộ trình MVP và Full (`docs/ROADMAP.md`) | Worker trình độ thấp vẫn làm được | Owner |
 | 2026-12-22 | Owner giao AI chủ động hoàn thiện MVP và tự quyết rồi báo lại; Supervisor đã merge #8 đến #11. Secret, quyền truy cập và thao tác phá huỷ vẫn theo `docs/SECURITY.md` §0 | Đẩy nhanh tiến độ | Owner |
+| 2026-12-22 | Chấp nhận ADR-008; làm W006-1 trước khi TASK-003 và TASK-014 đóng | CI đang nhận nhầm test hỏng là đỏ hợp lệ, sửa có ích kể cả khi dừng phần AI | Supervisor, theo uỷ quyền của Owner |
 
 ## 5. Risks & blockers
 

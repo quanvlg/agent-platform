@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Chạy định kỳ (janitor.yml). Dọn hai loại kẹt:
-#   1. Khoá quá hạn: run giữ khoá đã kết thúc hoặc không còn, hoặc quá TTL.
+#   1. Khoá mồ côi: run giữ khoá đã kết thúc hoặc không còn. Quá TTL mà chưa xác nhận
+#      được điều đó thì giữ khoá và báo lỗi, không để hai run AI chạy đồng thời.
 #   2. Issue còn ai:running nhưng không phải issue của khoá đang sống.
 # Issue bị dọn được chuyển sang ai:failed kèm comment. Chỉ gắn ai:failed khi chính
 # janitor gỡ được ai:running; nếu finalize đã gỡ trước thì bỏ qua.
@@ -47,21 +48,25 @@ if (( rc == 0 )); then
   else
     errors=$((errors + 1))
   fi
-  if [[ -z "$reason" ]] && (( $(now) > deadline )); then
-    reason="khoá quá TTL"
-  fi
-
   if [[ -n "$reason" ]]; then
     echo "Dọn khoá của issue #$issue: $reason"
     rc=0
     "$AI_DIR/lock.sh" release-stale "$(jq -r .sha <<<"$info")" || rc=$?
     case "$rc" in
       0) mark_failed "$issue" "$reason" ;;
-      5) echo "Khoá vừa đổi chủ, để lần sau" ;;
+      5)
+        # Chủ mới có thể là chính issue đang ai:running: không đụng nhãn nào cả.
+        echo "Khoá vừa đổi chủ, để lần sau"
+        running=""
+        ;;
       *) errors=$((errors + 1)) ;;
     esac
   else
     live_issue="$issue"
+    if (( $(now) > deadline )); then
+      echo "::error::Khoá của issue #$issue quá TTL nhưng chưa xác nhận được run $run_id đã kết thúc, giữ khoá. Owner huỷ run này, lần janitor sau sẽ dọn." >&2
+      errors=$((errors + 1))
+    fi
   fi
 elif (( rc != 4 )); then
   exit 1

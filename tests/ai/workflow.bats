@@ -325,9 +325,9 @@ echo "reason=x" >>"$GITHUB_OUTPUT"; echo "result=pass" >>"$GITHUB_OUTPUT"; echo 
 LIST
 }
 
-@test "publish: mã 6, 7, 8, 9 thành mã lý do" {
+@test "publish: mã 6, 7, 8, 9, 13 thành mã lý do" {
   cd "$BATS_TEST_TMPDIR"
-  for c in 0: 6:pr_exists 7:patch_forbidden 8:base_moved 9:ai_disabled 1: 2:; do
+  for c in 0: 6:pr_exists 7:patch_forbidden 8:base_moved 9:ai_disabled 13:spec_invalid 1: 2:; do
     stub publish.sh "echo \"\$*\" >called; echo 12; exit ${c%%:*}"
     ISSUE_NUMBER=7 run_step publish 'Tạo PR'
     [ "$status" -eq "${c%%:*}" ]
@@ -385,4 +385,21 @@ SH
   mv clean repo
   run_step verify 'Kiểm patch'
   [ "$status" -eq 0 ]
+}
+
+@test "verify không dùng cache: code của AI không ghi được vào cache mà CI dùng lại" {
+  step verify 'Cài thư viện' | grep -qxF '          cache: "false"'
+  ! job verify | grep -q 'actions/cache' || return 1
+  # Action setup: một input tắt mọi đường cache. setup-node còn tự bật theo packageManager.
+  a="$BATS_TEST_DIRNAME/../../.github/actions/setup/action.yml"
+  [ "$(awk '/^  cache:$/ {on=1; next} on && /^  [a-z]/ {exit} on && /default:/ {print $2}' "$a")" = '"true"' ]
+  grep -qxF "        cache: \${{ inputs.cache == 'true' && 'npm' || '' }}" "$a"
+  grep -qxF '        package-manager-cache: ${{ inputs.cache }}' "$a"
+  grep -qxF '        enable-cache: ${{ inputs.cache }}' "$a"
+}
+
+@test "ci và product-ci giữ cache mặc định của action setup" {
+  for f in ci product-ci; do
+    ! grep -qE '^ +cache:' "$BATS_TEST_DIRNAME/../../.github/workflows/$f.yml" || return 1
+  done
 }

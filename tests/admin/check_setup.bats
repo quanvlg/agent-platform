@@ -36,10 +36,11 @@ setup() {
   put repos_o_r_environments_ai-publish_secrets \
     '{"total_count":2,"secrets":[{"name":"APP_CLIENT_ID"},{"name":"APP_PRIVATE_KEY"}]}'
   put repos_o_r_environments_ai-agent_secrets \
-    '{"total_count":2,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"}]}'
+    '{"total_count":3,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"}]}'
   put repos_o_r_actions_secrets '{"total_count":0,"secrets":[]}'
-  put repos_o_r_actions_variables '{"total_count":2,"variables":[
-    {"name":"AI_ENABLED","value":"true"},{"name":"OMNIROUTE_HEALTH_URL","value":"http://noi-bo.invalid:9"}]}'
+  put repos_o_r_actions_variables '{"total_count":3,"variables":[
+    {"name":"AI_ENABLED","value":"true"},{"name":"OMNIROUTE_HEALTH_URL","value":"http://noi-bo.invalid:9"},
+    {"name":"OMNIROUTE_BASE_URL","value":"http://noi-bo.invalid:9/v1"}]}'
   put repos_o_r_git_ref_heads_ledger '{"ref":"refs/heads/ledger"}'
   put repos_o_r_rules_branches_main '[{"type":"pull_request"},{"type":"required_status_checks"},
     {"type":"non_fast_forward"},{"type":"deletion"}]'
@@ -80,9 +81,23 @@ only_fail() {
 }
 
 @test "thiếu một secret" {
-  put repos_o_r_environments_ai-agent_secrets '{"total_count":1,"secrets":[{"name":"TS_OAUTH_SECRET"}]}'
+  put repos_o_r_environments_ai-agent_secrets '{"total_count":2,"secrets":[{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"}]}'
   check
   only_fail "secret environment:.*TS_OAUTH_CLIENT_ID"
+}
+
+@test "thiếu key OmniRoute của CI" {
+  put repos_o_r_environments_ai-agent_secrets \
+    '{"total_count":2,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"}]}'
+  check
+  only_fail "secret environment:.*ai-agent thiếu OMNIROUTE_CI_KEY"
+}
+
+@test "thiếu biến OMNIROUTE_BASE_URL" {
+  put repos_o_r_actions_variables '{"total_count":2,"variables":[
+    {"name":"AI_ENABLED","value":"true"},{"name":"OMNIROUTE_HEALTH_URL","value":"http://noi-bo.invalid:9"}]}'
+  check
+  only_fail "biến: thiếu OMNIROUTE_BASE_URL"
 }
 
 @test "environment mở cho mọi nhánh" {

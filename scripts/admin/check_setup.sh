@@ -83,7 +83,7 @@ bad=""
 for env in $envs; do
   case "$env" in
     ai-publish) want="APP_CLIENT_ID APP_PRIVATE_KEY" ;;
-    ai-agent) want="TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET" ;;
+    ai-agent) want="TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY" ;;
   esac
   if query "environments/$env/secrets?per_page=100" "$(items secrets) | .[].name"; then
     # shellcheck disable=SC2086
@@ -108,7 +108,7 @@ fi
 
 # 5: biến (API này tối đa 30 mục một trang)
 if query "actions/variables?per_page=30" "$(items variables) | .[].name"; then
-  absent=$(missing "$result" AI_ENABLED OMNIROUTE_HEALTH_URL)
+  absent=$(missing "$result" AI_ENABLED OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL)
   if [[ -z "$absent" ]]; then pass "biến"; else fail "biến" "thiếu $absent"; fi
 else
   fail "biến" "$error"

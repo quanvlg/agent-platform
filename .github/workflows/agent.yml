@@ -353,6 +353,7 @@ jobs:
         uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
         with:
           working-directory: repo
+          cache: "false"
 
       # verify.sh chạy code do AI viết. Luôn ghi result và reason sau khi nó xong: dòng cuối thắng,
       # nên dòng mà code đó tự chèn vào file output không có tác dụng.
@@ -463,6 +464,7 @@ jobs:
             7) reason=patch_forbidden ;;
             8) reason=base_moved ;;
             9) reason=ai_disabled ;;
+            13) reason=spec_invalid ;;
           esac
           echo "reason=$reason" >>"$GITHUB_OUTPUT"
           exit "$rc"

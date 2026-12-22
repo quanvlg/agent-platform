@@ -11,6 +11,11 @@ inputs:
   install:
     description: "true để cài deps từ lockfile; false chỉ cài toolchain."
     default: "true"
+  cache:
+    description: >
+      "false" để không đọc và không lưu cache npm, uv. Bắt buộc ở job chạy code do AI viết:
+      cache được lưu ở cuối job, sau khi code đó đã chạy, rồi được CI dùng lại.
+    default: "true"
 
 outputs:
   has-ts:
@@ -50,7 +55,9 @@ runs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ steps.detect.outputs.node }}
-        cache: npm
+        cache: ${{ inputs.cache == 'true' && 'npm' || '' }}
+        # Không có dòng này, setup-node tự bật cache khi package.json khai báo npm ở packageManager.
+        package-manager-cache: ${{ inputs.cache }}
         cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
 
     - if: steps.detect.outputs.has-py == 'true'
@@ -58,7 +65,7 @@ runs:
       with:
         version: ${{ steps.detect.outputs.uv }}
         python-version: ${{ steps.detect.outputs.python }}
-        enable-cache: true
+        enable-cache: ${{ inputs.cache }}
         cache-dependency-glob: ${{ inputs.working-directory }}/uv.lock
 
     - if: inputs.install == 'true' && steps.detect.outputs.has-ts == 'true'

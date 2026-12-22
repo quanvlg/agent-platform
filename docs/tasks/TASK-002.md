@@ -272,3 +272,5 @@ W002-1 và W002-2 làm song song được.
 - 2026-12-22: Owner cho phép, Supervisor áp ruleset bằng `apply_ruleset.sh`, đọc lại qua API thấy đủ rule. `agent-platform`: `main-protection` (`30217098`, check `ci-gate`). `test_multi_agents`: `main-protection` (`30190757`, check đổi từ `e2-verify` sang `ci / ci-gate`) và `main-review` (`30217101`, 1 lượt duyệt, admin bypass qua PR). Các PR thử chuyển sang `BLOCKED`.
 - Còn lại: Owner thử merge PR đỏ #22 (AC2). Repo thử chưa có `CODEOWNERS`, nên phần "lượt duyệt của code owner" chưa được kiểm; thêm file này cùng PR cài `agent.yml` ở W003-3.
 - Thử thật W006-2: PR #26 (đỏ kiểu assertion) có `ci / ci-gate` xanh; PR #27 (import hỏng) đỏ với lý do `(error) không được phép khi approved`.
+
+- 2026-12-22, theo uỷ quyền của Owner: Supervisor thử merge PR đỏ #22 của repo thử. Merge thường và merge với quyền admin đều bị từ chối (`Required status check "ci / ci-gate" is failing`), `main` không đổi. Đã đóng 7 PR thử. AC2 còn thiếu phần code owner, chờ `CODEOWNERS`.

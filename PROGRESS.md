@@ -79,6 +79,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | 2026-12-22 | Owner giao AI chủ động hoàn thiện MVP và tự quyết rồi báo lại; Supervisor đã merge #8 đến #11. Secret, quyền truy cập và thao tác phá huỷ vẫn theo `docs/SECURITY.md` §0 | Đẩy nhanh tiến độ | Owner |
 | 2026-12-22 | Chấp nhận ADR-008; làm W006-1 trước khi TASK-003 và TASK-014 đóng | CI đang nhận nhầm test hỏng là đỏ hợp lệ, sửa có ích kể cả khi dừng phần AI | Supervisor, theo uỷ quyền của Owner |
 | 2026-12-22 | Chấp nhận ADR-009 và kế hoạch W007-1 đến W007-4, làm trước khi TASK-003 đóng. TASK-008 trở đi vẫn chờ kết quả thử tay (W014-4) | Sửa lỗi có sẵn của khoá; không xây tiếp hạ tầng khi chưa biết AI viết đủ tốt | Supervisor, theo uỷ quyền của Owner |
+| 2026-12-22 | Thử tay ba issue bằng Claude Code chính thức trên máy Owner, không qua OmniRoute. Chưa chọn cách gọi model cho bản tự động | Điều khoản gói thuê bao Claude không hợp với gateway chạy tự động (TASK-014, W014-1) | Supervisor, theo uỷ quyền của Owner |
 
 ## 5. Risks & blockers
 

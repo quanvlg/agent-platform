@@ -43,3 +43,20 @@ gate() {
   [ "$status" -eq 1 ]
   grep -q 'Không thấy package.json' <<<"$output"
 }
+
+@test "nhiều job không đạt được nêu trên một dòng ::error::" {
+  gate pull_request failure failure
+  [ "$status" -eq 1 ]
+  grep -qx '::error::Job không đạt: ts, coverage' <<<"$output"
+}
+
+@test "ci-gate của platform: nêu mọi job không đạt trên một dòng ::error::" {
+  awk '/^  ci-gate:/ {job=1} job && body {sub(/^ {10}/, ""); print} job && /^        run: \|$/ {body=1}' \
+    "$BATS_TEST_DIRNAME/../../.github/workflows/ci.yml" > "$BATS_TEST_TMPDIR/platform.sh"
+  RESULTS='{"docs":{"result":"failure"},"quality":{"result":"success"},"zizmor":{"result":"skipped"}}' \
+    run bash "$BATS_TEST_TMPDIR/platform.sh"
+  [ "$status" -eq 1 ]
+  grep -qx '::error::Job không đạt: docs, zizmor' <<<"$output"
+  RESULTS='{"docs":{"result":"success"}}' run bash "$BATS_TEST_TMPDIR/platform.sh"
+  [ "$status" -eq 0 ]
+}

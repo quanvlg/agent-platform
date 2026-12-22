@@ -152,3 +152,9 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Bước chuẩn bị prompt lỗi mà không có mã riêng thì là `infra`
   - `reconcile.sh` nhận cả `agent` (run cũ) lẫn `agent_1`, `agent_2`. `janitor.sh`, `scripts/admin` và `bootstrap` không dựa vào tên job cũ
   - Giới hạn: `VERIFY_TIMEOUT` 120 giây áp cho cả `acceptance.sh`, mà script đó chạy test của mọi SPEC. Repo nhiều SPEC có thể thành `fail_infra`; cần đo khi thử trên GitHub
+- Bug hunt thủ công W010-3 (2026-12-23, phiên Claude Code, Opus; chính người viết tự săn nên không tính là độc lập):
+  - Chưa chạy skill `bug-hunter`. Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23; Owner chưa xác nhận riêng việc này
+  - Phạm vi: `run_result.sh`, `LOCK_TTL_SECONDS` và các timeout trong `agent.yml`. Phần còn lại giao phiên khác săn
+  - Đã xác nhận: 0. `run_result.sh` khớp bảng kỳ vọng viết riêng ở 225.792 tổ hợp trạng thái (`result`, `rounds`, và `reason` trống khi và chỉ khi thành công)
+  - Bị bác bỏ: `verify.sh` quá 10 lệnh có giới hạn (đếm được đúng 10, gồm `uv sync`); run chờ runner lâu làm quá TTL bị cướp khoá (`janitor.sh` chỉ nhả khi run đã kết thúc)
+  - Chưa tái hiện được trên máy: model dùng tối đa 730 trong 900 giây của job `agent`, còn 170 giây cho các bước khác; `agent_2` tải thêm hai artifact. Bước cài và bước `verify.sh` cùng chạm trần thì còn 2 phút cho phần còn lại của job. Cần đo khi thử trên GitHub

@@ -88,7 +88,7 @@ File XML thiếu, không đọc được hoặc không có test nào thì không
 
 ## 4. Dữ liệu chuyển giữa các job
 
-Artifact `agent-output-<vòng>`, thư mục `out/`:
+Artifact `agent-output-<vòng>`, thư mục `out/`; job sau tải theo ID artifact (output `artifact_id` của job `agent`):
 
 | File | Nội dung |
 |---|---|
@@ -98,7 +98,7 @@ Artifact `agent-output-<vòng>`, thư mục `out/`:
 
 Job `agent` còn xuất `patch_sha256` và `base_sha` bằng **output của job**. `publish` so patch với output này, không tin artifact, vì job `verify` có chạy code của AI.
 
-Kết quả `verify` là output `result`: `pass`, `fail_code` (sửa code được) hoặc `fail_infra`. Log gửi cho vòng hai cắt còn 200 dòng cuối và luôn coi là dữ liệu không tin cậy.
+Kết quả `verify` là output `result`: `pass`, `fail_code` (sửa code được) hoặc `fail_infra`. Ở chế độ `plan`, `fail_code` dừng với `spec_invalid`, `fail_infra` dừng với `infra`. Log gửi cho vòng hai cắt còn 200 dòng cuối và luôn coi là dữ liệu không tin cậy.
 
 ## 5. Token và sổ cái
 
@@ -121,6 +121,8 @@ Lấy từ JSON của `claude -p --output-format json` (Đã thử với bản 2
 - Khoá chống trùng: cặp `run_id` và `attempt`.
 
 ## 6. Mã lý do khi dừng
+
+Job `agent`, `verify`, `publish` xuất mã bằng output `reason`; `finalize` lấy mã của job lỗi đầu tiên. Lỗi không thuộc bảng này thì `reason` trống và `finalize` ghi tên job lỗi.
 
 | Mã | Nghĩa |
 |---|---|

@@ -1,6 +1,6 @@
 # Reusable: vòng đời một task AI, kích hoạt bởi nhãn ai:plan / ai:build trên issue.
-# GĐ2: khung đầy đủ gate → agent → verify → publish → finalize, nhưng agent/verify/publish
-# còn là job giả (chưa gọi model, chưa tạo PR). Mục đích: kiểm khoá, nhãn, tailnet, sổ cái.
+# gate → agent → verify → publish → finalize. ai:plan gọi Boss và mở PR SPEC; ai:build còn đi
+# nhánh giả (chưa gọi model, chưa tạo PR).
 #
 # Ba vùng tin cậy (docs/DESIGN_v2.md):
 #   agent   environment ai-agent: tailnet + key model; không có token ghi GitHub.
@@ -27,6 +27,10 @@ on:
         description: URL kiểm sức khoẻ OmniRoute, truy cập qua tailnet.
         type: string
         required: true
+      omniroute_base_url:
+        description: URL API của OmniRoute cho Claude Code, truy cập qua tailnet.
+        type: string
+        required: true
     # Các secret này là secret của environment (ai-agent / ai-publish) trong repo sản phẩm.
     # Job khai báo `environment:` sẽ đọc thẳng secret của environment; caller phải truyền theo tên.
     secrets:
@@ -37,6 +41,8 @@ on:
       TS_OAUTH_CLIENT_ID:
         required: true
       TS_OAUTH_SECRET:
+        required: true
+      OMNIROUTE_CI_KEY:
         required: true
 
 permissions: {}
@@ -114,10 +120,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: ai-agent
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       # Mã lý do dừng (CONTRACTS §6); trống khi không có.
-      reason: ${{ steps.agent.outputs.reason }}
+      reason: >-
+        ${{ steps.agent.outputs.reason || steps.patch.outputs.reason ||
+        ((steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
+        steps.platform.outcome == 'failure' || steps.repo.outcome == 'failure' ||
+        steps.claude.outcome == 'failure') && 'infra') || '' }}
+      # publish so patch với hai giá trị này, không tin artifact (CONTRACTS §4).
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+      patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Chặn chạy lại lẻ job
@@ -131,6 +145,7 @@ jobs:
           fi
 
       - name: Vào tailnet (node ephemeral, tag:ci)
+        id: tailnet
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -139,6 +154,7 @@ jobs:
           version: 1.106.5
 
       - name: Preflight OmniRoute
+        id: preflight
         env:
           HEALTH_URL: ${{ inputs.omniroute_health_url }}
         run: |
@@ -147,8 +163,123 @@ jobs:
             exit 1
           fi
 
-      - name: Agent giả (GĐ2 chưa gọi model)
+      - name: Checkout platform
+        id: platform
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+
+      - name: Checkout repo sản phẩm
+        id: repo
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: repo
+          persist-credentials: false
+
+      - name: Cài Claude Code
+        id: claude
+        if: needs.gate.outputs.mode == 'plan'
+        # Job 15 phút, model tới 12 phút 10 giây: phần còn lại chỉ khoảng 170 giây.
+        timeout-minutes: 1
+        env:
+          # Đổi phiên bản thì đổi cả hash: `npm view @anthropic-ai/claude-code-linux-x64@<bản> dist`.
+          CLAUDE_VERSION: 2.1.355
+          CLAUDE_SHA512: 092ad78a603d990af70309687201ead99d25220131db7212aa5e37e115f2adb54255285c839516289734c218caf6be6baeab274c78cd57c9543c63a6eaefad8d
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o claude.tgz \
+            "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-$CLAUDE_VERSION.tgz"
+          echo "$CLAUDE_SHA512  claude.tgz" | sha512sum -c -
+          mkdir claude
+          tar -xzf claude.tgz -C claude --strip-components=1 package/claude
+          claude/claude --version
+          echo "$RUNNER_TEMP/claude" >>"$GITHUB_PATH"
+
+      # Tiêu đề và nội dung lấy từ payload sự kiện, đúng bản mà gate đã tính hash.
+      # Cất .git ra ngoài thư mục làm việc: model không sửa được cấu hình git mà bước sau dùng.
+      - name: Chuẩn bị prompt
+        id: prepare
+        if: needs.gate.outputs.mode == 'plan'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          EXPECTED_SHA256: ${{ needs.gate.outputs.body_sha256 }}
+        run: |
+          set -euo pipefail
+          base_sha="$(git -C repo rev-parse HEAD)"
+          mv repo/.git "$RUNNER_TEMP/base.git"
+          OUT="$RUNNER_TEMP/prompt" platform/scripts/ai/prepare_plan.sh
+          echo "base_sha=$base_sha" >>"$GITHUB_OUTPUT"
+
+      # Bước duy nhất thấy key model.
+      - name: Gọi model
         id: agent
+        if: needs.gate.outputs.mode == 'plan'
+        env:
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          ANTHROPIC_BASE_URL: ${{ inputs.omniroute_base_url }}
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}
+        run: |
+          rc=0 reason=""
+          if [[ "$AI_ENABLED" == true ]]; then
+            platform/scripts/ai/run_model.sh boss 1 "$RUNNER_TEMP/prompt/prompt.md" repo out || rc=$?
+          else
+            echo "::error::AI_ENABLED khác true, không gọi model" >&2
+            rc=9
+          fi
+          case "$rc" in
+            1) reason=infra ;; # vd thiếu lệnh claude
+            9) reason=ai_disabled ;;
+            10) reason=quota ;;
+            11) reason=timeout ;;
+            12) reason=model_error ;;
+          esac
+          echo "reason=$reason" >>"$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Tạo patch
+        id: patch
+        if: needs.gate.outputs.mode == 'plan'
+        env:
+          BASE_SHA: ${{ steps.prepare.outputs.base_sha }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+          # git add đọc cấu hình trong .git của thư mục submodule, và cấu hình đó chạy được lệnh.
+          if [[ -n "$(find repo -iname .git)" ]]; then
+            echo "::error::Model tạo .git trong thư mục làm việc" >&2
+            echo "reason=patch_forbidden" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
+          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. -c core.fsmonitor=false "$@"; }
+          # Bỏ -diff, binary của .gitattributes: git tự nhận file binary theo nội dung.
+          mkdir -p "$RUNNER_TEMP/base.git/info"
+          echo '* !diff' >"$RUNNER_TEMP/base.git/info/attributes"
+          g add -A
+          g diff --cached --binary "$BASE_SHA" >out/patch.diff
+          if [[ ! -s out/patch.diff ]]; then
+            echo "::error::Model không tạo thay đổi nào" >&2
+            echo "reason=model_error" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
+          sha="$(sha256sum out/patch.diff | cut -d' ' -f1)"
+          jq -nc --argjson issue "$ISSUE_NUMBER" --arg base "$BASE_SHA" --arg sha "$sha" \
+            '{schema: 1, mode: "plan", issue: $issue, round: 1, base_sha: $base, patch_sha256: $sha}' \
+            >out/meta.json
+          echo "patch_sha256=$sha" >>"$GITHUB_OUTPUT"
+
+      - name: Agent giả (ai:build)
+        id: fake
+        if: needs.gate.outputs.mode == 'build'
         run: |
           mkdir -p out
           : > out/patch.diff
@@ -157,10 +288,10 @@ jobs:
 
       # Agent dừng giữa chừng (vd quota) vẫn đã tốn token, nên vẫn gửi usage.
       - id: upload
-        if: always() && steps.agent.outcome != 'skipped'
+        if: always() && (steps.agent.outcome != 'skipped' || steps.fake.outcome != 'skipped')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agent-output
+          name: agent-output-1
           path: out/
           retention-days: 3
 
@@ -168,7 +299,15 @@ jobs:
     needs: [gate, agent]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions: {}
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.verify.outputs.result }}
+      reason: >-
+        ${{ steps.check.outputs.reason || steps.verify.outputs.reason ||
+        ((steps.download.outcome == 'failure' || steps.platform.outcome == 'failure' ||
+        steps.repo.outcome == 'failure' || steps.setup.outcome == 'failure' ||
+        steps.verify.outcome == 'failure') && 'infra') || '' }}
     steps:
       - name: Chặn chạy lại lẻ job
         env:
@@ -180,23 +319,93 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Tải patch
+        id: download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: agent-output
+          artifact-ids: ${{ needs.agent.outputs.artifact_id }}
           path: out
-      - name: Verify giả (GĐ2)
+
+      - name: Checkout platform
+        id: platform
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+
+      - name: Checkout repo sản phẩm
+        id: repo
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.agent.outputs.base_sha }}
+          path: repo
+          persist-credentials: false
+
+      # Trước khi cài thư viện: patch bị cấm thì không chạy gì của nó.
+      - name: Kiểm patch
+        id: check
+        if: needs.gate.outputs.mode == 'plan'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          rc=0
+          platform/scripts/ai/check_patch.sh plan "$ISSUE_NUMBER" S out/patch.diff repo || rc=$?
+          if (( rc == 7 )); then echo "reason=patch_forbidden" >>"$GITHUB_OUTPUT"; fi
+          exit "$rc"
+
+      - name: Cài thư viện
+        id: setup
+        if: needs.gate.outputs.mode == 'plan'
+        timeout-minutes: 2
+        uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
+        with:
+          working-directory: repo
+          cache: "false"
+
+      # verify.sh chạy code do AI viết. Luôn ghi result và reason sau khi nó xong: dòng cuối thắng,
+      # nên dòng mà code đó tự chèn vào file output không có tác dụng.
+      - name: Chạy verify.sh
+        id: verify
+        if: needs.gate.outputs.mode == 'plan'
+        timeout-minutes: 7
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          result=fail_infra reason=infra
+          if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh plan "$ISSUE_NUMBER" out/patch.diff repo)"; then
+            case "$(tail -n 1 <<<"$printed")" in
+              pass) result=pass reason="" ;;
+              fail_code) result=fail_code reason=spec_invalid ;;
+            esac
+          fi
+          printf 'result=%s\nreason=%s\n' "$result" "$reason" >>"$GITHUB_OUTPUT"
+          echo "verify: $result"
+          [[ "$result" == pass ]]
+
+      - name: Verify giả (ai:build)
+        if: needs.gate.outputs.mode == 'build'
         run: |
           if [[ -s out/patch.diff ]]; then
-            echo "::error::GĐ2 không được có patch" >&2
+            echo "::error::Nhánh giả không được có patch" >&2
             exit 1
           fi
 
   publish:
-    needs: [gate, verify]
+    needs: [gate, agent, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: ai-publish
-    permissions: {}
+    permissions:
+      contents: read
+    outputs:
+      reason: >-
+        ${{ steps.publish.outputs.reason ||
+        ((steps.download.outcome == 'failure' || steps.platform.outcome == 'failure' ||
+        steps.repo.outcome == 'failure' || steps.app.outcome == 'failure') && 'infra') || '' }}
     steps:
       - name: Chặn chạy lại lẻ job
         env:
@@ -208,7 +417,73 @@ jobs:
             exit 1
           fi
 
-      - run: echo "::notice::GĐ2 chưa tạo PR"
+      - name: Tải patch
+        id: download
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.agent.outputs.artifact_id }}
+          path: out
+
+      - name: Checkout platform
+        id: platform
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.platform_repository }}
+          ref: ${{ inputs.platform_ref }}
+          path: platform
+          persist-credentials: false
+
+      # Chỉ để lấy object git; không file nào ở đây được chạy.
+      - name: Checkout repo sản phẩm
+        id: repo
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.agent.outputs.base_sha }}
+          path: repo
+          persist-credentials: false
+
+      - name: Lấy token App
+        id: app
+        if: needs.gate.outputs.mode == 'plan'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Tạo PR
+        id: publish
+        if: needs.gate.outputs.mode == 'plan'
+        env:
+          AI_ENABLED: ${{ vars.AI_ENABLED }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR_AUTHOR: ${{ steps.app.outputs.app-slug }}[bot]
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PATCH_SHA256: ${{ needs.agent.outputs.patch_sha256 }}
+          BASE_SHA: ${{ needs.agent.outputs.base_sha }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          rc=0 reason=""
+          number="$(platform/scripts/ai/publish.sh plan "$ISSUE_NUMBER" S out repo)" || rc=$?
+          case "$rc" in
+            0) echo "::notice::PR #$number" ;;
+            6) reason=pr_exists ;;
+            7) reason=patch_forbidden ;;
+            8) reason=base_moved ;;
+            9) reason=ai_disabled ;;
+            13) reason=spec_invalid ;;
+          esac
+          echo "reason=$reason" >>"$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Publish giả (ai:build)
+        if: needs.gate.outputs.mode == 'build'
+        run: echo "::notice::ai:build chưa tạo PR"
 
   finalize:
     needs: [gate, agent, verify, publish]
@@ -266,6 +541,7 @@ jobs:
           else
             RESULT=success
           fi
-          AGENT_REASON="$(jq -r '.agent | select(.result == "failure") | .outputs.reason // ""' <<<"$NEEDS")"
+          # Các job nối tiếp nhau nên chỉ job lỗi đầu tiên có lý do.
+          AGENT_REASON="$(jq -r 'first((.agent, .verify, .publish) | select(.result == "failure")) | .outputs.reason // ""' <<<"$NEEDS")"
           export RESULT REASON AGENT_REASON
           platform/scripts/ai/finalize.sh

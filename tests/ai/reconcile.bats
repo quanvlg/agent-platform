@@ -11,11 +11,11 @@ setup() {
   L="$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl"
 }
 
-# add_run <id> <conclusion> [attempt] [status] [created_at]
+# add_run <id> <conclusion> [attempt] [status] [created_at] [updated_at]
 add_run() {
   jq -nc --argjson id "$1" --arg c "$2" --argjson n "${3:-1}" --arg s "${4:-completed}" \
-    --arg at "${5:-2026-12-02T10:00:00Z}" \
-    '{id:$id, conclusion:$c, run_attempt:$n, status:$s, created_at:$at, updated_at:"2026-12-02T10:05:00Z"}' \
+    --arg at "${5:-2026-12-02T10:00:00Z}" --arg up "${6:-2026-12-02T10:05:00Z}" \
+    '{id:$id, conclusion:$c, run_attempt:$n, status:$s, created_at:$at, updated_at:$up}' \
     >> "$FAKE_GH_STATE/workflow_runs"
 }
 
@@ -111,15 +111,54 @@ reconcile() { run "$AI/reconcile.sh" 2026-12; }
   [ "$(missing | jq -r .run_id)" = 12 ]
 }
 
-@test "bổ sung bằng ledger.sh thì hết thiếu, kể cả khi ghi sang tháng sau" {
+@test "bổ sung bằng ledger.sh: ghi vào tháng theo ts, chạy lại thì hết thiếu" {
   add_run 11 success; ran 11
-  export NOW=1798848000   # 2027-01-02: ledger.sh ghi vào file 2027-01
+  export NOW=1798848000   # 2027-01-02
   reconcile
   [ "$status" -eq 3 ]
+  "$AI/ledger.sh" "$(missing)"
+  [ -f "$L" ]
+  [ ! -f "$FAKE_GH_STATE/files/ledger/ledger/2027-01.jsonl" ]
+  reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "run tạo tháng 12, xong tháng 1: dòng ở file tháng 1 vẫn được thấy" {
+  add_run 11 success 1 completed 2026-12-31T23:50:00Z 2027-01-01T00:10:00Z; ran 11
+  export NOW=1798848000
+  reconcile
   "$AI/ledger.sh" "$(missing)"
   [ -f "$FAKE_GH_STATE/files/ledger/ledger/2027-01.jsonl" ]
   reconcile
   [ "$status" -eq 0 ]
+}
+
+@test "sổ cái không đọc được (trên 1 MB, encoding none): thoát 1, không in dòng thiếu" {
+  add_run 11 success; ran 11
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/gh" <<'GH'
+#!/usr/bin/env bash
+if [[ "$*" == "api repos/o/r/contents/"* ]]; then
+  echo '{"sha":"s","size":2000000,"encoding":"none","content":""}'
+  exit 0
+fi
+exec "$REAL_FAKE_GH" "$@"
+GH
+  chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+  export REAL_FAKE_GH="$BATS_TEST_DIRNAME/fixtures/gh"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  reconcile
+  [ "$status" -eq 1 ]
+  run grep -c '^{' <<<"$output"
+  [ "$output" = 0 ]
+}
+
+@test "API báo nhiều run hơn số lấy được: thoát 1" {
+  add_run 11 success; ran 11
+  export FAKE_GH_TOTAL=1500
+  reconcile
+  [ "$status" -eq 1 ]
+  grep -q '1500' <<<"$output"
 }
 
 @test "API lỗi: thoát 1, không in dòng thiếu" {

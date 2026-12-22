@@ -13,7 +13,7 @@
 #   workflow_runs                   mỗi dòng một JSON run của agent.yml
 #   attempts/<run_id>_<n>           conclusion của một lần chạy (attempt)
 #   jobs/<run_id>_<n>               mỗi dòng "tên job|conclusion"
-# FAKE_GH_PAGE_SIZE giới hạn số run mỗi trang (mặc định theo per_page).
+# FAKE_GH_PAGE_SIZE giới hạn số run mỗi trang (mặc định theo per_page); FAKE_GH_TOTAL ghi đè total_count.
 #   calls                           nhật ký "METHOD endpoint" của mọi lời gọi
 # Tiêm lỗi: FAKE_GH_FAIL="METHOD endpoint=HTTP_CODE" (vd "POST repos/o/r/issues/7/labels=500");
 #   FAKE_GH_FAIL_ONCE cùng cú pháp nhưng chỉ lỗi một lần.
@@ -22,6 +22,9 @@ set -euo pipefail
 
 S="${FAKE_GH_STATE:?FAKE_GH_STATE chưa đặt}"
 mkdir -p "$S"/{refs,commits,perms,labels,comments,runs,files,pulls}
+
+# Như Linux: mỗi tham số dòng lệnh tối đa 128 KB (MAX_ARG_STRLEN).
+for a in "$@"; do (( ${#a} < 131072 )) || { echo "gh: Argument list too long" >&2; exit 126; }; done
 
 [[ "${1:-}" == "api" ]] || { echo "fake gh: chỉ hỗ trợ 'gh api'" >&2; exit 99; }
 shift
@@ -33,6 +36,7 @@ while (( $# )); do
     --jq) jq_expr="$2"; shift 2 ;;
     --silent) shift ;;
     --paginate) paginate=1; shift ;;
+    --input) fields_json="$(cat "$2")"; shift 2 ;;
     -f|-F)
       k="${2%%=*}" v="${2#*=}"
       # Như gh thật: chỉ -F đọc nội dung file khi giá trị là @đường-dẫn.
@@ -164,7 +168,8 @@ case "$method $rest" in
     size="${FAKE_GH_PAGE_SIZE:-$(qparam per_page)}"; size="${size:-30}"
     total=$(jq length <<<"$all") start=0
     while :; do
-      respond "$(jq -c --argjson a "$start" --argjson n "$size" '{workflow_runs: .[$a:$a+$n]}' <<<"$all")"
+      respond "$(jq -c --argjson a "$start" --argjson n "$size" --argjson t "${FAKE_GH_TOTAL:-$total}" \
+        '{total_count: $t, workflow_runs: .[$a:$a+$n]}' <<<"$all")"
       start=$(( start + size ))
       if [[ -z "$paginate" ]] || (( start >= total )); then break; fi
     done ;;
@@ -190,8 +195,9 @@ case "$method $rest" in
     p="${rest#contents/}"; br="$(qparam ref)"
     f="$S/files/$br/$p"
     [[ -f "$f" ]] || http_error 404
-    respond "$(jq -nc --arg s "$(shasum "$f" | cut -c1-40)" --arg c "$(base64 < "$f" | tr -d '\n')" \
-      '{sha:$s, content:$c, encoding:"base64"}')" ;;
+    base64 < "$f" | tr -d '\n' > "$S/b64.tmp"
+    respond "$(jq -nc --arg s "$(shasum "$f" | cut -c1-40)" --rawfile c "$S/b64.tmp" \
+      --argjson n "$(wc -c < "$f")" '{sha:$s, size:$n, content:$c, encoding:"base64"}')" ;;
 
   "PUT contents/"*)
     p="${rest#contents/}"; br="$(field branch)"

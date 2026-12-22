@@ -3,13 +3,15 @@
 # Dùng: reconcile.sh <YYYY-MM>
 #   0 đủ | 3 có dòng thiếu (in ra stdout, mỗi dòng một JSON) | 1 lỗi API | 2 sai tham số
 # Người vận hành xem rồi tự gọi: ledger.sh '<dòng>'.
-# Khoá so khớp là (run_id, attempt); dòng cũ thiếu attempt coi là 1. ledger.sh ghi vào file
-# của tháng hiện tại, nên đọc mọi file từ tháng được hỏi tới tháng này.
-# GitHub chỉ trả tối đa 1000 run cho một bộ lọc `created`.
+# Khoá so khớp là (run_id, attempt); dòng cũ thiếu attempt coi là 1. ledger.sh chọn file theo
+# .ts của dòng, có thể khác tháng tạo run, nên đọc mọi file từ tháng được hỏi tới tháng này.
+# GitHub chỉ trả tối đa 1000 run cho một bộ lọc `created`; thiếu run thì thoát 1.
 # Env: REPO, LEDGER_BRANCH (mặc định ledger), NOW (tuỳ chọn).
 set -euo pipefail
 # shellcheck source=scripts/ai/common.sh
 source "$(dirname "$0")/common.sh"
+# shellcheck source=scripts/ai/ledger_lib.sh
+source "$AI_DIR/ledger_lib.sh"
 
 month="${1:-}"
 if (( $# != 1 )) || ! [[ "$month" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
@@ -32,14 +34,14 @@ fail() { echo "::error::reconcile: $1" >&2; exit 1; }
 
 # Sổ cái: tháng được hỏi tới tháng hiện tại.
 t="$(now)"
-current="$(date -u -d "@$t" +%Y-%m 2>/dev/null || date -u -r "$t" +%Y-%m)"
+current="$(month_of "$t")"
 : > "$tmp/ledger"
 m="$month" y=$year n=$mon
 while [[ ! "$m" > "$current" || "$m" == "$month" ]]; do
   path="ledger/$m.jsonl"
   if cur="$(api "repos/$REPO/contents/$path?ref=${LEDGER_BRANCH:-ledger}")"; then
-    jq -r .content <<<"$cur" | tr -d '\n' | base64 -d >> "$tmp/ledger" || fail "không đọc được $path"
-    echo >> "$tmp/ledger"
+    decode_ledger "$cur" || fail "không đọc được nội dung $path"
+    printf '%s\n' "$old" >> "$tmp/ledger"
   elif [[ "$(api_status)" != 404 ]]; then
     fail "không đọc được $path (HTTP $(api_status))"
   fi
@@ -51,8 +53,15 @@ have="$(jq -r 'select(.run_id != null) | "\(.run_id) \(.attempt // 1)"' "$tmp/le
   || fail "sổ cái có dòng không phải JSON"
 
 api --paginate "repos/$REPO/actions/workflows/agent.yml/runs?created=$month-01T00:00:00Z..$month-${last}T23:59:59Z&per_page=100" \
-  --jq '.workflow_runs[] | [.id, .run_attempt, .status, .conclusion // "-", (.updated_at | fromdateiso8601)] | @tsv' \
-  > "$tmp/runs" || fail "không lấy được danh sách run"
+  --jq '"total\t\(.total_count)", (.workflow_runs[] | [.id, .run_attempt, .status, .conclusion // "-", (.updated_at | fromdateiso8601)] | @tsv)' \
+  > "$tmp/pages" || fail "không lấy được danh sách run"
+grep -v '^total' "$tmp/pages" > "$tmp/runs" || true
+# Danh sách bị cắt thì báo "đủ" là sai, nên dừng.
+total="$(awk -F'\t' '$1 == "total" { print $2; exit }' "$tmp/pages")"
+got="$(wc -l < "$tmp/runs" | tr -d ' ')"
+if ! [[ "$total" =~ ^[0-9]+$ ]] || (( total > got )); then
+  fail "API báo $total run nhưng chỉ lấy được $got; chia nhỏ khoảng thời gian"
+fi
 
 : > "$tmp/missing"
 while IFS=$'\t' read -r id attempts status conclusion ts; do

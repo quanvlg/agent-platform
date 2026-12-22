@@ -3,7 +3,7 @@
 # nên acquire là nguyên tử. Metadata của khoá (JSON) nằm trong message của một commit
 # không có parent mà ref trỏ tới; commit dùng lại tree của nhánh mặc định.
 #
-#   lock.sh acquire <run_id> <issue> <mode> <ttl_s>   0 đã lấy | 3 đang bận | 1 lỗi
+#   lock.sh acquire <run_id> <issue> <mode> <ttl_s>   0 đã lấy | 3 đang bận (đã đọc được khoá) | 1 lỗi
 #   lock.sh inspect                                  in JSON {sha,run_id,issue,mode,started_at,ttl} | 4 không có khoá
 #   lock.sh release <run_id>                         0 đã nhả (in "released") hoặc không có khoá | 5 khoá của run khác
 #   lock.sh release-stale <sha>                      0 đã nhả hoặc không có khoá | 5 khoá đã đổi
@@ -38,7 +38,19 @@ acquire() {
   if api -X POST "repos/$REPO/git/refs" -f ref="refs/$LOCK_REF" -f sha="$commit" >/dev/null; then
     return 0
   fi
-  [[ "$(api_status)" == 422 ]] && return 3
+  # 422 không chắc là "đang bận", và lỗi khác (vd 502) có thể đến sau khi ref đã tạo:
+  # đọc lại khoá rồi mới kết luận. Lỗi gốc đã được api in ra stderr.
+  local code info owner=""
+  code="$(api_status)"
+  if info="$(inspect)"; then
+    owner="$(jq -r .run_id <<<"$info")"
+  fi
+  if [[ "$code" == 422 ]]; then
+    [[ -n "$owner" ]] && return 3
+  elif [[ "$owner" == "$run_id" ]]; then
+    return 0
+  fi
+  echo "Không tạo được khoá (HTTP $code)" >&2
   return 1
 }
 

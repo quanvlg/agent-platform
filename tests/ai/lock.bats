@@ -81,3 +81,43 @@ setup() { setup_fake_github; export NOW=1000; }
   run "$AI/lock.sh" bogus
   [ "$status" -eq 2 ]
 }
+
+@test "422 mà không đọc được khoá nào: thoát 1 kèm lỗi, không báo bận" {
+  export FAKE_GH_FAIL="POST repos/o/r/git/refs=422"
+  run "$AI/lock.sh" acquire 111 7 plan 3000
+  [ "$status" -eq 1 ]
+  grep -qF "HTTP 422" <<<"$output"
+}
+
+# gh bọc ngoài: tạo ref xong (ghi thật) nhưng phản hồi là 502.
+lost_response() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/gh" <<'GH'
+#!/usr/bin/env bash
+if [[ "$*" == "api -X POST repos/o/r/git/refs "* ]]; then
+  "$REAL_FAKE_GH" "$@" >/dev/null 2>&1
+  echo "gh: Bad Gateway (HTTP 502)" >&2
+  exit 1
+fi
+exec "$REAL_FAKE_GH" "$@"
+GH
+  chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+  export REAL_FAKE_GH="$BATS_TEST_DIRNAME/fixtures/gh" PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+@test "POST lỗi 502 nhưng khoá mang run_id của mình: coi là đã lấy, thoát 0" {
+  lost_response
+  run "$AI/lock.sh" acquire 111 7 plan 3000
+  [ "$status" -eq 0 ]
+  [ "$(lock_field run_id)" = 111 ]
+}
+
+@test "POST lỗi 502 mà khoá của run khác hoặc không có khoá: thoát 1" {
+  export FAKE_GH_FAIL="POST repos/o/r/git/refs=502"
+  run "$AI/lock.sh" acquire 111 7 plan 3000
+  [ "$status" -eq 1 ]
+  seed_lock 999 3 500 3000
+  run "$AI/lock.sh" acquire 111 7 plan 3000
+  [ "$status" -eq 1 ]
+  [ "$(lock_field run_id)" = 999 ]
+}

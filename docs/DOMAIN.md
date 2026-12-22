@@ -40,7 +40,7 @@ Không tự suy ra database schema từ bảng khái niệm này.
 | BR-002 | `AI_ENABLED` phải là `true` | — | Khác `true`: bỏ qua, không khoá | gate.bats "AI_ENABLED" |
 | BR-003 | Người gắn nhãn phải có quyền write, maintain hoặc admin | — | Quyền read/none: bỏ qua, không comment | gate.bats "quyền read" |
 | BR-004 | Chỉ nhận issue do OWNER viết | Qua BR-001..003 | Từ chối kèm comment, gỡ nhãn | gate.bats "không do OWNER" |
-| BR-005 | Mỗi lúc chỉ một task giữ khoá | — | Task thứ hai: comment "đang bận", gỡ nhãn kích hoạt | lock.bats, gate.bats "đang bận" |
+| BR-005 | Mỗi lúc chỉ một task giữ khoá | — | Task thứ hai: comment "đang bận", gỡ nhãn kích hoạt. 422 mà không đọc được khoá là lỗi, không phải bận; lỗi khác nhưng khoá mang run_id của mình là đã lấy | lock.bats, gate.bats "đang bận" |
 | BR-006 | Chỉ run giữ khoá được nhả khoá | — | Run khác: thoát 5, không xoá | lock.bats "release bởi run khác" |
 | BR-007 | Khoá đã lấy thì luôn được nhả: `finalize` nhả trước khi làm việc khác | `locked=true` | Nhãn hay sổ cái lỗi vẫn không giữ khoá | finalize.bats "gắn nhãn lỗi" |
 | BR-012 | Chỉ run giữ khoá được đổi nhãn kết quả; job không được chạy lại lẻ | "Re-run failed jobs" giữ output cũ của gate | agent, verify, publish dừng đỏ khi `run_attempt` khác attempt của gate; `finalize` không giữ khoá thì không đụng nhãn, thoát 1 | workflow.bats, finalize.bats "không có khoá" |

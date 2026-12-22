@@ -154,3 +154,9 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
 
 - 2026-12-22: Supervisor duyệt kế hoạch W009-2 và W009-3 theo uỷ quyền của Owner, làm trước khi TASK-006 và TASK-008 đóng vì hai script này độc lập, chưa workflow nào gọi.
 - W009-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): `prepare_plan.sh`, 9 test. Phiên thực thi báo prompt của ba issue ở W014-3 khớp từng byte với bản điền tay. Dấu bọc nằm sẵn trong `boss.md`; script không lọc thẻ giả, hàng rào thật là `check_patch.sh`. W009-5 phải lấy tiêu đề và nội dung issue từ payload sự kiện, vì hash chỉ tính trên nội dung.
+- Báo cáo W009-3 (2026-12-22, phiên Claude Code, Sonnet; Supervisor review):
+  - Đã đổi: `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`
+  - Test đỏ trước khi sửa: 45/45 khi chưa có script; sau đó "CR giấu dòng status", "chỉ nhận *.test.ts và test_*.py", "thành phần bắt đầu bằng dấu chấm", "SPEC đã có ở HEAD" (script cho qua trước khi sửa)
+  - Đã chạy: `bash scripts/check.sh` → PASS (bats 50/50 cho file này); ShellCheck 0.11.0 → sạch; Bash 5.3 trong container `bats/bats:1.13.0` → PASS
+  - Chưa chạy và lý do: actionlint, zizmor (máy chưa cài, không sửa workflow); chưa chạy trên ubuntu-24.04 ngoài CI
+  - Diễn giải (Supervisor đã duyệt): đọc thay đổi thật qua index tạm vì `--summary` không báo sửa đích symlink; front-matter chỉ gồm `id`, `status`, `size`; thư mục test chỉ nhận `*.test.ts`, `test_*.py`, không thành phần ẩn; không sửa SPEC đã có; giới hạn cỡ để W011-1

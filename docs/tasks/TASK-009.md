@@ -160,3 +160,11 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Đã chạy: `bash scripts/check.sh` → PASS (bats 50/50 cho file này); ShellCheck 0.11.0 → sạch; Bash 5.3 trong container `bats/bats:1.13.0` → PASS
   - Chưa chạy và lý do: actionlint, zizmor (máy chưa cài, không sửa workflow); chưa chạy trên ubuntu-24.04 ngoài CI
   - Diễn giải (Supervisor đã duyệt): đọc thay đổi thật qua index tạm vì `--summary` không báo sửa đích symlink; front-matter chỉ gồm `id`, `status`, `size`; thư mục test chỉ nhận `*.test.ts`, `test_*.py`, không thành phần ẩn; không sửa SPEC đã có; giới hạn cỡ để W011-1
+- Báo cáo W009-1 (2026-12-22, phiên Claude Code, Sonnet; chờ Supervisor review):
+  - Đã đổi: `scripts/ai/run_model.sh`, `ai/models.json`, `tests/ai/run_model.bats`, `tests/ai/fixtures/claude-bin/claude`
+  - Test đỏ trước khi sửa: 14 test khi chưa có script (test thứ 15, job bị huỷ, thêm sau)
+  - Đã chạy: `bash scripts/check.sh` → PASS; ShellCheck 0.11.0 → sạch; Bash 5 + GNU coreutils trong container → 15/15
+  - Chưa chạy và lý do: không gọi model thật, chỉ claude giả; chưa chạy cờ CONTRACTS §8 trên Linux (W010-4)
+  - `ai/models.json` tạm dùng boss `claude-opus-5-6`, worker `claude-sonnet-5-6` (đã thử ở W014-3); **Owner còn xác nhận ở W009-0**
+  - Quota: chỉ trả 10 khi `is_error` và `api_error_status` = 429. [Tài liệu headless](https://code.claude.com/docs/en/headless) (xem 2026-12-22) nói lỗi API cho `is_error: true` với `subtype: "success"`, không mô tả `api_error_status`; phản hồi hết lượt qua OmniRoute chưa thử
+  - Cần để ý ở W009-5: `timeout` mặc định 720s; DESIGN nhắc `--settings` từ `main` nhưng CONTRACTS §8 không có, script theo CONTRACTS

@@ -47,10 +47,18 @@ Các bước này cần quyền trên tài khoản GitHub và Tailscale, nên ag
 5. Tạo GitHub App với quyền: Contents RW, Pull requests RW, Issues RW, **Actions R**, Metadata R; **không** có Workflows. Cài App vào repo sản phẩm.
 
 **GĐ2: Khoá và vận hành** (trong repo sản phẩm)
-1. Environment `ai-publish`: secret `APP_CLIENT_ID`, `APP_PRIVATE_KEY`.
+
+Tạo environment ở Settings → Environments. Với **cả hai** environment, đặt "Deployment branches and tags" là "Selected branches and tags" và chỉ thêm một quy tắc loại Branch tên `main`. Nhờ đó workflow chạy ở nhánh khác không đọc được secret.
+
+1. Environment `ai-publish`: secret `APP_CLIENT_ID` (Client ID của GitHub App ở GĐ1 bước 5), `APP_PRIVATE_KEY` (toàn bộ nội dung file private key `.pem` của App).
 2. Environment `ai-agent`: secret `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`. OAuth client cần scope `auth_keys` và tag `tag:ci`. ACL của tailnet chỉ cho `tag:ci` tới `omniroute:port`.
-3. Biến repo: `AI_ENABLED=true`, `OMNIROUTE_HEALTH_URL=<url kiểm sức khoẻ OmniRoute trong tailnet>`.
+
+   Không đặt các secret này ở cấp repo (Settings → Secrets and variables → Actions → Secrets).
+3. Biến repo (cùng trang, tab Variables): `AI_ENABLED=true`, `OMNIROUTE_HEALTH_URL=<url kiểm sức khoẻ OmniRoute trong tailnet>`.
 4. Tạo nhánh sổ cái, một lần: `git switch --orphan ledger && git commit --allow-empty -m "ledger: init" && git push origin ledger`.
+5. Kiểm cài đặt, chạy từ gốc repo `agent-platform` bằng `gh` đã đăng nhập tài khoản admin: `bash scripts/admin/check_setup.sh <owner>/<sản-phẩm>`. Mọi dòng phải là `PASS`.
+
+Lịch `janitor` chạy vào phút 7, 22, 37, 52 nhưng GitHub có thể chạy trễ. Với repo public, GitHub tắt lịch sau 60 ngày repo không hoạt động. Bật lại: vào tab Actions, chọn `janitor`, bấm Enable workflow; hoặc bấm Run workflow để chạy tay một lần.
 
 ## Kiểm chứng trên GitHub
 

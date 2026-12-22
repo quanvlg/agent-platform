@@ -102,7 +102,7 @@ for id in $ids; do
     # Vitest lọc theo chuỗi con: dấu / cuối để 1 không khớp 10, --exclude để
     # không chạy thư mục tests/acceptance lồng ở nơi khác (vd. apps/x/).
     # shellcheck disable=SC2086  # cố ý tách lệnh thành từ
-    run_tool $VITEST_CMD "--exclude=**/*/$ACCEPT_DIR/**" "$dir/" --reporter=junit "--outputFile=$out"
+    run_tool $VITEST_CMD "--exclude=**/*/$ACCEPT_DIR/**" "$dir/" --reporter=default --reporter=junit "--outputFile=$out"
     echo "vitest $dir -> $rc"
     [[ "$rc" == 0 ]] || all_green=false
     if [[ -s "$out" ]]; then
@@ -140,7 +140,7 @@ for id in $ids; do
 
   # Mã thoát của công cụ chỉ dùng để gợi ý lý do, không quyết định đạt hay không.
   if (( report_rc != 0 )); then
-    if [[ "$status" == done ]]; then
+    if [[ "$status" == "done" ]]; then
       failures+=("$id: SPEC đã done nhưng test chấp nhận không đạt")
     elif [[ "$all_green" == true && "$missing" == false ]]; then
       failures+=("$id: SPEC chưa cài đặt nhưng test chấp nhận đã xanh (test không kiểm được gì)")

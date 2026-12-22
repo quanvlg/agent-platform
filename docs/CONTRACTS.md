@@ -51,7 +51,7 @@ def test_ac1_bo_dau():
 Cả hai công cụ đều xuất JUnit. Lệnh:
 
 ```sh
-npx --no -- vitest run "$dir" --reporter=junit --outputFile="$out"
+npx --no -- vitest run "$dir" --reporter=default --reporter=junit --outputFile="$out"
 uv run --frozen pytest -q --continue-on-collection-errors "$dir" --junitxml="$out"
 ```
 

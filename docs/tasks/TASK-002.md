@@ -43,11 +43,11 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 Đối chiếu FR-01 / AC-01 trong [PROJECT](../PROJECT.md) và [ma trận kiểm thử](../TEST_STRATEGY.md#3-test-design).
 
-- [ ] AC1 (AC-01): Trên repo sản phẩm thử, 5 PR thử trong `README.md` "Kiểm chứng trên GitHub" GĐ1 cho kết quả `ci / ci-gate` đúng như bảng.
+- [x] AC1 (AC-01): Trên repo sản phẩm thử, 5 PR thử trong `README.md` "Kiểm chứng trên GitHub" GĐ1 cho kết quả `ci / ci-gate` đúng như bảng.
 - [ ] AC2: Ruleset chặn merge khi `ci-gate` đỏ hoặc thiếu lượt duyệt của code owner.
 - [ ] AC3: `ci-gate` của repo platform xanh trên `main`.
-- [ ] AC5: Workflow mẫu truyền đúng mọi secret mà workflow dùng chung khai báo; có test giữ điều này.
-- [ ] AC6: `platform_ref` khác SHA ở `uses` thì CI đỏ. Phần Python của CI chạy xanh trên dự án mẫu.
+- [x] AC5: Workflow mẫu truyền đúng mọi secret mà workflow dùng chung khai báo; có test giữ điều này.
+- [x] AC6: `platform_ref` khác SHA ở `uses` thì CI đỏ. Phần Python của CI chạy xanh trên dự án mẫu.
 - [x] AC4: `acceptance.sh` đúng với 10 kịch bản trong `tests/ci/acceptance.bats`.
 
 ## Constraints
@@ -65,8 +65,8 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 | W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Xong |
 | W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Xong |
 | W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Xong |
-| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Đang làm |
-| W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Chờ |
+| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Xong |
+| W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Đang làm |
 
 W002-1 và W002-2 làm song song được.
 
@@ -257,3 +257,15 @@ W002-1 và W002-2 làm song song được.
 
 - Lỗi phát hiện khi chạy W002-5 (2026-12-22): `ci-gate` trong `product-ci.yml` dùng `not(...)`, jq không có hàm này, nên cổng luôn đỏ ở mọi repo sản phẩm. Trước đó bị zizmor đỏ che mất. Đã sửa, thêm `tests/ci/product_gate.bats` chạy đúng đoạn mã trong workflow (4 test, đỏ trước khi sửa).
 - 2026-12-22: Owner cho phép ghim hai action trong `owner-ci-verifier.yml` theo SHA và merge PR #20 của repo thử khi `ci / ci-gate` và `e2-verify` xanh.
+- W002-5 xong: PR quanvlg/test_multi_agents#20 merge tại `3938e00`, `ci / ci-gate` và `e2-verify` xanh.
+- Báo cáo W002-6 bước 2 và 3 (2026-12-22, phiên Claude Code; Supervisor đối chiếu lại trên GitHub): cả 5 PR thử đúng bảng, còn mở để Owner thử merge.
+
+| PR thử | Mong đợi | Thật |
+|---|---|---|
+| [#21](https://github.com/quanvlg/test_multi_agents/pull/21) sạch, có test | xanh | xanh |
+| [#22](https://github.com/quanvlg/test_multi_agents/pull/22) lỗi lint | đỏ | đỏ ở `ts` |
+| [#23](https://github.com/quanvlg/test_multi_agents/pull/23) code không có test | đỏ | đỏ ở `coverage` |
+| [#24](https://github.com/quanvlg/test_multi_agents/pull/24) chèn mẫu trong `run:` | đỏ | đỏ ở `zizmor` |
+| [#25](https://github.com/quanvlg/test_multi_agents/pull/25) test chấp nhận xanh sẵn | đỏ | đỏ ở `acceptance` |
+
+- Còn lại của TASK-002: áp ruleset và thử merge PR đỏ (AC2), CI `main` sau khi áp (AC3).

@@ -36,7 +36,7 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | ID | Task | Milestone | Risk | Owner | Status | Branch / PR |
 |---|---|---|---|---|---|---|
 | TASK-001 | Bootstrap: điền các mục [TBD] của dự án | M0 | Low | Human + AI | Done | #1, #3, #5 |
-| TASK-002 | GĐ1 Nền: CI bắt buộc, ruleset, template repo sản phẩm | M1 | Medium | Human + AI | In Progress | #1, #5, #8, #9, #10, #11 |
+| TASK-002 | GĐ1 Nền: CI bắt buộc, ruleset, template repo sản phẩm | M1 | Medium | Human + AI | In Progress | #1, #5, #8, #9, #10, #11, #22 |
 | TASK-003 | GĐ2 Khoá và vận hành: khoá ref, gate, finalize, janitor, sổ cái | M2 | High | Human + AI | Blocked | `feat/TASK-003-lock-ops` · `6ae8db8` |
 | TASK-004 | Kế hoạch v2.1 và tiêu chí kiểm soát rủi ro | M0 | Low | Human + AI | Done | #3, #5 |
 | TASK-005 | Trang review kiến trúc v2.1 | M0 | Low | Human + AI | Done | #3; trang đã xoá |

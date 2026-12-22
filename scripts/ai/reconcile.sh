@@ -72,7 +72,8 @@ while IFS=$'\t' read -r id attempts status conclusion ts; do
     jobs="$(api --paginate "repos/$REPO/actions/runs/$id/attempts/$a/jobs?per_page=100" \
       --jq '.jobs[] | select(.conclusion != "skipped") | .name')" || fail "không lấy được job của run $id"
     # Tên job của workflow được gọi có dạng "<job gọi> / <job>".
-    grep -qE '(^| / )(agent|finalize)$' <<<"$jobs" || continue
+    # Run cũ có một job agent; từ khi có hai vòng là agent_1, agent_2.
+    grep -qE '(^| / )(agent|agent_[12]|finalize)$' <<<"$jobs" || continue
     result="$conclusion"
     if (( a != attempts )); then
       result="$(api "repos/$REPO/actions/runs/$id/attempts/$a" --jq .conclusion)" \

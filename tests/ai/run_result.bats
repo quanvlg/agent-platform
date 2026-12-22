@@ -129,3 +129,10 @@ FIRST_RED=verify_1=success:fail_code
   called true false
   is build 'failure|agent_2: failure,verify_2: skipped,publish: skipped|infra|1'
 }
+
+@test "gate thuộc attempt khác: chưa gọi model nên rounds 0; cùng attempt thì đếm như thường" {
+  n $FIRST_RED agent_2=success verify_2=failure publish=skipped
+  NEEDS="$(jq -c '.gate.outputs = {attempt: "1"}' <<<"$NEEDS")"
+  RUN_ATTEMPT=2 is build 'failure|verify_2: failure,publish: skipped||0'
+  RUN_ATTEMPT=1 is build 'failure|verify_2: failure,publish: skipped||2'
+}

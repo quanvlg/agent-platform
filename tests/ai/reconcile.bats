@@ -81,6 +81,23 @@ reconcile() { run "$AI/reconcile.sh" 2026-12; }
   [ "$status" -eq 3 ]
 }
 
+@test "tên job hai vòng: agent_1 hoặc agent_2 đã chạy mà finalize không chạy vẫn tính" {
+  add_run 11 cancelled
+  jobs 11 1 "agent / gate|success" "agent / agent_1|cancelled" "agent / verify_1|skipped" "agent / agent_2|skipped" "agent / finalize|skipped"
+  add_run 12 failure
+  jobs 12 1 "agent / gate|success" "agent / agent_2|failure" "agent / finalize|skipped"
+  add_run 13 success
+  jobs 13 1 "agent / gate|success" "agent / agent_1|skipped" "agent / agent_2|skipped" "agent / finalize|skipped"
+  add_run 14 success
+  jobs 14 1 "agent / gate|success" "agent / agent_1x|success" "agent / my_agent_1|success"
+  # Run cũ, trước khi có hai vòng
+  add_run 15 failure
+  jobs 15 1 "agent / gate|success" "agent / agent|failure" "agent / finalize|skipped"
+  reconcile
+  [ "$status" -eq 3 ]
+  [ "$(missing | jq -r .run_id | paste -sd , -)" = 11,12,15 ]
+}
+
 @test "mỗi attempt một dòng, result lấy theo attempt" {
   add_run 11 success 2; ran 11 1; ran 11 2
   echo failure > "$FAKE_GH_STATE/attempts/11_1"

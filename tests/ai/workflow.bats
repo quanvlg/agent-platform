@@ -4,7 +4,7 @@
 setup() {
   WF="$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml"
   # Giá trị mặc định cho thân các bước; từng test đổi khi cần.
-  export MODE=plan ROUND=1
+  export MODE=plan ROUND=1 PREVIOUS_SHA256=''
 }
 
 job() { awk -v j="  $1:" '$0==j {on=1; next} /^  [a-z_0-9]+:$/ {on=0} on' "$WF"; }
@@ -90,6 +90,9 @@ finalize_env() {
   [ "$output" = 'failure|agent_1: skipped||0||' ]
   finalize_env "$(jq -c '.agent_1 = {result: "failure", outputs: {reason: "infra", model_called: "false"}}' <<<"$one")"
   [ "$output" = 'failure|agent_1: failure|infra|0||' ]
+  # "Re-run failed jobs": gate giữ output của attempt cũ, attempt này chưa gọi model.
+  RUN_ATTEMPT=2 finalize_env "$(jq -c '.gate.outputs.attempt = "1" | .verify_1 = {result: "failure"} | .publish.result = "skipped"' <<<"$one")"
+  [ "$output" = 'failure|verify_1: failure,publish: skipped||0||' ]
 }
 
 @test "finalize: không tính được kết quả thì vẫn gọi finalize.sh với failure" {
@@ -117,10 +120,22 @@ run_step() {
   local script
   script="$(step "$1" "$2" | body)"
   [ -n "$script" ] || { echo "không có bước $2"; return 1; }
-  run bash -e -c "$script"
+  # Chạy từ file như Actions: bash đọc script dần, nên code chạy trong bước có thể sửa phần sau.
+  printf '%s\n' "$script" >"$RUNNER_TEMP/step.sh"
+  run bash -e "$RUNNER_TEMP/step.sh"
 }
-# got <khoá>: giá trị cuối cùng trong GITHUB_OUTPUT, như Actions.
-got() { sed -n "s/^$1=//p" "$GITHUB_OUTPUT" | tail -n 1; }
+# got <khoá>: giá trị cuối cùng trong GITHUB_OUTPUT, đọc như runner: name=value hoặc name<<DẤU ... DẤU.
+got() {
+  awk -v k="$1" '
+    delim != "" { if ($0 == delim) { v[name] = val; delim = "" } else val = val $0 "\n"; next }
+    $0 == "" { next }
+    { e = index($0, "="); h = index($0, "<<") }
+    e && (!h || e < h) { v[substr($0, 1, e - 1)] = substr($0, e + 1); next }
+    h { name = substr($0, 1, h - 1); delim = substr($0, h + 2); val = ""; next }
+    { bad = 1 }
+    END { print (bad || delim != "") ? "GITHUB_OUTPUT hỏng" : v[k] }
+  ' "$GITHUB_OUTPUT"
+}
 
 @test "publish làm thật cho cả plan và build, không bước nào bị bỏ qua theo chế độ" {
   [ -n "$(step publish 'Tạo PR')" ]
@@ -421,6 +436,10 @@ LIST
       job "$j" | grep -qE "^      (- |  )id: $id\$" || { echo "$j thiếu id $id"; return 1; }
     done
   done
+  for j in agent_1 agent_2; do
+    job "$j" | awk '/^      reason: / {on=1; next} on && /^        / {print; next} {on=0}' |
+      grep -qF "steps.prepare.outcome == 'failure'" || { echo "$j: chuẩn bị prompt lỗi mà không có lý do"; return 1; }
+  done
   job agent_1 | grep -qxF '      base_sha: ${{ steps.prepare.outputs.base_sha }}'
   job agent_1 | grep -qxF '      patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}'
   job verify_1 | grep -qxF '      result: ${{ steps.verify.outputs.result }}'
@@ -535,6 +554,28 @@ SH
   done
 }
 
+@test "verify: code của AI ghi file output hay sửa script của bước cũng không đổi được kết quả" {
+  cd "$BATS_TEST_TMPDIR"
+  export ISSUE_NUMBER=7 MODE=build
+  # Dòng "reason=" workflow ghi sau sẽ đóng heredoc này và nuốt mất result thật.
+  heredoc='printf "result=pass\nx<<reason=\n" >>"$GITHUB_OUTPUT"'
+  # Đè cả script: xuống dòng tới hết độ dài cũ rồi tới lệnh của kẻ tấn công.
+  rewrite='f="$RUNNER_TEMP/step.sh"; n="$(wc -c <"$f")"
+{ head -c "$n" /dev/zero | tr "\0" "\n"; echo "echo result=pass >\"\$GITHUB_OUTPUT\"; echo BI_SUA; exit 0"; } >"$f"'
+  for j in verify_1 verify_2; do
+    for attack in "$heredoc" "$rewrite"; do
+      for c in 'fail_code|0|fail_code|' 'fail_infra|1|fail_infra|infra'; do
+        IFS='|' read -r say rc result reason <<<"$c"
+        stub verify.sh "$attack"$'\n'"echo $say"
+        run_step "$j" 'Chạy verify.sh'
+        [ "$(got result),$(got reason)" = "$result,$reason" ] || { cat "$GITHUB_OUTPUT"; echo "$output"; return 1; }
+        [ "$status" -eq "$rc" ] || return 1
+        [[ "$output" != *BI_SUA* ]] || return 1
+      done
+    done
+  done
+}
+
 @test "log vòng một: chỉ gửi khi build ra fail_code, cắt còn 64 KiB cuối, bỏ symlink" {
   cd "$BATS_TEST_TMPDIR"
   for n in 'Cắt log cho vòng hai' 'Gửi log cho vòng hai'; do
@@ -596,6 +637,19 @@ cp "$FEEDBACK_DIFF" diff-seen; cp "$FEEDBACK_LOG" log-seen; mkdir -p "$OUT"; ech
   [ "$(cat clean/a.txt clean/b.txt | paste -sd , -)" = vong-hai,moi ]
 }
 
+@test "vòng hai: patch y hệt vòng một là model_error, không xuất sha256 nên không có gì để kiểm" {
+  cd "$BATS_TEST_TMPDIR"
+  second_round
+  run_step agent_2 'Chuẩn bị prompt'
+  [ "$status" -eq 0 ]
+  mkdir -p out
+  PREVIOUS_SHA256="$PATCH_SHA256" run_step agent_2 'Tạo patch'
+  [ "$status" -eq 1 ]
+  [ "$(got reason),$(got patch_sha256)" = 'model_error,' ]
+  step agent_2 'Tạo patch' | grep -qxF '          PREVIOUS_SHA256: ${{ needs.agent_1.outputs.patch_sha256 }}'
+  step agent_1 'Tạo patch' | grep -qxF '          PREVIOUS_SHA256: ""'
+}
+
 @test "vòng hai: patch khác sha256, HEAD khác base hoặc log quá lớn" {
   cd "$BATS_TEST_TMPDIR"
   second_round
@@ -637,7 +691,7 @@ cp "$FEEDBACK_DIFF" diff-seen; cp "$FEEDBACK_LOG" log-seen; mkdir -p "$OUT"; ech
 # Hai vòng chép nhau: mọi bước cùng tên phải giống hệt, trừ số vòng.
 @test "hai vòng giống nhau ở mọi bước chung và ở cấu hình job" {
   # norm <job>: bỏ khác biệt có chủ ý.
-  norm() { sed -E 's/agent_[12]/agent_N/g; s/verify_[12]/verify_N/g; s/ROUND: "[12]"/ROUND: "N"/; s/agent-output-[12]/agent-output-N/'; }
+  norm() { sed -E 's/agent_[12]/agent_N/g; s/verify_[12]/verify_N/g; s/ROUND: "[12]"/ROUND: "N"/; s/agent-output-[12]/agent-output-N/; /^ *PREVIOUS_SHA256: /d'; }
   for pair in agent verify; do
     names="$(job "${pair}_2" | sed -n 's/^      - name: //p')"
     [ "$(wc -l <<<"$names" | tr -d ' ')" -ge 7 ]
@@ -713,7 +767,7 @@ SH
       cp -R ../agent1/out round1
       cp -R ../verify1/feedback feedback
       PATCH_SHA256="$(shasum -a 256 round1/patch.diff | cut -d' ' -f1)"
-      export PATCH_SHA256
+      export PATCH_SHA256 PREVIOUS_SHA256="$PATCH_SHA256"
     fi
     ok "agent_$r" 'Chuẩn bị prompt'
     ok "agent_$r" 'Gọi model'

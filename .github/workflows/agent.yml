@@ -130,7 +130,7 @@ jobs:
         ${{ steps.prepare.outputs.reason || steps.agent.outputs.reason || steps.patch.outputs.reason ||
         ((steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
         steps.platform.outcome == 'failure' || steps.repo.outcome == 'failure' ||
-        steps.claude.outcome == 'failure') && 'infra') || '' }}
+        steps.claude.outcome == 'failure' || steps.prepare.outcome == 'failure') && 'infra') || '' }}
       # publish so patch với hai giá trị này, không tin artifact (CONTRACTS §4).
       base_sha: ${{ steps.prepare.outputs.base_sha }}
       patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}
@@ -266,6 +266,7 @@ jobs:
           ROUND: "1"
           BASE_SHA: ${{ steps.prepare.outputs.base_sha }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PREVIOUS_SHA256: ""
         run: |
           set -euo pipefail
           export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -287,6 +288,11 @@ jobs:
             exit 1
           fi
           sha="$(sha256sum out/patch.diff | cut -d' ' -f1)"
+          if [[ "$sha" == "$PREVIOUS_SHA256" ]]; then
+            echo "::error::Model không đổi gì so với vòng một" >&2
+            echo "reason=model_error" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
           jq -nc --arg mode "$MODE" --argjson round "$ROUND" \
             --argjson issue "$ISSUE_NUMBER" --arg base "$BASE_SHA" --arg sha "$sha" \
             '{schema: 1, mode: $mode, issue: $issue, round: $round, base_sha: $base, patch_sha256: $sha}' \
@@ -373,8 +379,9 @@ jobs:
           working-directory: repo
           cache: "false"
 
-      # verify.sh chạy code do AI viết. Luôn ghi result và reason sau khi nó xong: dòng cuối thắng,
-      # nên dòng mà code đó tự chèn vào file output không có tác dụng.
+      # verify.sh chạy code do AI viết, và code đó ghi được vào file output lẫn script của bước này.
+      # Vì vậy ghi đè file output sau khi verify.sh xong (ghi nối thì một heredoc dở dang nuốt được kết
+      # quả), và gói cả thân trong main để Bash đọc hết script trước khi chạy.
       # Build ra fail_code thì bước vẫn xanh: job đỏ sẽ làm GitHub bỏ qua vòng hai.
       - name: Chạy verify.sh
         id: verify
@@ -385,19 +392,22 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           VERIFY_TIMEOUT: "120"
         run: |
-          result=fail_infra reason=infra
-          if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh "$MODE" "$ISSUE_NUMBER" out/patch.diff repo)"; then
-            case "$(tail -n 1 <<<"$printed")" in
-              pass) result=pass reason="" ;;
-              fail_code)
-                result=fail_code reason=""
-                if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
-                ;;
-            esac
-          fi
-          printf 'result=%s\nreason=%s\n' "$result" "$reason" >>"$GITHUB_OUTPUT"
-          echo "verify: $result"
-          [[ "$result" == pass || ( "$MODE" == build && "$result" == fail_code ) ]]
+          main() {
+            result=fail_infra reason=infra
+            if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh "$MODE" "$ISSUE_NUMBER" out/patch.diff repo)"; then
+              case "$(tail -n 1 <<<"$printed")" in
+                pass) result=pass reason="" ;;
+                fail_code)
+                  result=fail_code reason=""
+                  if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
+                  ;;
+              esac
+            fi
+            printf 'result=%s\nreason=%s\n' "$result" "$reason" >"$GITHUB_OUTPUT"
+            echo "verify: $result"
+            [[ "$result" == pass || ( "$MODE" == build && "$result" == fail_code ) ]]
+          }
+          main; exit
 
       - name: Cắt log cho vòng hai
         id: log
@@ -434,7 +444,7 @@ jobs:
         ((steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
         steps.platform.outcome == 'failure' || steps.repo.outcome == 'failure' ||
         steps.claude.outcome == 'failure' || steps.patch_1.outcome == 'failure' ||
-        steps.log_1.outcome == 'failure') && 'infra') || '' }}
+        steps.log_1.outcome == 'failure' || steps.prepare.outcome == 'failure') && 'infra') || '' }}
       # Dùng cùng base_sha của agent_1 (CONTRACTS §4).
       patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
@@ -589,6 +599,7 @@ jobs:
           ROUND: "2"
           BASE_SHA: ${{ steps.prepare.outputs.base_sha }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PREVIOUS_SHA256: ${{ needs.agent_1.outputs.patch_sha256 }}
         run: |
           set -euo pipefail
           export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -610,6 +621,11 @@ jobs:
             exit 1
           fi
           sha="$(sha256sum out/patch.diff | cut -d' ' -f1)"
+          if [[ "$sha" == "$PREVIOUS_SHA256" ]]; then
+            echo "::error::Model không đổi gì so với vòng một" >&2
+            echo "reason=model_error" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
           jq -nc --arg mode "$MODE" --argjson round "$ROUND" \
             --argjson issue "$ISSUE_NUMBER" --arg base "$BASE_SHA" --arg sha "$sha" \
             '{schema: 1, mode: $mode, issue: $issue, round: $round, base_sha: $base, patch_sha256: $sha}' \
@@ -695,8 +711,9 @@ jobs:
           working-directory: repo
           cache: "false"
 
-      # verify.sh chạy code do AI viết. Luôn ghi result và reason sau khi nó xong: dòng cuối thắng,
-      # nên dòng mà code đó tự chèn vào file output không có tác dụng.
+      # verify.sh chạy code do AI viết, và code đó ghi được vào file output lẫn script của bước này.
+      # Vì vậy ghi đè file output sau khi verify.sh xong (ghi nối thì một heredoc dở dang nuốt được kết
+      # quả), và gói cả thân trong main để Bash đọc hết script trước khi chạy.
       # Build ra fail_code thì bước vẫn xanh: job đỏ sẽ làm GitHub bỏ qua vòng hai.
       - name: Chạy verify.sh
         id: verify
@@ -707,19 +724,22 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           VERIFY_TIMEOUT: "120"
         run: |
-          result=fail_infra reason=infra
-          if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh "$MODE" "$ISSUE_NUMBER" out/patch.diff repo)"; then
-            case "$(tail -n 1 <<<"$printed")" in
-              pass) result=pass reason="" ;;
-              fail_code)
-                result=fail_code reason=""
-                if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
-                ;;
-            esac
-          fi
-          printf 'result=%s\nreason=%s\n' "$result" "$reason" >>"$GITHUB_OUTPUT"
-          echo "verify: $result"
-          [[ "$result" == pass || ( "$MODE" == build && "$result" == fail_code ) ]]
+          main() {
+            result=fail_infra reason=infra
+            if printed="$(OUT="$RUNNER_TEMP/verify" platform/scripts/ai/verify.sh "$MODE" "$ISSUE_NUMBER" out/patch.diff repo)"; then
+              case "$(tail -n 1 <<<"$printed")" in
+                pass) result=pass reason="" ;;
+                fail_code)
+                  result=fail_code reason=""
+                  if [[ "$MODE" == plan ]]; then reason=spec_invalid; fi
+                  ;;
+              esac
+            fi
+            printf 'result=%s\nreason=%s\n' "$result" "$reason" >"$GITHUB_OUTPUT"
+            echo "verify: $result"
+            [[ "$result" == pass || ( "$MODE" == build && "$result" == fail_code ) ]]
+          }
+          main; exit
 
   publish:
     needs: [gate, agent_1, verify_1, agent_2, verify_2]

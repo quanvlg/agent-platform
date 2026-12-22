@@ -10,6 +10,8 @@ if (( $# != 1 )) || [[ ! "$1" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
 fi
 repo="$1"
 envs="ai-publish ai-agent"
+# Địa chỉ trong tailnet: phải là secret, vì Actions in biến repo ra log công khai.
+addresses="OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL"
 
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
@@ -83,7 +85,7 @@ bad=""
 for env in $envs; do
   case "$env" in
     ai-publish) want="APP_CLIENT_ID APP_PRIVATE_KEY" ;;
-    ai-agent) want="TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY" ;;
+    ai-agent) want="TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY $addresses" ;;
   esac
   if query "environments/$env/secrets?per_page=100" "$(items secrets) | .[].name"; then
     # shellcheck disable=SC2086
@@ -98,7 +100,7 @@ if [[ -z "$bad" ]]; then pass "secret environment"; else fail "secret environmen
 # 4: secret không được nằm ở cấp repo
 if query "actions/secrets?per_page=100" "$(items secrets) | .[].name"; then
   found=""
-  for name in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY; do
+  for name in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY $addresses; do
     if grep -qxF "$name" <<<"$result"; then found="$found $name"; fi
   done
   if [[ -z "$found" ]]; then pass "secret cấp repo"; else fail "secret cấp repo" "phải xoá${found}"; fi
@@ -108,8 +110,12 @@ fi
 
 # 5: biến (API này tối đa 30 mục một trang)
 if query "actions/variables?per_page=30" "$(items variables) | .[].name"; then
-  absent=$(missing "$result" AI_ENABLED OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL)
-  if [[ -z "$absent" ]]; then pass "biến"; else fail "biến" "thiếu $absent"; fi
+  bad=""
+  grep -qxF AI_ENABLED <<<"$result" || bad=" thiếu AI_ENABLED;"
+  for name in $addresses; do
+    if grep -qxF "$name" <<<"$result"; then bad="$bad phải xoá $name (đặt làm secret của ai-agent);"; fi
+  done
+  if [[ -z "$bad" ]]; then pass "biến"; else fail "biến" "${bad# }"; fi
 else
   fail "biến" "$error"
 fi

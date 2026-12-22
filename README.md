@@ -51,10 +51,10 @@ Các bước này cần quyền trên tài khoản GitHub và Tailscale, nên ag
 Tạo environment ở Settings → Environments. Với **cả hai** environment, đặt "Deployment branches and tags" là "Selected branches and tags" và chỉ thêm một quy tắc loại Branch tên `main`. Nhờ đó workflow chạy ở nhánh khác không đọc được secret.
 
 1. Environment `ai-publish`: secret `APP_CLIENT_ID` (Client ID của GitHub App ở GĐ1 bước 5), `APP_PRIVATE_KEY` (toàn bộ nội dung file private key `.pem` của App).
-2. Environment `ai-agent`: secret `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `OMNIROUTE_CI_KEY` (key OmniRoute riêng cho CI). OAuth client cần scope `auth_keys` và tag `tag:ci`. ACL của tailnet chỉ cho `tag:ci` tới `omniroute:port`.
+2. Environment `ai-agent`: secret `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `OMNIROUTE_CI_KEY` (key OmniRoute riêng cho CI), `OMNIROUTE_HEALTH_URL` (URL kiểm sức khoẻ OmniRoute trong tailnet), `OMNIROUTE_BASE_URL` (URL API OmniRoute cho Claude Code trong tailnet). Hai URL là secret để không hiện trong log công khai; viết tên máy bằng chữ thường, vì GitHub che đúng từng chữ; giữ sẵn giá trị ở nơi riêng, vì GitHub không cho xem lại secret. OAuth client cần scope `auth_keys` và tag `tag:ci`. ACL của tailnet chỉ cho `tag:ci` tới `omniroute:port`.
 
    Không đặt các secret này ở cấp repo (Settings → Secrets and variables → Actions → Secrets).
-3. Biến repo (cùng trang, tab Variables): `AI_ENABLED=true`, `OMNIROUTE_HEALTH_URL=<url kiểm sức khoẻ OmniRoute trong tailnet>`, `OMNIROUTE_BASE_URL=<url API OmniRoute cho Claude Code trong tailnet>`.
+3. Biến repo (cùng trang, tab Variables): `AI_ENABLED=true`. Không đặt địa chỉ OmniRoute ở đây.
 4. Tạo nhánh sổ cái, một lần: `git switch --orphan ledger && git commit --allow-empty -m "ledger: init" && git push origin ledger`.
 5. Kiểm cài đặt, chạy từ gốc repo `agent-platform` bằng `gh` đã đăng nhập tài khoản admin: `bash scripts/admin/check_setup.sh <owner>/<sản-phẩm>`. Mọi dòng phải là `PASS`.
 
@@ -84,7 +84,7 @@ Chạy trên repo sản phẩm thử. Ghi kết quả vào Handoff của task t�
 | Cancel cả finalize (hoặc xoá run) | janitor dọn ở lần chạy kế tiếp (lịch 15 phút một lần) khi thấy run đã kết thúc hoặc không còn. Run còn chạy quá TTL (115 phút) thì janitor giữ khoá và báo lỗi để Owner huỷ run |
 | `AI_ENABLED=false` | gate bỏ qua, không khoá |
 | Tài khoản phụ (quyền read) gắn nhãn | gate bỏ qua, không comment |
-| Sửa `OMNIROUTE_HEALTH_URL` thành địa chỉ sai | job agent lỗi sau khi lệnh kiểm tra kết nối thất bại (timeout của curl là 10 giây), khoá được nhả |
+| Sửa secret `OMNIROUTE_HEALTH_URL` thành địa chỉ sai | job agent lỗi sau khi lệnh kiểm tra kết nối thất bại (timeout của curl là 10 giây), khoá được nhả |
 | Đổi `platform_ref` khác SHA ở `uses:` | gate lỗi ngay ở bước đối chiếu |
 
 ## Lưu ý về ruleset

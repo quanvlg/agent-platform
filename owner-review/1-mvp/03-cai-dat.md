@@ -20,7 +20,7 @@
 | 5 | Tạo GitHub App và cài **chỉ** vào repo này | Khó | Có Contents, Pull requests, Issues (ghi) và Actions (đọc); không có Workflows |
 | 6 | Tạo hai environment, chỉ cho nhánh `main` dùng | Khó | `ai-publish` giữ khoá App; `ai-agent` giữ khoá Tailscale và OmniRoute |
 | 7 | Tailscale: tạo `tag:ci`, OAuth client, ACL chỉ tới cổng OmniRoute | Khó | Bước kiểm kết nối trong run đạt |
-| 8 | Tạo nhánh `ledger`, đặt `OMNIROUTE_HEALTH_URL` và `AI_ENABLED=true` | Dễ | Gắn nhãn thử thì có một dòng mới trong sổ cái |
+| 8 | Tạo nhánh `ledger`, đặt `AI_ENABLED=true` | Dễ | Gắn nhãn thử thì có một dòng mới trong sổ cái |
 
 Áp ruleset ở bước 4 sau khi check đã xanh ít nhất một lần. Làm trước thì mọi PR bị kẹt.
 
@@ -31,6 +31,7 @@
 | `APP_CLIENT_ID`, `APP_PRIVATE_KEY` | `ai-publish` | gate, publish, finalize, janitor |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | `ai-agent` | agent |
 | `OMNIROUTE_CI_KEY` | `ai-agent` | agent |
+| `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` (địa chỉ, để GitHub che trong log) | `ai-agent` | agent |
 
 - Workflow của repo phải truyền từng secret theo tên cho workflow dùng chung. Mẫu hiện tại **chưa làm** ([V-01](../danh-gia.md#điểm-yếu-và-rủi-ro)).
 - Không đặt các secret này ở cấp repo, vì khi đó mọi workflow trong repo đều đọc được.

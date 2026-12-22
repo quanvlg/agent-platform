@@ -63,7 +63,7 @@ sequenceDiagram
 | `scripts/ai/ledger.sh` | Thêm một dòng JSON vào sổ cái | `ledger.sh '<json>'`, thử lại tối đa 3 lần | contents API |
 | `scripts/ai/janitor.sh` | Dọn khoá của run đã kết thúc và issue kẹt | không tham số | `lock.sh` |
 | `scripts/ci/acceptance.sh` | Test chấp nhận theo `status:` của SPEC | `approved` → phải đỏ; `done` → phải xanh | vitest, pytest |
-| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`, `omniroute_health_url`, `omniroute_base_url` | các script trên |
+| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`; địa chỉ OmniRoute là secret của `ai-agent` | các script trên |
 | `.github/workflows/janitor.yml` | Dọn định kỳ (reusable) | inputs `platform_repository`, `platform_ref` | `janitor.sh` |
 | `.github/workflows/product-ci.yml` | CI cho repo sản phẩm (reusable), job `ci-gate` | inputs `platform_*`, `diff_cover_threshold` | `.github/actions/setup` |
 | `bootstrap/` | File chép sang repo sản phẩm; ruleset | `scripts/admin/bootstrap_product.sh`, `apply_ruleset.sh` | — |

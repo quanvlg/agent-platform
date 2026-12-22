@@ -197,13 +197,14 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 | A2 | O: gắn `ai:plan` cho `#A` khi `AI_ENABLED=false` và `platform_ref` còn sai | `gate` đỏ ngay ở bước đối chiếu; không có khoá; không có dòng sổ cái | README GĐ2, ca `platform_ref` |
 | — | S: mở PR sửa `platform_ref` thành `P`, thêm symlink `thu-symlink` trỏ tới `/etc/hostname`. O: merge, gỡ `ai:plan` khỏi `#A` | CI xanh | Chuẩn bị cho A3 và T2 |
 | A3 | O: gắn lại `ai:plan` cho `#A` | `gate` xanh với "Bỏ qua: AI_ENABLED"; không có khoá, nhãn giữ nguyên | README GĐ2, ca `AI_ENABLED=false` |
-| A4 | O: đặt `AI_ENABLED=true`, sửa `OMNIROUTE_HEALTH_URL` thành địa chỉ sai, gỡ rồi gắn lại `ai:plan` cho `#A`. S: xem khoá khi `agent_1` đang chạy | Có khoá khi chạy; `agent_1` đỏ ở Preflight; `verify_1`, `agent_2`, `verify_2`, `publish` bị bỏ qua; `#A` sang `ai:failed`, lý do `infra`; khoá mất; thêm một dòng sổ cái có `rounds: 0`, `tokens: 0`, `usage: []` | Giả định `refs/locks/ai`; tailnet; README GĐ2, ca địa chỉ sai; W008-4 bước 5 |
+| A4 | O: đặt `AI_ENABLED=true`, sửa secret `OMNIROUTE_HEALTH_URL` thành địa chỉ sai có dạng URL (vd `http://sai.invalid`; giữ sẵn giá trị đúng cho A7, GitHub không cho xem lại), gỡ rồi gắn lại `ai:plan` cho `#A`. S: xem khoá khi `agent_1` đang chạy | Có khoá khi chạy; `agent_1` đỏ ở Preflight; `verify_1`, `agent_2`, `verify_2`, `publish` bị bỏ qua; `#A` sang `ai:failed`, lý do `infra`; khoá mất; thêm một dòng sổ cái có `rounds: 0`, `tokens: 0`, `usage: []` | Giả định `refs/locks/ai`; tailnet; README GĐ2, ca địa chỉ sai; W008-4 bước 5 |
 | A5 | S: ở run A4, chạy lại riêng job `finalize` | `finalize` đỏ, báo không giữ khoá; nhãn không đổi; sổ cái thêm một dòng `attempt: 2`, không có hai dòng cùng `run_id` và `attempt` | W008-4 bước 5; TASK-008 AC2 |
 | A6 | S: ở run A4, bấm Re-run failed jobs | `agent_1` đỏ ngay ở "Chặn chạy lại lẻ job"; không vào tailnet; nhãn không đổi | W007-5 |
-| A7 | O: sửa lại `OMNIROUTE_HEALTH_URL`, gắn `ai:plan` cho `#A` (đang `ai:failed`). S: bấm Cancel ngay khi job `agent_1` bắt đầu | `finalize` vẫn chạy; khoá mất; chỉ còn nhãn `ai:failed` | README GĐ2, ca cancel; W007-5; TASK-007 AC3 |
+| A7 | O: đặt lại secret `OMNIROUTE_HEALTH_URL` về giá trị đúng, gắn `ai:plan` cho `#A` (đang `ai:failed`). S: bấm Cancel ngay khi job `agent_1` bắt đầu | `finalize` vẫn chạy; khoá mất; chỉ còn nhãn `ai:failed` | README GĐ2, ca cancel; W007-5; TASK-007 AC3 |
 | A8 | O: gắn lại `ai:plan` cho `#A`. S: khi `agent_1` bắt đầu, chạy `gh api -X POST "repos/$R/actions/runs/<run-id>/force-cancel"` | `finalize` không chạy; khoá và `ai:running` còn lại | Dựng cảnh cho A9 |
 | A9 | S: ở run A8 bấm Re-run all jobs, chờ xong rồi chạy tay `janitor` | `gate` báo bận, comment vào `#A`; sau `janitor`: khoá mất, `#A` sang `ai:failed` kèm lý do | README GĐ2, ca cancel cả finalize; TASK-007 AC1; quyền Actions của App |
 
+- **Run đầu tiên có `agent_1` (A4): S báo ngay khi có log, O tìm địa chỉ OmniRoute, tên máy và tên tailnet trong đó**, nhất là ở bước Tailscale. Tìm trên máy O, bằng lệnh ở 3.5. Thấy thì O đặt `AI_ENABLED=false`, xoá log của run rồi báo.
 - A7, A8 phải bấm trong khoảng một phút đầu của job `agent_1`. Trễ hơn thì model đã được gọi và tốn token.
 - `janitor` chờ 30 giây khi thấy issue `ai:running` mà không giữ khoá, rồi mới dọn. Job chạy lâu hơn chừng đó là bình thường.
 - Lịch `janitor` có thể dọn trước khi kịp làm A9. Khi đó ghi lại là lịch tự chạy đã dọn, và bỏ phần "báo bận" (C2 cũng thử việc này).
@@ -237,7 +238,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 
 - Sửa issue sau khi gắn nhãn: đã thử ở C2.
 - Tài khoản không có quyền: `R` thuộc tài khoản cá nhân nên GitHub không có vai chỉ gắn được nhãn. O đăng nhập tài khoản phụ (không phải collaborator), mở `#A` và xác nhận không có chỗ gắn nhãn. Nhánh "gate bỏ qua" chỉ được Bats chứng minh.
-- **O tìm key trong log và artifact** của C2, C3, T1, T2, và làm lại với các run ở 3.6. Dán key khi được hỏi; lệnh không in key và không lưu vào lịch sử shell. Mọi file phải cho số 0:
+- **O tìm key và địa chỉ OmniRoute trong log và artifact** của C2, C3, T1, T2, và làm lại với các run ở 3.6. Dán key khi được hỏi, rồi chạy lại lệnh với tên máy của OmniRoute; lệnh không in giá trị và không lưu vào lịch sử shell. Mọi file phải cho số 0:
 
   ```sh
   d="$(mktemp -d)"; read -rs KEY
@@ -248,7 +249,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
   grep -rcaF -f <(printf '%s\n' "$KEY") "$d"; unset KEY
   ```
 
-  Có số khác 0: đặt `AI_ENABLED=false`, thu hồi key, báo. Cách này không thấy key đã bị mã hoá (vd base64). Artifact chỉ giữ 3 ngày.
+  Có số khác 0: đặt `AI_ENABLED=false`, thu hồi key (hoặc xoá log nếu là địa chỉ), báo. Cách này không thấy key đã bị mã hoá (vd base64). Artifact chỉ giữ 3 ngày.
 - **3–5 SPEC thật:** `#B` là một. O gắn `ai:plan` lần lượt cho `#C`, `#D`, rồi duyệt hoặc trả lại từng PR và ghi lý do (TASK-009 AC1). Merge PR SPEC của `#B`; **để PR SPEC của `#C` mở** cho ca D6.
 
 ### 3.6. Đường build (gọi model)

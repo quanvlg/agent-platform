@@ -86,7 +86,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 
 | ID | Risk / Blocker | Impact | Mitigation / Next action | Owner |
 |---|---|---|---|---|
-| B-01 | Ruleset đã áp cho cả hai repo (`docs/RUNBOOK.md` §1). Environment, `AI_ENABLED` và nhánh `ledger` đã tạo ở repo thử. Còn thiếu GitHub App, Tailscale, 4 secret và `OMNIROUTE_HEALTH_URL` | TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 bước 5 và GĐ2 | Owner |
+| B-01 | Ruleset đã áp cho cả hai repo (`docs/RUNBOOK.md` §1). Environment, `AI_ENABLED` và nhánh `ledger` đã tạo ở repo thử. Còn thiếu GitHub App, Tailscale và 7 secret (gồm hai địa chỉ OmniRoute) | TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 bước 5 và GĐ2 | Owner |
 | R-01 | Ruleset repo sản phẩm bắt buộc code owner duyệt, nên PR do Owner tự mở không merge được | Owner không tự sửa tay được trên repo sản phẩm | Đã chốt ngày 2026-12-17: Owner được bypass lượt duyệt. Tách ruleset trong TASK-002, áp khi cài đặt GĐ1 | Owner |
 | R-02 | Ba giả định về hành vi GitHub chưa kiểm (`docs/ARCHITECTURE.md` "Open questions") | Khoá hoặc secret không hoạt động như thiết kế | Kiểm đầu tiên khi cài đặt GĐ2; có phương án dự phòng `LOCK_REF` | AI + Owner |
 | R-03 | TASK-003 (High) đã có review độc lập lần 1, lỗi đã sửa ở #32, #33. Chưa có bug hunt | Lỗi logic khoá lọt qua | Bug hunt và review sau W003-4, trước khi đặt In Review | AI + Owner |

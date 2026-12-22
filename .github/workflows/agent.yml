@@ -25,14 +25,6 @@ on:
         description: Giá trị biến repo AI_ENABLED; chỉ 'true' mới chạy.
         type: string
         required: true
-      omniroute_health_url:
-        description: URL kiểm sức khoẻ OmniRoute, truy cập qua tailnet.
-        type: string
-        required: true
-      omniroute_base_url:
-        description: URL API của OmniRoute cho Claude Code, truy cập qua tailnet.
-        type: string
-        required: true
     # Các secret này là secret của environment (ai-agent / ai-publish) trong repo sản phẩm.
     # Job khai báo `environment:` sẽ đọc thẳng secret của environment; caller phải truyền theo tên.
     secrets:
@@ -45,6 +37,11 @@ on:
       TS_OAUTH_SECRET:
         required: true
       OMNIROUTE_CI_KEY:
+        required: true
+      # Địa chỉ trong tailnet. Là secret để GitHub che trong log công khai.
+      OMNIROUTE_HEALTH_URL:
+        required: true
+      OMNIROUTE_BASE_URL:
         required: true
 
 permissions: {}
@@ -128,7 +125,7 @@ jobs:
       # Mã lý do dừng (CONTRACTS §6); trống khi không có.
       reason: >-
         ${{ steps.prepare.outputs.reason || steps.agent.outputs.reason || steps.patch.outputs.reason ||
-        ((steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
+        ((steps.mask.outcome == 'failure' || steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
         steps.platform.outcome == 'failure' || steps.repo.outcome == 'failure' ||
         steps.claude.outcome == 'failure' || steps.prepare.outcome == 'failure') && 'infra') || '' }}
       # publish so patch với hai giá trị này, không tin artifact (CONTRACTS §4).
@@ -148,6 +145,25 @@ jobs:
             exit 1
           fi
 
+      # GitHub chỉ che nguyên giá trị secret; tên máy đứng riêng trong lỗi của công cụ thì không.
+      - name: Che địa chỉ OmniRoute
+        id: mask
+        env:
+          HEALTH_URL: ${{ secrets.OMNIROUTE_HEALTH_URL }}
+          BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
+        run: |
+          for url in "$HEALTH_URL" "$BASE_URL"; do
+            host="${url#*://}"
+            host="${host%%[/?#]*}"
+            host="${host##*@}"
+            if [[ "$host" == \[*\]* ]]; then host="${host#\[}" host="${host%%\]*}"; else host="${host%%:*}"; fi
+            if [[ ! "$url" =~ ^https?:// || "$url" == *[[:space:]]* || ! "$host" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+              echo "::error::OMNIROUTE_HEALTH_URL hoặc OMNIROUTE_BASE_URL trống hay không phải URL" >&2
+              exit 1
+            fi
+            echo "::add-mask::$host"
+          done
+
       - name: Vào tailnet (node ephemeral, tag:ci)
         id: tailnet
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
@@ -160,10 +176,13 @@ jobs:
       - name: Preflight OmniRoute
         id: preflight
         env:
-          HEALTH_URL: ${{ inputs.omniroute_health_url }}
+          HEALTH_URL: ${{ secrets.OMNIROUTE_HEALTH_URL }}
         run: |
-          if ! curl -fsS --max-time 10 -o /dev/null "$HEALTH_URL"; then
-            echo "::error::OmniRoute không phản hồi trong 10 giây" >&2
+          # Không in lỗi của curl: nó có tên máy.
+          rc=0
+          code="$(curl -fs --max-time 10 -o /dev/null -w '%{http_code}' "$HEALTH_URL" 2>/dev/null)" || rc=$?
+          if (( rc != 0 )); then
+            echo "::error::OmniRoute không phản hồi trong 10 giây (mã curl $rc, HTTP $code)" >&2
             exit 1
           fi
 
@@ -235,7 +254,7 @@ jobs:
           MODE: ${{ needs.gate.outputs.mode }}
           ROUND: "1"
           AI_ENABLED: ${{ vars.AI_ENABLED }}
-          ANTHROPIC_BASE_URL: ${{ inputs.omniroute_base_url }}
+          ANTHROPIC_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}
         run: |
           rc=0 reason="" role=worker
@@ -442,7 +461,7 @@ jobs:
       # Mã lý do dừng (CONTRACTS §6); trống khi không có.
       reason: >-
         ${{ steps.prepare.outputs.reason || steps.agent.outputs.reason || steps.patch.outputs.reason ||
-        ((steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
+        ((steps.mask.outcome == 'failure' || steps.tailnet.outcome == 'failure' || steps.preflight.outcome == 'failure' ||
         steps.platform.outcome == 'failure' || steps.repo.outcome == 'failure' ||
         steps.claude.outcome == 'failure' || steps.patch_1.outcome == 'failure' ||
         steps.log_1.outcome == 'failure' || steps.prepare.outcome == 'failure') && 'infra') || '' }}
@@ -462,6 +481,25 @@ jobs:
             exit 1
           fi
 
+      # GitHub chỉ che nguyên giá trị secret; tên máy đứng riêng trong lỗi của công cụ thì không.
+      - name: Che địa chỉ OmniRoute
+        id: mask
+        env:
+          HEALTH_URL: ${{ secrets.OMNIROUTE_HEALTH_URL }}
+          BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
+        run: |
+          for url in "$HEALTH_URL" "$BASE_URL"; do
+            host="${url#*://}"
+            host="${host%%[/?#]*}"
+            host="${host##*@}"
+            if [[ "$host" == \[*\]* ]]; then host="${host#\[}" host="${host%%\]*}"; else host="${host%%:*}"; fi
+            if [[ ! "$url" =~ ^https?:// || "$url" == *[[:space:]]* || ! "$host" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+              echo "::error::OMNIROUTE_HEALTH_URL hoặc OMNIROUTE_BASE_URL trống hay không phải URL" >&2
+              exit 1
+            fi
+            echo "::add-mask::$host"
+          done
+
       - name: Vào tailnet (node ephemeral, tag:ci)
         id: tailnet
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
@@ -474,10 +512,13 @@ jobs:
       - name: Preflight OmniRoute
         id: preflight
         env:
-          HEALTH_URL: ${{ inputs.omniroute_health_url }}
+          HEALTH_URL: ${{ secrets.OMNIROUTE_HEALTH_URL }}
         run: |
-          if ! curl -fsS --max-time 10 -o /dev/null "$HEALTH_URL"; then
-            echo "::error::OmniRoute không phản hồi trong 10 giây" >&2
+          # Không in lỗi của curl: nó có tên máy.
+          rc=0
+          code="$(curl -fs --max-time 10 -o /dev/null -w '%{http_code}' "$HEALTH_URL" 2>/dev/null)" || rc=$?
+          if (( rc != 0 )); then
+            echo "::error::OmniRoute không phản hồi trong 10 giây (mã curl $rc, HTTP $code)" >&2
             exit 1
           fi
 
@@ -569,7 +610,7 @@ jobs:
           MODE: ${{ needs.gate.outputs.mode }}
           ROUND: "2"
           AI_ENABLED: ${{ vars.AI_ENABLED }}
-          ANTHROPIC_BASE_URL: ${{ inputs.omniroute_base_url }}
+          ANTHROPIC_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}
         run: |
           rc=0 reason="" role=worker

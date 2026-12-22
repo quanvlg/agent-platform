@@ -40,9 +40,9 @@ Task nhỏ thì một agent kiêm nhiều vai. Task **High risk** phải có Rev
 ## 5. Git & GitHub workflow
 
 1. **Task trước:** mỗi thay đổi gắn với một `TASK-NNN` (nếu dùng GitHub thì thêm Issue). Thay đổi chỉ sửa tài liệu và rủi ro thấp thì không bắt buộc.
-2. **Branch:** `<type>/TASK-NNN-<slug>`, với `type` ∈ `feat | fix | refactor | test | docs | chore`. Không commit thẳng vào nhánh mặc định.
+2. **Branch:** `<type>/TASK-NNN-<slug>`, với `type` ∈ `feat | fix | refactor | test | docs | chore`. Tạo nhánh từ `testing`. Không commit thẳng vào `main` hay `testing`.
 3. **Commit:** theo Conventional Commits, ví dụ `feat(scope): mô tả (TASK-NNN)`. Mỗi commit chỉ làm một việc logic và build được.
-4. **PR:** điền đủ `.github/PULL_REQUEST_TEMPLATE.md`. Kích thước theo `QUALITY_GATES.md` §3.
+4. **PR:** mở vào `testing`. Xong một task hoặc mục lớn và CI của `testing` xanh thì mở một PR từ `testing` vào `main`, merge bằng merge commit, rồi làm tiếp trên `testing` (`docs/RUNBOOK.md` §1). Điền đủ `.github/PULL_REQUEST_TEMPLATE.md`. Kích thước theo `QUALITY_GATES.md` §3.
 5. **CI:** các required check phải pass. CI đỏ thì không đề xuất merge.
 6. **Merge:** do Human. Agent không tự merge, không force-push lên nhánh dùng chung, không bỏ qua hook (`--no-verify`).
 7. **Tiến độ:** cập nhật task file và đúng dòng của task trong `PROGRESS.md`, cùng PR với thay đổi. Quy tắc: `docs/tasks/README.md`.

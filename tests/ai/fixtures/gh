@@ -9,6 +9,7 @@
 #   runs/<run_id>                   status của run (queued | in_progress | completed)
 #   open_issues                     mỗi dòng một số issue đang mở
 #   files/<branch>/<path>           nội dung file trên nhánh (cho contents API)
+#   pulls/<n>.json                  một PR; user.login của PR mới là $FAKE_GH_USER (mặc định bot)
 #   calls                           nhật ký "METHOD endpoint" của mọi lời gọi
 # Tiêm lỗi: FAKE_GH_FAIL="METHOD endpoint=HTTP_CODE" (vd "POST repos/o/r/issues/7/labels=500");
 #   FAKE_GH_FAIL_ONCE cùng cú pháp nhưng chỉ lỗi một lần.
@@ -16,19 +17,25 @@
 set -euo pipefail
 
 S="${FAKE_GH_STATE:?FAKE_GH_STATE chưa đặt}"
-mkdir -p "$S"/{refs,commits,perms,labels,comments,runs,files}
+mkdir -p "$S"/{refs,commits,perms,labels,comments,runs,files,pulls}
 
 [[ "${1:-}" == "api" ]] || { echo "fake gh: chỉ hỗ trợ 'gh api'" >&2; exit 99; }
 shift
 
-method=GET endpoint="" jq_expr="" fields_json="{}"
+method=GET endpoint="" jq_expr="" fields_json="{}" paginate=""
 while (( $# )); do
   case "$1" in
     -X) method="$2"; shift 2 ;;
     --jq) jq_expr="$2"; shift 2 ;;
     --silent) shift ;;
+    --paginate) paginate=1; shift ;;
     -f|-F)
       k="${2%%=*}" v="${2#*=}"
+      # Như gh thật: chỉ -F đọc nội dung file khi giá trị là @đường-dẫn.
+      if [[ "$1" == -F && "$v" == @* ]]; then
+        fields_json=$(jq -c --arg k "$k" --rawfile v "${v#@}" '.[$k] = $v' <<<"$fields_json")
+        shift 2; continue
+      fi
       if [[ "$k" == *"[]" ]]; then
         fields_json=$(jq -c --arg k "${k%\[\]}" --arg v "$v" '.[$k] += [$v]' <<<"$fields_json")
       else
@@ -169,6 +176,25 @@ case "$method $rest" in
     mkdir -p "$(dirname "$f")"
     field content | base64 -d > "$f"
     respond '{"content":{}}' ;;
+
+  "GET pulls")
+    # Chỉ PR mở, chia trang theo per_page; không có --paginate thì chỉ trả trang đầu.
+    size="$(qparam per_page)"; size="${size:-30}"
+    all=$({ cat "$S"/pulls/*.json 2>/dev/null || true; } | jq -sc 'map(select(.state == "open")) | sort_by(.number)')
+    total=$(jq length <<<"$all") start=0
+    while :; do
+      jq -c --argjson a "$start" --argjson n "$size" '.[$a:$a+$n]' <<<"$all"
+      start=$(( start + size ))
+      if [[ -z "$paginate" ]] || (( start >= total )); then break; fi
+    done ;;
+
+  "POST pulls")
+    n=$(( $(cat "$S/pr_counter" 2>/dev/null || echo 500) + 1 ))
+    echo "$n" > "$S/pr_counter"
+    jq -c --argjson n "$n" --arg repo "$(cut -d/ -f2,3 <<<"$path")" --arg u "${FAKE_GH_USER:-bot}" \
+      '{number:$n, state:"open", title, body, base:{ref:.base}, user:{login:$u},
+        head:{ref:.head, repo:{full_name:$repo}}}' <<<"$fields_json" > "$S/pulls/$n.json"
+    respond "$(cat "$S/pulls/$n.json")" ;;
 
   *)
     echo "fake gh: endpoint chưa hỗ trợ: $method $endpoint" >&2

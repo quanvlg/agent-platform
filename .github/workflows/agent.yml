@@ -236,6 +236,7 @@ jobs:
             rc=9
           fi
           case "$rc" in
+            1) reason=infra ;; # vd thiếu lệnh claude
             9) reason=ai_disabled ;;
             10) reason=quota ;;
             11) reason=timeout ;;

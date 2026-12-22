@@ -182,7 +182,7 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Diễn giải:
     - `agent`, `verify`, `publish` có `contents: read` để checkout được repo riêng tư (DESIGN cho `verify` quyền này).
     - `.git` của repo sản phẩm được cất ra ngoài thư mục làm việc trước khi gọi model, để model không sửa được cấu hình git mà bước tạo patch dùng.
-    - `size` ở chế độ `plan` luôn là `S`. Model không đổi gì là `model_error`. Tailnet, preflight, checkout, tải artifact, cài đặt lỗi là `infra`.
+    - `size` ở chế độ `plan` luôn là `S`. Model không đổi gì là `model_error`. Tailnet, preflight, checkout, tải artifact, cài đặt lỗi, và `run_model.sh` thoát 1 (vd thiếu lệnh `claude`) là `infra`.
     - `prepare_plan.sh` thoát 1 (issue rỗng, quá dài, đổi nội dung) không có mã phù hợp ở §6, nên `reason` trống.
     - `verify.sh` thoát khác 0 hoặc in giá trị lạ được coi là `fail_infra`.
   - Thời gian: tổng timeout giữ nguyên nên TTL 4500 giây vẫn vừa đủ. Job `agent` còn khoảng 170 giây ngoài model. `verify.sh plan` tối đa khoảng 6 phút trong job 10 phút; chế độ `build` có thể vượt 10 phút, phải tính lại khi nối.

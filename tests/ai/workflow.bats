@@ -232,10 +232,10 @@ LIST
   [ "$(cat called)" = "boss 1 $RUNNER_TEMP/prompt/prompt.md repo out" ]
 }
 
-@test "gọi model: mã 10, 11, 12 thành quota, timeout, model_error; mã khác không có lý do" {
+@test "gọi model: mã 10, 11, 12 thành quota, timeout, model_error; 1 là infra; 2 không có lý do" {
   cd "$BATS_TEST_TMPDIR"
   export AI_ENABLED=true
-  for c in 10:quota 11:timeout 12:model_error 1: 2:; do
+  for c in 10:quota 11:timeout 12:model_error 1:infra 2:; do
     stub run_model.sh "exit ${c%%:*}"
     run_step agent 'Gọi model'
     [ "$status" -eq "${c%%:*}" ]

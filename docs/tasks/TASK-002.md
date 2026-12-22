@@ -254,3 +254,6 @@ W002-1 và W002-2 làm song song được.
   - Sửa thêm: Vitest và `tsconfig.json` của repo thử không gồm `tests/acceptance`, nên test chấp nhận không chạy hoặc trượt lint.
   - **Còn chặn:** `ci / ci-gate` đỏ vì zizmor báo 2 action chưa ghim SHA trong `owner-ci-verifier.yml`. File này ghi "Owner quản lý; Worker không được sửa", chờ Owner cho phép.
   - Có sẵn từ trước: `npm audit` trên repo thử báo cross-spawn (critical), dompurify (high), minimatch (low). Độ phủ chỉ tính file mà unit test nạp.
+
+- Lỗi phát hiện khi chạy W002-5 (2026-12-22): `ci-gate` trong `product-ci.yml` dùng `not(...)`, jq không có hàm này, nên cổng luôn đỏ ở mọi repo sản phẩm. Trước đó bị zizmor đỏ che mất. Đã sửa, thêm `tests/ci/product_gate.bats` chạy đúng đoạn mã trong workflow (4 test, đỏ trước khi sửa).
+- 2026-12-22: Owner cho phép ghim hai action trong `owner-ci-verifier.yml` theo SHA và merge PR #20 của repo thử khi `ci / ci-gate` và `e2-verify` xanh.

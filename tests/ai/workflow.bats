@@ -254,11 +254,13 @@ prepared_repo() {
   cd "$BATS_TEST_TMPDIR"
   prepared_repo
   git clone -q "$RUNNER_TEMP/base.git" clean
-  mkdir -p out repo/spec repo/.git
+  mkdir -p out repo/spec
   echo two >repo/a.txt
   printf 'mới\n' >repo/spec/7.md
-  # Model tự tạo .git có cấu hình chạy lệnh: không được có tác dụng
-  printf '[core]\n\tfsmonitor = touch %s/pwned\n' "$PWD" >repo/.git/config
+  # fsmonitor không được chạy, kể cả khi nằm trong cấu hình của chính base.git
+  printf '#!/bin/sh\ntouch "%s/pwned"\n' "$PWD" >hook
+  chmod +x hook
+  git --git-dir="$RUNNER_TEMP/base.git" config core.fsmonitor "$PWD/hook"
   BASE_SHA="$BASE" ISSUE_NUMBER=7 run_step agent_1 'Tạo patch'
   [ "$status" -eq 0 ]
   [ ! -e pwned ]
@@ -268,6 +270,79 @@ prepared_repo() {
     '{schema:1,mode:"plan",issue:7,round:1,base_sha:$b,patch_sha256:$s}')" ]
   git -C clean apply --index "$PWD/out/patch.diff"
   [ "$(git -C clean diff --cached --name-only | paste -sd , -)" = a.txt,spec/7.md ]
+}
+
+@test "tạo patch: có .git ở bất kỳ đâu thì patch_forbidden, không đọc cấu hình trong đó" {
+  cd "$BATS_TEST_TMPDIR"
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+  git init -q sub
+  echo 1 >sub/f
+  git -C sub add -A
+  git -C sub commit -qm s
+  # Repo sản phẩm có submodule; checkout không tải nó nên thư mục trống.
+  git init -q src
+  git -C src -c protocol.file.allow=always submodule --quiet add "$PWD/sub" lib
+  git -C src commit -qm b
+  git clone -q src repo
+  BASE="$(git -C repo rev-parse HEAD)"
+  stub prepare_plan.sh 'mkdir -p "$OUT"; echo p >"$OUT/prompt.md"'
+  run_step agent_1 'Chuẩn bị prompt'
+  [ "$status" -eq 0 ]
+  mkdir -p out
+  printf '#!/bin/sh\ntouch "%s/pwned"\n' "$PWD" >hook
+  chmod +x hook
+  # Model dựng .git trong thư mục submodule, cấu hình chạy lệnh
+  cp -R sub/.git repo/lib/.git
+  git -C repo/lib config core.fsmonitor "$PWD/hook"
+  echo 2 >repo/lib/f
+  export BASE_SHA="$BASE" ISSUE_NUMBER=7
+  run_step agent_1 'Tạo patch'
+  [ "$status" -eq 1 ]
+  [ "$(got reason)" = patch_forbidden ]
+  [ "$(got patch_sha256)" = '' ]
+  [ ! -e pwned ]
+  # .git ở gốc, và .git là file
+  mv repo/lib/.git moved
+  echo 'gitdir: ../moved' >repo/.git
+  run_step agent_1 'Tạo patch'
+  [ "$(got reason)" = patch_forbidden ]
+  [ ! -e pwned ]
+}
+
+@test "tạo patch: .gitattributes đánh dấu -diff vẫn ra patch chữ; file binary thật vẫn là binary" {
+  cd "$BATS_TEST_TMPDIR"
+  mkdir repo
+  printf '*.ts -diff\n*.md binary\n' >repo/.gitattributes
+  prepared_repo
+  mkdir -p out repo/spec
+  echo chữ >repo/spec/7.md
+  echo 'test stub' >repo/a.test.ts
+  export BASE_SHA="$BASE" ISSUE_NUMBER=7
+  run_step agent_1 'Tạo patch'
+  [ "$status" -eq 0 ]
+  ! grep -q 'GIT binary patch' out/patch.diff || return 1
+  grep -qxF '+chữ' out/patch.diff
+  printf 'a\0b' >repo/b.test.ts
+  run_step agent_1 'Tạo patch'
+  [ "$status" -eq 0 ]
+  [ "$(grep -c 'GIT binary patch' out/patch.diff)" -eq 1 ]
+}
+
+@test "verify: tổng giờ của bước cài và bước kiểm nhỏ hơn giờ của job; quá giờ là infra" {
+  for j in verify_1 verify_2; do
+    t() { step "$j" "$1" | sed -nE 's/^        timeout-minutes: ([0-9]+)$/\1/p'; }
+    [ -n "$(t 'Cài thư viện')" ] || return 1
+    # verify.sh build: tối đa 10 lệnh, mỗi lệnh thêm tới 10s để dừng tiến trình.
+    limit="$(step "$j" 'Chạy verify.sh' | sed -nE 's/^          VERIFY_TIMEOUT: "([0-9]+)"$/\1/p')"
+    (( $(t 'Chạy verify.sh') * 60 >= 10 * (limit + 10) )) || return 1
+    all="$(job "$j" | sed -nE 's/^    timeout-minutes: ([0-9]+)$/\1/p')"
+    (( $(t 'Cài thư viện') + $(t 'Chạy verify.sh') < all )) || return 1
+    # Bước quá giờ không kịp ghi output, chỉ còn outcome.
+    expr="$(job "$j" | awk '/^      reason: / {on=1; next} on && /^        / {print; next} {on=0}')"
+    for id in setup verify; do
+      grep -qF "steps.$id.outcome == 'failure'" <<<"$expr" || return 1
+    done
+  done
 }
 
 @test "tạo patch: model không đổi gì là model_error" {

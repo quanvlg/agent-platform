@@ -269,7 +269,16 @@ jobs:
         run: |
           set -euo pipefail
           export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. "$@"; }
+          # git add đọc cấu hình trong .git của thư mục submodule, và cấu hình đó chạy được lệnh.
+          if [[ -n "$(find repo -iname .git)" ]]; then
+            echo "::error::Model tạo .git trong thư mục làm việc" >&2
+            echo "reason=patch_forbidden" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
+          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. -c core.fsmonitor=false "$@"; }
+          # Bỏ -diff, binary của .gitattributes: git tự nhận file binary theo nội dung.
+          mkdir -p "$RUNNER_TEMP/base.git/info"
+          echo '* !diff' >"$RUNNER_TEMP/base.git/info/attributes"
           g add -A
           g diff --cached --binary "$BASE_SHA" >out/patch.diff
           if [[ ! -s out/patch.diff ]]; then
@@ -308,7 +317,7 @@ jobs:
         ${{ steps.check.outputs.reason || steps.verify.outputs.reason ||
         ((steps.download.outcome == 'failure' || steps.platform.outcome == 'failure' ||
         steps.repo.outcome == 'failure' || steps.setup.outcome == 'failure' ||
-        steps.log.outcome == 'failure' || steps.log_upload.outcome == 'failure') && 'infra') || '' }}
+        steps.verify.outcome == 'failure' || steps.log.outcome == 'failure' || steps.log_upload.outcome == 'failure') && 'infra') || '' }}
     steps:
       - name: Chặn chạy lại lẻ job
         env:
@@ -369,6 +378,8 @@ jobs:
       # Build ra fail_code thì bước vẫn xanh: job đỏ sẽ làm GitHub bỏ qua vòng hai.
       - name: Chạy verify.sh
         id: verify
+        # 10 lệnh × (VERIFY_TIMEOUT + 10 giây để dừng), cộng phần còn lại.
+        timeout-minutes: 23
         env:
           MODE: ${{ needs.gate.outputs.mode }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
@@ -581,7 +592,16 @@ jobs:
         run: |
           set -euo pipefail
           export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. "$@"; }
+          # git add đọc cấu hình trong .git của thư mục submodule, và cấu hình đó chạy được lệnh.
+          if [[ -n "$(find repo -iname .git)" ]]; then
+            echo "::error::Model tạo .git trong thư mục làm việc" >&2
+            echo "reason=patch_forbidden" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
+          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. -c core.fsmonitor=false "$@"; }
+          # Bỏ -diff, binary của .gitattributes: git tự nhận file binary theo nội dung.
+          mkdir -p "$RUNNER_TEMP/base.git/info"
+          echo '* !diff' >"$RUNNER_TEMP/base.git/info/attributes"
           g add -A
           g diff --cached --binary "$BASE_SHA" >out/patch.diff
           if [[ ! -s out/patch.diff ]]; then
@@ -618,7 +638,8 @@ jobs:
       reason: >-
         ${{ steps.check.outputs.reason || steps.verify.outputs.reason ||
         ((steps.download.outcome == 'failure' || steps.platform.outcome == 'failure' ||
-        steps.repo.outcome == 'failure' || steps.setup.outcome == 'failure') && 'infra') || '' }}
+        steps.repo.outcome == 'failure' || steps.setup.outcome == 'failure' ||
+        steps.verify.outcome == 'failure') && 'infra') || '' }}
     steps:
       - name: Chặn chạy lại lẻ job
         env:
@@ -679,6 +700,8 @@ jobs:
       # Build ra fail_code thì bước vẫn xanh: job đỏ sẽ làm GitHub bỏ qua vòng hai.
       - name: Chạy verify.sh
         id: verify
+        # 10 lệnh × (VERIFY_TIMEOUT + 10 giây để dừng), cộng phần còn lại.
+        timeout-minutes: 23
         env:
           MODE: ${{ needs.gate.outputs.mode }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}

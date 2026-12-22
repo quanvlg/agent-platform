@@ -55,11 +55,11 @@ Nhãn của issue (`ai:*`):
 | Entity | Current state | Event/condition | Next state | Actor |
 |---|---|---|---|---|
 | Task | (không nhãn) / `ai:done` / `ai:failed` | Owner gắn `ai:plan` hoặc `ai:build` | `ai:plan` / `ai:build` | Owner |
-| Task | `ai:plan` / `ai:build` | gate lấy được khoá | `ai:running` (gỡ nhãn kích hoạt) | gate |
+| Task | `ai:plan` / `ai:build` | gate lấy được khoá | `ai:running` (gỡ nhãn kích hoạt, `ai:done`, `ai:failed`) | gate |
 | Task | `ai:plan` / `ai:build` | Đang bận, hoặc issue không do OWNER viết | (gỡ nhãn kích hoạt) | gate |
-| Task | `ai:running` | Mọi job thành công | `ai:done` | finalize |
-| Task | `ai:running` | Có job lỗi hoặc bị huỷ | `ai:failed` + comment lý do | finalize |
-| Task | `ai:running` | Run giữ khoá đã kết thúc hoặc không còn, hoặc issue không giữ khoá | `ai:failed` + comment | janitor |
+| Task | `ai:running` | Mọi job thành công | `ai:done` (gỡ `ai:failed`) + comment chế độ và link run | finalize |
+| Task | `ai:running` | Có job lỗi hoặc bị huỷ | `ai:failed` (gỡ `ai:done`) + comment lý do | finalize |
+| Task | `ai:running` | Run giữ khoá đã kết thúc hoặc không còn, hoặc issue không giữ khoá | `ai:failed` (gỡ `ai:done`) + comment | janitor |
 | Khoá | không có | gate `acquire` | có (run_id của run) | gate |
 | Khoá | có | `finalize` của đúng run, hoặc janitor (khi run đã kết thúc hoặc không còn) | không có | finalize / janitor |
 

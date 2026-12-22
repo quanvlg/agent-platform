@@ -60,7 +60,7 @@ setup() {
   has_label 7 ai:running
   lacks_label 7 ai:failed
   [ ! -f "$FAKE_GH_STATE/comments/7" ]
-  [[ "$output" == *"::error::"*"run 111"*"Owner huỷ run"* ]]
+  [[ "$output" == *"::error::"*"run 111"*"Owner huỷ run"* ]] || return 1
 }
 
 @test "issue kẹt ở ai:running mà không giữ khoá: -> ai:failed" {
@@ -110,7 +110,7 @@ seed_running() {
   run "$AI/janitor.sh"
   [ "$status" -eq 1 ]
   kept
-  [[ "$output" == *"::error::"*"run 111"*"Owner huỷ run"* ]]
+  [[ "$output" == *"::error::"*"run 111"*"Owner huỷ run"* ]] || return 1
 }
 
 @test "chưa quá TTL, API lỗi 500: giữ khoá, thoát 1" {
@@ -163,4 +163,26 @@ SH
   [ "$status" -eq 0 ]
   [ "$(cat "$FAKE_GH_STATE/refs/locks_ai")" = other ]
   kept
+}
+
+@test "chuyển sang ai:failed thì gỡ ai:done" {
+  seed_running 9000
+  echo completed > "$FAKE_GH_STATE/runs/111"
+  printf 'ai:running\nai:done\n' > "$FAKE_GH_STATE/labels/7"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+  lacks_label 7 ai:done
+}
+
+@test "lỗi khi gỡ ai:done: khoá đã nhả, báo lỗi, thoát 1" {
+  seed_running 9000
+  echo completed > "$FAKE_GH_STATE/runs/111"
+  printf 'ai:running\nai:done\n' > "$FAKE_GH_STATE/labels/7"
+  export FAKE_GH_FAIL="DELETE repos/o/r/issues/7/labels/ai:done=500"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:failed
+  grep -qF "::error::Không gỡ được nhãn ai:done" <<<"$output"
 }

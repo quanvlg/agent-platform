@@ -1,6 +1,8 @@
 #!/usr/bin/env bats
 # scripts/ai/run_model.sh: gọi model cách ly (CONTRACTS §8). Chỉ dùng claude giả.
 
+load helper
+
 setup() {
   RUN="$BATS_TEST_DIRNAME/../../scripts/ai/run_model.sh"
   export PATH="$BATS_TEST_DIRNAME/fixtures/claude-bin:$PATH"
@@ -73,11 +75,95 @@ arg_after() { awk -v f="$1" 'p {print; exit} $0==f {p=1}' "$F/args"; }
   done
 }
 
-@test "JSON hỏng: thoát 12, không có dòng usage" {
-  scenario badjson
+# Đã gọi claude mà không có số liệu: một dòng null, để tổng ở sổ cái là null chứ không thiếu.
+null_line() {
+  [ "$(cat "$O/usage.jsonl")" = '{"role":"boss","round":1,"model":null,"input":null,"output":null,"cache_write":null,"cache_read":null,"result":"error"}' ]
+}
+
+@test "JSON hỏng, output rỗng hoặc không phải object: thoát 12, một dòng usage null" {
+  for s in badjson empty notobject; do
+    scenario "$s"
+    O="$BATS_TEST_TMPDIR/out-$s"
+    model
+    [ "$status" -eq 12 ]
+    null_line
+  done
+}
+
+@test "hết giờ mà chưa có JSON: thoát 11, một dòng usage null" {
+  scenario hangchild
+  MODEL_TIMEOUT=1 model
+  [ "$status" -eq 11 ]
+  null_line
+}
+
+@test "không có claude: thoát 1 trước khi gọi, không có dòng usage" {
+  bin="$BATS_TEST_TMPDIR/bin"
+  mkdir "$bin"
+  for t in bash env jq cat mktemp rm mkdir dirname timeout gtimeout; do
+    p="$(command -v "$t" || true)"
+    [ -z "$p" ] || ln -s "$p" "$bin/$t"
+  done
+  PATH="$bin" model
+  [ "$status" -eq 1 ]
+  grep -q 'claude' <<<"$output"
+  [ ! -e "$O/usage.jsonl" ]
+}
+
+# finalize_usage <file>: chạy finalize.sh thật với gh giả, in [tokens, số dòng usage] của sổ cái.
+finalize_usage() {
+  setup_fake_github
+  seed_lock 111 7 1796083000 3000
+  env NOW=1796083200 RUN_ID=111 RUN_ATTEMPT=1 ISSUE_NUMBER=7 MODE=build RUN_URL=u RESULT=failure \
+    REASON=x USAGE_FILE="$1" "$AI/finalize.sh" >/dev/null 2>&1
+  jq -c '[.tokens, (.usage | length)]' "$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl"
+}
+
+@test "vòng một đạt, vòng hai hết giờ: tổng token ở sổ cái là null, giữ cả hai dòng" {
   model
-  [ "$status" -eq 12 ]
-  [ ! -s "$O/usage.jsonl" ]
+  [ "$status" -eq 0 ]
+  [ "$(finalize_usage "$O/usage.jsonl")" = '[10,1]' ]
+  scenario hangchild
+  MODEL_TIMEOUT=1 run "$RUN" worker 2 "$PROMPT" "$W" "$O"
+  [ "$status" -eq 11 ]
+  FAKE_GH_STATE="$BATS_TEST_TMPDIR/gh2"
+  rm "$BATS_TEST_TMPDIR/gh/files/ledger/ledger/2026-12.jsonl"
+  [ "$(finalize_usage "$O/usage.jsonl")" = '[null,2]' ]
+}
+
+@test "tên model: run_model và finalize nhận và từ chối giống nhau" {
+  T="$BATS_TEST_TMPDIR/platform"
+  mkdir -p "$T/scripts" "$T/ai"
+  cp -R "$BATS_TEST_DIRNAME/../../scripts/ai" "$T/scripts/ai"
+  RUN="$T/scripts/ai/run_model.sh"
+  a100="$(printf 'a%.0s' {1..100})"
+  while IFS=' ' read -r want name; do
+    jq -n --arg m "$name" '{boss: $m, worker: $m}' > "$T/ai/models.json"
+    model
+    if [ "$status" -eq 0 ]; then got=ok; else got=no; fi
+    [ "$got" = "$want" ] || { echo "run_model: $name -> $got"; return 1; }
+    jq -nc --arg m "$name" '{role:"boss",round:1,model:$m,input:1,output:1,cache_write:1,cache_read:1,result:"ok"}' > "$BATS_TEST_TMPDIR/u"
+    rm -f "$BATS_TEST_TMPDIR/gh/files/ledger/ledger/2026-12.jsonl"
+    if [ "$(finalize_usage "$BATS_TEST_TMPDIR/u")" = '[4,1]' ]; then got=ok; else got=no; fi
+    [ "$got" = "$want" ] || { echo "finalize: $name -> $got"; return 1; }
+  done <<EOF
+ok claude-opus-5-6
+ok claude-opus-5-6[1m]
+ok combo/Coding
+ok nhacungcap/model-x:free
+ok us.vendor.model-v1:0
+ok $a100
+no ${a100}a
+no http://noi-bo/v1
+no https://noi-bo:8443/v1
+no noi-bo:8080/v1
+no //noi-bo/v1
+no -model
+no model:
+no mô-hình
+no a b
+no a;b
+EOF
 }
 
 @test "lỗi có in key: run_model không in lại" {
@@ -156,6 +242,7 @@ arg_after() { awk -v f="$1" 'p {print; exit} $0==f {p=1}' "$F/args"; }
   rc=0
   wait "$runner" || rc=$?
   [ "$rc" -eq 1 ]
+  null_line
   sleep 5
   [ ! -e "$F/survivor" ]
 }

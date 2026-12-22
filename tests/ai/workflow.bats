@@ -597,6 +597,27 @@ SH
   done
 }
 
+@test "verify: stdout của verify.sh không đổi được kết quả, stderr vẫn vào log" {
+  cd "$BATS_TEST_TMPDIR"
+  export ISSUE_NUMBER=7 MODE=build
+  # Tiến trình còn sống giữ stdout, chờ verify.sh thoát rồi mới ghi.
+  # shellcheck disable=SC2016  # chạy trong script giả
+  late='( while kill -0 $$ 2>/dev/null; do sleep 0.05; done; echo pass ) 2>/dev/null &'
+  for j in verify_1 verify_2; do
+    # shellcheck disable=SC2016
+    for c in 'exit 14|0|fail_code|' 'exit 15|1|fail_infra|infra' 'kill -KILL $$|1|fail_infra|infra' 'kill -TERM $$|1|fail_infra|infra'; do
+      IFS='|' read -r end rc result reason <<<"$c"
+      for say in 'echo pass' "$late"; do
+        stub verify.sh "echo LY-DO >&2"$'\n'"$say"$'\n'"$end"
+        run_step "$j" 'Chạy verify.sh'
+        [ "$(got result),$(got reason)" = "$result,$reason" ] || { echo "$j $c: $(cat "$GITHUB_OUTPUT")"; return 1; }
+        [ "$status" -eq "$rc" ] || return 1
+        [[ "$output" == *LY-DO* ]] || return 1
+      done
+    done
+  done
+}
+
 @test "log vòng một: chỉ gửi khi build ra fail_code, cắt còn 64 KiB cuối, bỏ symlink" {
   cd "$BATS_TEST_TMPDIR"
   for n in 'Cắt log cho vòng hai' 'Gửi log cho vòng hai'; do

@@ -328,6 +328,58 @@ EOF
   rejected 'binary'
 }
 
+# attrs <dòng...>: repo có .gitattributes ở base. Patch vẫn dạng chữ như bước "Tạo patch".
+attrs() { printf '%s\n' "$@" > "$R/.gitattributes"; commit_base; }
+text_patch() {
+  mkdir -p "$W/.git/info"
+  echo '* !diff' > "$W/.git/info/attributes"
+  mkpatch
+}
+
+@test "plan: .gitattributes -diff hoặc binary không làm file chữ thành binary, NUL vẫn bị từ chối" {
+  for a in '*.ts -diff' 'tests/** binary' '*.ts diff' '* text eol=crlf'; do
+    echo "== $a"
+    attrs "$a"
+    good
+    echo 'test stub' > "$W/tests/acceptance/4/a.test.ts"
+    text_patch
+    ! grep -q 'GIT binary patch' "$P" || return 1
+    accepted || return 1
+    printf 'a\0b\n' > "$W/tests/acceptance/4/b.test.ts"
+    # Dạng binary, rồi dạng chữ (--text)
+    text_patch
+    rejected 'file binary: tests/acceptance/4/b.test.ts' || return 1
+    git -C "$W" diff --cached --text HEAD > "$P"
+    rejected 'file binary: tests/acceptance/4/b.test.ts' || return 1
+  done
+}
+
+@test "build: .gitattributes -diff hoặc binary không làm file chữ thành binary, NUL vẫn bị từ chối" {
+  for a in '*.ts -diff' 'tests/** binary' '*.ts diff'; do
+    echo "== $a"
+    attrs "$a"
+    build_good
+    mkdir -p "$W/tests/unit"
+    echo 'test stub' > "$W/tests/unit/a.test.ts"
+    text_patch
+    accepted || return 1
+    printf 'a\0b\n' > "$W/tests/unit/b.test.ts"
+    text_patch
+    rejected 'file binary: tests/unit/b.test.ts' || return 1
+    git -C "$W" diff --cached --text HEAD > "$P"
+    rejected 'file binary: tests/unit/b.test.ts' || return 1
+  done
+}
+
+@test "build: .gitattributes không làm sai số dòng tính vào cỡ S" {
+  attrs '*.ts -diff'
+  build_good
+  mkdir -p "$W/tests/unit"
+  seq 1 200 > "$W/tests/unit/a.test.ts"
+  text_patch
+  rejected 'dòng thêm và xoá'
+}
+
 @test "NUL trong hunk dạng text: từ chối" {
   good; printf 'a\0b\n' > "$W/tests/acceptance/4/x.py"
   git -C "$W" add -A
@@ -476,7 +528,7 @@ EOF
 
 @test "git lỗi ở bất kỳ bước nào: từ chối" {
   good; mkpatch
-  for sub in rev-parse --numstat -R --summary read-tree --cached diff-index ls-tree cat-file --check; do
+  for sub in rev-parse --numstat -R --summary read-tree --cached hash-object diff-index ls-tree cat-file --check; do
     broken_git "$sub"
   done
 }

@@ -170,7 +170,11 @@ run "apply --cached" "$tmp/out" "${apply[@]}" --cached "$tmp/patch"
 
 diff=(diff-index --cached --no-renames --ignore-submodules=none -z)
 run "diff-index --raw" "$tmp/raw" "${diff[@]}" --raw HEAD
-run "diff-index --numstat" "$tmp/stat" "${diff[@]}" --numstat HEAD
+# numstat là lệnh duy nhất ở đây nhận diện binary theo .gitattributes: `-diff` biến file chữ thành
+# binary, `diff` giấu byte NUL. Đọc thuộc tính từ cây rỗng để git xét theo nội dung. Các lệnh apply
+# giữ nguyên thuộc tính, vì chúng phải khớp với bản checkout (vd eol).
+run "hash-object" "$tmp/empty" hash-object -t tree /dev/null
+run "diff-index --numstat" "$tmp/stat" --attr-source="$(<"$tmp/empty")" "${diff[@]}" --numstat HEAD
 
 has_spec=0 has_test=0 changed=0
 while IFS= read -r -d '' meta && IFS= read -r -d '' p; do

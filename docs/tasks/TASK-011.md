@@ -125,3 +125,11 @@ Sau đó review độc lập và bug hunt.
   - Bảng lập trước khi đẩy nhánh; SPEC không phải UTF-8 thì thoát 13
   - `pr.sh` chỉ xoá dòng khớp trọn marker. Dòng nhắc tới marker được giữ, vì chỉ dòng cuối của thân PR được tin
   - `publish.sh` tắt `bash -x` để token không ra log
+- Báo cáo W011-3, phần offline (2026-12-23, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `.github/workflows/agent.yml`, `scripts/ai/report.sh`, `tests/ai/{workflow,report_metrics}.bats`, ghi chú W012-1 trong TASK-012
+  - `publish` làm thật cho cả `plan` và `build`, với artifact, sha256 và `meta.json` của vòng đạt. Bước "Tạo PR" chỉ xanh khi có số PR; job này không xanh thì `finalize` không gắn `ai:done`
+  - `report.sh`: "xanh vòng đầu" là lần build đầu tiên thành công với `rounds` 1. Build thành công mà `rounds` là 0, null hoặc sai kiểu thì ghi thiếu dữ liệu
+  - Test đỏ trước khi sửa: 5 test ở `workflow.bats`, 2 test ở `report_metrics.bats`. Test "build chưa tạo PR" bị thay vì hành vi đó hết đúng; dữ liệu mẫu của `report_metrics.bats` nay ghi `rounds` thật thay vì luôn 0
+  - Đã chạy: Bats 490 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 12/12 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Hai test nối cả run (đạt vòng một, đạt vòng hai) dùng script thật và remote git tạm; `claude`, `gh` và `verify.sh` là giả
+  - Chưa chạy: workflow trên GitHub, model thật, sáu ca của gói; `README.md` (bảng kiểm chứng GĐ4) chưa điền vì cần link các ca đó
+  - Diễn giải: lần build đầu thất bại luôn tính là không xanh, kể cả khi chưa gọi model

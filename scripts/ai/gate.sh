@@ -72,7 +72,8 @@ esac
 label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 ))
 # Issue chỉ mang một nhãn trạng thái: gỡ kết quả của lần chạy trước.
 for old in ai:done ai:failed; do
-  label_remove "$ISSUE_NUMBER" "$old" || (( $? == 4 ))
+  # "|| exit 1": bash 3.2 không dừng theo set -e khi (( )) sai.
+  label_remove "$ISSUE_NUMBER" "$old" || (( $? == 4 )) || exit 1
 done
 label_add "$ISSUE_NUMBER" ai:running
 out proceed true

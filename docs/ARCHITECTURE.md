@@ -76,7 +76,7 @@ sequenceDiagram
 - Language/framework: bash (chạy được từ 3.2), `gh`, `jq`; YAML của GitHub Actions.
 - Runtime/OS/container: `ubuntu-24.04` (GitHub-hosted).
 - Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID` và `TS_OAUTH_SECRET` (từ GĐ3 thêm `OMNIROUTE_CI_KEY`). `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
-- Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot có thể làm việc bump).
+- Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot chỉ sửa SHA ở `uses`, phải sửa tay `platform_ref` cho khớp).
 - Observability: log của Actions, comment trên issue, sổ cái.
 
 ## Failure handling
@@ -100,14 +100,16 @@ sequenceDiagram
 | ADR-002 | Repo `agent-platform` riêng; repo sản phẩm gọi reusable workflow pin theo SHA, và đối chiếu SHA qua OIDC `job_workflow_sha` | Đặt mọi thứ trong repo sản phẩm | Agent không thể sửa script hay cấu hình của chính nó; một platform dùng được cho nhiều repo | 2026-12-08, Owner |
 | ADR-003 | Khoá là ref `refs/locks/ai`; metadata nằm trong message của một commit không có parent | `concurrency:` của Actions; ref trỏ thẳng tới blob | `concurrency:` âm thầm huỷ run đang chờ. Không chắc API cho ref trỏ tới blob, còn commit thì chắc chắn được | 2026-12-08 Owner duyệt khoá bằng ref; chi tiết commit và quyền đọc Actions của janitor: 2026-12-22, Owner |
 | ADR-004 | Test chấp nhận được kiểm theo `status:` của SPEC (`approved` phải đỏ, `done` phải xanh) | Bỏ qua test chấp nhận ở PR spec | PR spec mang test đỏ mà vẫn phải qua được `ci-gate`; và chặn test xanh sẵn (không kiểm được gì) | 2026-12-22, Owner |
-| ADR-005 | Secret nằm trong environment của repo sản phẩm; job reusable khai báo `environment:` để đọc, caller không truyền secret | `secrets: inherit`; truyền từng secret | Mỗi vùng tin cậy chỉ thấy secret của mình; job `verify` không có environment nên không có secret | 2026-12-08, Owner |
+| ADR-005 | Secret nằm trong environment của repo sản phẩm; job dùng chung khai báo `environment:`, và workflow gọi truyền **từng secret theo tên** | `secrets: inherit` (đưa cả secret cấp repo vào); không truyền | GitHub yêu cầu workflow gọi phải truyền, nếu không giá trị rỗng mà không báo lỗi ([tài liệu](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)). `verify` không có environment nên không có secret | 2026-12-08, Owner; sửa cách truyền 2026-12-22, Owner. Mã sửa ở W002-2 |
 | ADR-006 | Giữ v2.1 trên GitHub Actions làm kiến trúc duy nhất | Daemon Worker trên máy Mac, tách user giữ khoá và user chạy code (nhánh local `archive/mac-worker-design`) | v2.1 đã có mã và test. Mỗi vùng tin cậy là một máy ảo riêng, nên cách ly mạnh hơn hai user trên cùng máy và không cần `sudo`, daemon hay máy luôn bật. Đổi lại: phụ thuộc GitHub Actions và phải nối OmniRoute qua tailnet | 2026-12-22, Owner giao chọn bản tốt hơn |
 | ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner, gồm việc tắt critic |
+| ADR-008 | Đọc báo cáo JUnit bằng một script Python 3, chỉ dùng thư viện chuẩn (ngoại lệ của ADR-001) | Bash đọc XML; thêm công cụ XML; báo cáo JSON riêng cho từng công cụ | Vitest và pytest cùng xuất JUnit nên một bộ đọc là đủ; đọc XML bằng Bash dễ sai | Đề xuất 2026-12-22, chờ Owner trước W006-1 |
+| ADR-009 | Janitor không nhả khoá khi run còn chạy, kể cả quá TTL; chỉ báo lỗi để Owner huỷ run | Nhả theo TTL (hiện tại); tự huỷ run | Nhả theo TTL có thể tạo hai run chồng nhau. Tự huỷ cần thêm quyền Actions ghi. Mọi job có timeout nên run luôn tự kết thúc | Đề xuất 2026-12-22, chờ Owner trước W007-1 |
 
 Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có sẵn trong v2.1: CI chỉ chạy test còn phạm vi patch kiểm ở `publish`; kết quả CI đọc từ check bắt buộc; bước cài dependency và giới hạn thời gian mỗi job. Hai quyết định không còn áp dụng: spec dạng JSON (v2.1 dùng `spec/<id>.md` có `status:`) và `typescript` để kiểm kiểu (platform viết bằng Bash).
 
 ## Open questions
 
 - Assumption, kiểm ở GĐ2: GitHub App token tạo được ref ngoài `refs/heads` / `refs/tags` (`refs/locks/ai`). Nếu không được, đặt `LOCK_REF=heads/locks/ai` và thêm ruleset chặn push vào nhánh đó.
-- Assumption, kiểm ở GĐ2: job reusable có `environment:` đọc được secret của environment trong repo sản phẩm.
+- Assumption, kiểm ở W003-4: job dùng chung có `environment:` đọc được secret của environment khi workflow gọi truyền theo tên (ADR-005).
 - Assumption, kiểm ở GĐ2: output đã ghi vào `$GITHUB_OUTPUT` vẫn được giữ khi step sau đó lỗi, để `finalize` thấy `locked=true`. Nếu không, `janitor` vẫn dọn được trong TTL.

@@ -108,7 +108,7 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 
 - **Lấy khoá:** tạo ref `refs/locks/ai` qua API, ghi kèm `run_id`, số issue và thời điểm. Khi gặp 422, chỉ báo bận nếu xác minh được khoá hiện hữu. Nếu không, dừng với lỗi tạo khoá. Không huỷ run khác.
 - **Nhãn:** khi bắt đầu thì gỡ `ai:plan`/`ai:build` và gắn `ai:running`. Kết thúc thì gỡ `ai:running` và gắn `ai:done` hoặc `ai:failed`. Gắn lại nhãn thì chạy lại.
-- **Thời hạn** bao trùm thời gian chờ tài nguyên và mọi vòng verify. M2 dùng 50 phút. Trước M4 đo lại với hai vòng. Không tính thời gian Owner review.
+- **Thời hạn** bao trùm thời gian chờ tài nguyên và mọi vòng verify. M2 dùng 50 phút. Từ M2.5 dùng 75 phút để đủ hai vòng (TASK-007). Không tính thời gian Owner review.
 - **Phục hồi** yêu cầu xác nhận đúng run đang giữ khoá trước khi nhả. Run quá hạn còn hoạt động phải dừng và xác nhận đã kết thúc trước khi giao việc tiếp. Nếu không xác định được chủ khoá, chặn run mới và báo Owner. Kiểm thử cả trường hợp janitor và finalize cùng xử lý.
 - **Chạy lại** phải đối chiếu issue, chế độ, SHA và PR hiện có trước khi ghi. Nếu PR đã mở nhưng finalize lỗi, khôi phục liên kết và kết quả thay vì tạo PR thứ hai.
 - **Công tắc** chặn việc mới khi `AI_ENABLED` khác `true`. Kiểm lại trước khi gọi model và publish. CI, finalize và janitor vẫn hoạt động. Khi cần dừng khẩn cấp, Owner xử lý run đang chạy theo [SECURITY](SECURITY.md).
@@ -187,7 +187,7 @@ Mẫu số bằng 0 hoặc thiếu mốc so sánh thì ghi chưa đủ dữ li�
 [Bảng tiến độ](../PROGRESS.md#2-milestones) theo dõi trạng thái. Điều kiện chuyển mốc dưới đây áp dụng cùng các AC trong task.
 
 1. **M1 · Nền.** Chọn repo sản phẩm thử. Chạy 5 PR, kiểm ruleset, chốt cách Owner gửi sửa đổi (R-01) và kiểm CI platform trên main theo [TASK-002](tasks/TASK-002.md).
-2. **M2 · Vận hành.** Chạy 8 kịch bản, xác minh 3 giả định trên GitHub, review độc lập và bug hunt theo [TASK-003](tasks/TASK-003.md). Lưu URL run, kết quả và lỗi còn mở.
+2. **M2 · Vận hành và thử tay.** Chạy tay Boss và Worker trên ba issue theo [TASK-014](tasks/TASK-014.md); Owner quyết định có đi tiếp không. Chạy 8 kịch bản, xác minh 3 giả định trên GitHub, review độc lập và bug hunt theo [TASK-003](tasks/TASK-003.md). Lưu URL run, kết quả và lỗi còn mở.
 3. **M2.5 · Trước tích hợp model.** Chứng minh hợp đồng test trên TypeScript và Python, chạy thử chuyển trạng thái bằng patch mẫu, phục hồi khi chạy lại, đối soát sổ cái và ghi token. Dừng nếu còn lỗi chặn. ADR-003 và ADR-004 đã được duyệt ngày 22/12/2026.
 4. **M3 · Plan.** Kiểm cách ly trước khi cấp quyền cần thiết theo quy trình. Owner duyệt 3–5 SPEC thật có bằng chứng cho từng AC. Thử tình huống đầu vào không hợp lệ trước khi mở PR thật.
 5. **M4 · Build S.** Chạy tối đa hai vòng, chưa bật `run_checks`. Qua các kịch bản MVP bên dưới, đánh giá 10 issue và ghi quyết định tiếp tục, sửa hoặc dừng.

@@ -6,7 +6,7 @@
 | Status | Not Started |
 | Priority | P0 |
 | Dependencies | TASK-007 |
-| Wave / Parallel | 6 / No |
+| Wave / Parallel | 5 / No |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Claude Code hoặc Codex |
 | AI / Model / Reasoning | TBD / Theo §5 / High |
@@ -15,44 +15,104 @@
 | Milestone | M2.5 |
 | Risk | High |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | Chưa tạo, Draft trong DELIVERY_PLAN |
+| Issue / PR | Chưa tạo |
 
 ## Goal
-Ghi đủ token từng lần gọi, dừng sạch khi gói thuê bao hết lượt và đối soát run cùng ledger. Không đặt trần tiền.
+Biết mỗi lần gọi model tốn bao nhiêu token, và mỗi run đã lấy khoá có đúng một dòng trong sổ cái. Làm bằng dữ liệu giả, trước khi gọi model thật.
 
 ## Context / evidence
-- AC: AC-05 trong [PROJECT](../PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21).
-- Scope và bằng chứng: [DELIVERY_PLAN](../DELIVERY_PLAN.md#2-feature-breakdown), [TEST_STRATEGY](../TEST_STRATEGY.md#3-test-design), [DESIGN_v2](../DESIGN_v2.md).
-- Tiền nhiệm: TASK-007. Chưa Ready khi tiền nhiệm chưa Done.
+- `finalize.sh:42-47` đã ghi một dòng cho mỗi run nhưng `tokens`, `model`, `role` luôn là `null`.
+- `ledger.sh` chưa kiểm trùng: chạy lại job finalize sẽ ghi dòng thứ hai.
 
 ## Scope
 ### In scope
-- [ ] Chỉ hành vi cần cho AC-05, kèm test tái hiện.
+- [ ] Chuyển kết quả Claude thành dòng token, chống ghi trùng, tìm dòng thiếu, nối vào finalize.
 ### Out of scope
-- [ ] Tích hợp model thật và thay đổi ngoài AC-05.
+- [ ] Gọi model thật; tính chỉ số tuần (TASK-012); chi phí tiền.
 
 ## Acceptance criteria
-- [ ] AC-05: đạt đúng bằng chứng ở DELIVERY_PLAN §7 trên cả môi trường được liệt kê.
-- [ ] Lỗi không thuộc phạm vi được ghi lại, không nới test hoặc điều kiện bảo vệ.
+- [ ] AC1 (AC-05): Tổng token trong sổ cái khớp từng lần gọi, kể cả gọi lại; thiếu số liệu thì ghi `null`, không ghi 0.
+- [ ] AC2 (AC-05): Cùng `run_id` và `attempt` chỉ có một dòng; dòng thiếu được phát hiện và bổ sung đúng một lần.
+- [ ] AC3 (AC-05): Khi hết lượt, run dừng với lý do `quota`, không gọi lại.
+- [ ] AC4: Review độc lập và bug hunt xong.
 
 ## Constraints
-- Security/data: tuân thủ SECURITY §0 và kế hoạch; dùng giả lập trước tài nguyên thật.
-- Compatibility: Bash 3.2 và Ubuntu 24.04 khi áp dụng.
-- Do not change: quy tắc bảo mật hoặc CI ngoài scope.
+- Security/data: sổ cái công khai; không ghi prompt, nội dung trả lời hay URL nội bộ.
+- Compatibility: đọc được dòng cũ chưa có `attempt`, coi là 1.
+- Do not change: tên các trường đã có.
 
-## Plan
-1. Chờ tiền nhiệm và Owner duyệt kế hoạch theo mức Risk.
-2. Viết test tái hiện, triển khai tối thiểu, review độc lập nếu High.
+## Gói việc
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Chờ |
+| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Chờ |
+| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Chờ |
+| W008-4 | Nối vào finalize và chạy thử | Khó | W008-1 đến W008-3 | Chờ |
+
+Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008-3 được sửa file này. Task High: Owner duyệt kế hoạch trước.
+
+### W008-1 · `usage.sh`: đọc token từ kết quả Claude
+
+- **Nhánh:** `feat/TASK-008-w1-usage`
+- **Được sửa:** file mới `scripts/ai/usage.sh`, `tests/ai/usage.bats`, `tests/ai/fixtures/claude/*.json`
+
+1. Theo [CONTRACTS §5](../CONTRACTS.md#5-token-và-sổ-cái). Gọi `usage.sh <role> <round> <claude.json>`, in mỗi model một dòng JSON gọn.
+2. Mẫu JSON tự viết theo các trường trong CONTRACTS; không chép `session_id`, `uuid` hay nội dung `result` thật.
+3. `result` là `ok` khi `is_error` là `false`, còn lại là `error`.
+4. Test: một model; hai model; thiếu `outputTokens` thì `null`; `is_error: true`; file không phải JSON thì thoát 1; vai trò lạ thì thoát 2.
+
+**Kiểm:** `tests/ai/usage.bats`.
+
+### W008-2 · Sổ cái không ghi trùng
+
+- **Nhánh:** `fix/TASK-008-w2-ledger`
+- **Được sửa:** `scripts/ai/ledger.sh`, `tests/ai/ledger.bats`
+
+1. Sau khi đọc nội dung cũ, nếu đã có dòng cùng `run_id` và `attempt` thì in "đã có, bỏ qua" và thoát 0. Dòng cũ thiếu `attempt` coi là 1.
+2. Kiểm lại ở **mỗi** lần thử, vì run khác có thể vừa ghi.
+3. Dòng mới không có `run_id` thì thoát 2.
+4. Test: trùng; cùng run khác attempt thì ghi thêm; dòng cũ thiếu `attempt`; xung đột 409 rồi phát hiện đã có.
+5. Test cũ dùng dòng không có `run_id` thì được bổ sung trường này, trong commit riêng.
+
+**Kiểm:** `tests/ai/ledger.bats`.
+
+### W008-3 · `reconcile.sh`: tìm run thiếu dòng
+
+- **Nhánh:** `feat/TASK-008-w3-reconcile`
+- **Được sửa:** file mới `scripts/ai/reconcile.sh`, `tests/ai/reconcile.bats`; `tests/ai/fixtures/gh`
+
+1. `reconcile.sh <YYYY-MM>`: lấy run của workflow `agent.yml` trong tháng (`repos/$REPO/actions/workflows/agent.yml/runs?created=...`, có phân trang).
+2. Với mỗi run, lấy job qua `repos/$REPO/actions/runs/<id>/attempts/<n>/jobs`. Run được tính là đã lấy khoá khi có job tên kết thúc bằng `finalize` hoặc `agent` với kết luận khác `skipped`.
+3. So với sổ cái theo `run_id` và `attempt`. In mỗi dòng thiếu thành JSON sẵn để đưa vào `ledger.sh`, với `result` lấy từ run, `tokens: null`, `reason: "reconciled"`. Có dòng thiếu thì thoát 3.
+4. Script chỉ đọc. Người vận hành xem rồi tự gọi `ledger.sh`.
+5. Test: đủ; thiếu một; run bị gate bỏ qua thì không tính; nhiều trang; chạy lại sau khi bổ sung thì hết thiếu.
+
+**Kiểm:** `tests/ai/reconcile.bats`; đối chiếu tên job thật từ link run ở W003-4.
+
+### W008-4 · Nối vào finalize và chạy thử
+
+- **Nhánh:** `feat/TASK-008-w4-wire`. **Dùng repo thử ở bước cuối.**
+- **Được sửa:** `scripts/ai/finalize.sh`, `tests/ai/finalize.bats`, `.github/workflows/agent.yml`
+
+1. `finalize.sh` nhận `RUN_ATTEMPT` và `USAGE_FILE`. File thiếu thì `usage: []`, `tokens: null`; không làm hỏng run.
+2. Tính `tokens` theo CONTRACTS §5. Test: hai lần gọi cộng đúng; một `null` thì tổng `null`.
+3. `agent.yml`: job agent giả ghi `usage.jsonl` mẫu vào artifact; `finalize` tải artifact với `continue-on-error: true`, truyền `RUN_ATTEMPT: ${{ github.run_attempt }}`.
+4. Lý do: nếu job `agent` có output `reason` thì `finalize` dùng mã đó thay cho chuỗi "agent: failure". Thử với bản giả trả `quota`.
+5. Chạy thật trên repo thử; chạy lại riêng job finalize và xác nhận không có dòng trùng.
+6. Review độc lập và bug hunt.
+
+**Kiểm:** link run, dòng sổ cái, kết quả `reconcile.sh`.
 
 ## Verification
-- Tests: theo DELIVERY_PLAN §7.
-- Commands: theo CLAUDE §2.
-- Manual: chỉ dùng repo thử sau khi Owner phê duyệt.
+- Tests: `tests/ai/{usage,ledger,reconcile,finalize}.bats`.
+- Commands: `CLAUDE.md` §2.
+- Manual: W008-4 bước 5.
 
 ## Risk / rollback
-- Risk: thao tác đồng thời hoặc sai phân loại kết quả gây trạng thái/token sai.
-- Mitigation: test biên và đối soát độc lập.
-- Rollback: tắt AI, khôi phục bản trước theo ARCHITECTURE.
+- Risk: artifact do job khác tạo có thể sai định dạng.
+- Mitigation: đọc bằng `jq`, lỗi thì ghi `null` và cảnh báo.
+- Rollback: repo sản phẩm trả SHA platform về bản trước; sổ cái cũ vẫn đọc được.
 
 ## Handoff
-- Chưa bắt đầu. Draft, điều kiện Ready và prompt nằm trong DELIVERY_PLAN §3, §6–8.
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).

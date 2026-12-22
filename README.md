@@ -2,7 +2,7 @@
 
 Nền tảng cho AI Software OS: reusable workflow, script và cấu hình agent dùng chung. Repo sản phẩm chỉ giữ các workflow mỏng gọi sang đây, pin theo SHA. Theo thiết kế MVP, Owner giao việc bằng nhãn `ai:plan` / `ai:build` trên issue; mỗi lúc một task; mọi kết quả đi qua SPEC do Owner duyệt, `ci-gate`, và Owner merge.
 
-- [Kế hoạch v2.1](docs/DESIGN_v2.md) · Phạm vi: [`docs/PROJECT.md`](docs/PROJECT.md) · Kiến trúc: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- [Lộ trình MVP và Full](docs/ROADMAP.md) · [Hướng dẫn cho worker](docs/tasks/WORKER_GUIDE.md) · [Kế hoạch v2.1](docs/DESIGN_v2.md) · Phạm vi: [`docs/PROJECT.md`](docs/PROJECT.md) · Kiến trúc: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - [Kế hoạch giao việc](docs/DELIVERY_PLAN.md) · [Tiêu chí MVP](docs/PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21)
 - Tiến độ: [`PROGRESS.md`](PROGRESS.md). Hiện tại: GĐ1 (Nền) và GĐ2 (Khoá và vận hành) đã có mã, **chưa chạy trên repo sản phẩm**.
 
@@ -61,7 +61,7 @@ Chạy trên repo sản phẩm thử. Ghi kết quả vào Handoff của task t�
 | PR thử | `ci / ci-gate` |
 |---|---|
 | Thay đổi sạch, có test | xanh |
-| Lỗi lint TS / lỗi type Python | đỏ |
+| Lỗi lint TypeScript | đỏ |
 | Code mới không có test (phủ dòng thay đổi < 85%) | đỏ |
 | Workflow có `${{ github.event.issue.title }}` trong `run:` | đỏ (zizmor) |
 | `tests/acceptance/<id>/` xanh khi SPEC còn `status: approved` | đỏ |

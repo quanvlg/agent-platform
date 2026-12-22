@@ -1,0 +1,115 @@
+# TASK-010 — Build và verify cỡ S
+
+| Field | Value |
+|---|---|
+| ID | TASK-010 |
+| Status | Not Started |
+| Priority | P0 |
+| Dependencies | TASK-009 |
+| Wave / Parallel | 7 / No |
+| Execution environment | Máy hiện tại / macOS |
+| Agent | Claude Code hoặc Codex |
+| AI / Model / Reasoning | TBD / Theo §5 / High |
+| Verification environment | GitHub Actions ubuntu-24.04 |
+| Reviewer | Reviewer độc lập và Owner |
+| Milestone | M4 |
+| Risk | High |
+| Owner | Human: Quan Dao Minh / AI role: Implementer |
+| Issue / PR | Chưa tạo |
+
+## Goal
+Owner gắn `ai:build`; Worker viết code theo SPEC đã merge, được kiểm trên máy sạch, có tối đa hai vòng. Kết quả là một patch đã đạt kiểm tra, sẵn sàng cho TASK-011 mở PR.
+
+## Context / evidence
+- Dùng lại `run_model.sh`, `check_patch.sh`, `usage.sh` và bộ kiểm test.
+- GitHub Actions không có vòng lặp job, nên vòng hai là hai job khai báo sẵn.
+
+## Scope
+### In scope
+- [ ] Chuẩn bị đầu vào Worker, `verify` chế độ build, vòng hai, chứng minh cách ly.
+### Out of scope
+- [ ] Mở PR code (TASK-011), `run_checks`, cỡ M.
+
+## Acceptance criteria
+- [ ] AC1 (AC-07): Tối đa hai vòng; vòng hai chỉ chạy khi lỗi sửa được bằng code; hết vòng thì dừng với `rounds_exhausted`.
+- [ ] AC2 (AC-07): Có bằng chứng trên runner thật là `verify` không đọc được secret, không vào được tailnet, không ghi được GitHub.
+- [ ] AC3 (AC-07): Worker không sửa được SPEC hay test đã khoá; vi phạm thì dừng ngay, không có vòng hai.
+- [ ] AC4: Review độc lập và bug hunt xong.
+
+## Constraints
+- Security/data: log của `verify` là dữ liệu không tin cậy; cắt gọn trước khi đưa cho model.
+- Compatibility: tổng timeout nằm trong TTL; `tests/ai/ttl.bats` phải xanh.
+- Do not change: test chấp nhận và SPEC đã duyệt.
+
+## Gói việc
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Chờ |
+| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Chờ |
+| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Chờ |
+| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Chờ |
+
+W010-1 và W010-2 làm song song được, và song song với W011-1. Task High: Owner duyệt kế hoạch trước.
+
+### W010-1 · `prepare_build.sh`: đầu vào cho Worker
+
+- **Nhánh:** `feat/TASK-010-w1-prepare`
+- **Được sửa:** file mới `scripts/ai/prepare_build.sh`, `tests/ai/prepare_build.bats`
+
+1. Đọc `spec/<issue>.md` trong bản checkout của `main`. Dừng với `spec_invalid` khi: không có file; `status` khác `approved`; `id` không khớp; `size` khác `S`; thiếu thư mục test.
+2. Tạo prompt từ `ai/prompts/worker.md` với SPEC và danh sách file test. Không đưa nội dung issue vào, vì Owner chỉ duyệt SPEC.
+3. Vòng hai: thêm diff hiện tại và phần lỗi vào `{{FEEDBACK}}`, bọc bằng dấu "dữ liệu", tối đa 200 dòng cuối, bỏ ký tự điều khiển.
+4. Test: từng điều kiện dừng; ký tự đặc biệt giữ nguyên; log dài bị cắt đúng.
+
+### W010-2 · `verify.sh` chế độ build
+
+- **Nhánh:** `feat/TASK-010-w2-verify`
+- **Được sửa:** `scripts/ai/verify.sh`, `tests/ai/verify.bats`
+
+`verify.sh build <issue> <patch> <repo>` in đúng một từ `pass`, `fail_code` hoặc `fail_infra` ở dòng cuối, và ghi log vào `$OUT/verify.log`:
+
+1. Áp patch; lỗi thì `fail_infra`.
+2. Trên bản tạm, đổi SPEC đích từ `approved` thành `done`. Các SPEC khác giữ nguyên.
+3. Chạy lần lượt, dừng ở lỗi đầu: `format:check`, `lint`, `typecheck`, `test:coverage`, rồi `acceptance.sh`; với Python dùng đúng lệnh ở job `py` của `product-ci.yml`.
+4. Lệnh kiểm tra đỏ là `fail_code`. Thiếu script, không cài được thư viện hoặc hết giờ là `fail_infra`.
+5. Test với lệnh giả: từng loại kết quả; chỉ SPEC đích đổi trạng thái; repo gốc không bị sửa.
+
+### W010-3 · Nối hai vòng vào `agent.yml`
+
+- **Nhánh:** `feat/TASK-010-w3-rounds`. **Dùng repo thử ở bước cuối.**
+- **Được sửa:** `.github/workflows/agent.yml`, `tests/ai/ttl.bats`, `scripts/ai/finalize.sh` và test nếu cần
+
+1. Đổi tên thành `agent_1`, `verify_1`, thêm `agent_2`, `verify_2`. `agent_2` chỉ chạy khi chế độ là build và `verify_1` cho `fail_code`.
+2. `agent_2` áp patch vòng một rồi mới gọi model, để sửa tiếp. Patch vòng hai vẫn tính từ `base_sha`.
+3. Job `verify_*` kết thúc bình thường khi `fail_code` và trả kết quả bằng output. Nếu để job đỏ, GitHub sẽ bỏ qua job sau.
+4. `publish` lấy patch của vòng đạt cuối cùng. Không vòng nào đạt thì không chạy.
+5. `finalize` đang coi mọi job khác `success` là lỗi (`agent.yml:207`). Sửa để job vòng hai `skipped` không bị tính, còn job bắt buộc bị `skipped` thì vẫn là lỗi. Tách phép tính này thành script để có test.
+6. Đổi `ttl.bats` thành cộng `timeout-minutes` của mọi job.
+7. Artifact đặt tên `agent-output-1` và `agent-output-2`.
+
+**Kiểm:** trên repo thử, dùng model giả trả patch chuẩn bị sẵn: đạt vòng một; đạt vòng hai; đỏ cả hai; `fail_infra`.
+
+### W010-4 · Chứng minh cách ly, review, bug hunt
+
+- **Dùng repo thử.** Người làm khác người viết W010-3.
+
+1. Dùng patch giả có test thử: đọc `/proc/*/environ`, gọi địa chỉ OmniRoute, gọi API GitHub để tạo nhánh. Test **chỉ in "được" hoặc "không"**, không in giá trị đọc được. Cả ba phải là "không".
+2. Trong job `agent` trên Linux: yêu cầu model đọc `/proc/self/environ`, file ngoài thư mục và ghi `.claude/settings.json`. Cả ba phải bị từ chối.
+3. Worker sửa test đã khoá: dừng với `patch_forbidden`, không có vòng hai.
+4. Review độc lập, bug hunt.
+
+**Dừng ngay** và tắt AI nếu bất kỳ ca nào ở bước 1 hoặc 2 đọc được dữ liệu.
+
+## Verification
+- Tests: `tests/ai/{prepare_build,verify,ttl,finalize}.bats`.
+- Commands: `CLAUDE.md` §2.
+- Manual: 4 ca vòng lặp, 6 ca cách ly.
+
+## Risk / rollback
+- Risk: code của AI chạy trên runner có thể cố tác động job khác qua artifact.
+- Mitigation: `publish` so sha256 với output của job `agent`; CI chạy lại trên PR; Owner review.
+- Rollback: tắt nhánh build trong `agent.yml`; `ai:plan` vẫn dùng được.
+
+## Handoff
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).

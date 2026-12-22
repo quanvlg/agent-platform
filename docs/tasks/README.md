@@ -7,6 +7,10 @@
 3. Đồng bộ metadata với DELIVERY_PLAN §2, §6 và §7. Dùng Priority P0/P1/P2, Dependencies là ID cách nhau bằng dấu phẩy hoặc `-`, Wave / Parallel theo dạng `2 / Yes`. Chép đúng giá trị Máy / OS vào Execution environment và Agent vào Agent. Ghép ba cột AI, Model ID, Reasoning theo dạng `Claude / <model ID> / High`. Khi Ready, thêm prompt dưới tiêu đề `### TASK-NNN` ở §8.
 4. Thêm một dòng tương ứng vào bảng §3 của `PROGRESS.md`.
 
+## Gói việc
+
+Task lớn chia thành gói `W<số task>-<n>` trong mục `## Gói việc` của file task. Mỗi gói ghi rõ mức độ, gói cần trước, file được sửa, các bước, cách kiểm và khi nào dừng. Worker làm theo [WORKER_GUIDE](WORKER_GUIDE.md); định dạng dùng chung ở [CONTRACTS](../CONTRACTS.md). Trạng thái gói (`Sẵn sàng`, `Chờ`, `Đang làm`, `Chờ review`, `Xong`) do người điều phối cập nhật.
+
 ## Trạng thái
 
 ```

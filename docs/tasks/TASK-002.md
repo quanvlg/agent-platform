@@ -32,7 +32,8 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 - [x] CI của repo này (`ci.yml`): docs, shellcheck, actionlint, bats, zizmor.
 - [x] Template repo sản phẩm, ruleset, script bootstrap/áp ruleset.
 - [ ] CI mẫu dùng npm thay pnpm (Owner chốt ngày 2026-12-22): action setup, `product-ci.yml`, `acceptance.sh` và `bootstrap/product/`.
-- [ ] Owner tạo repo, áp ruleset, tạo GitHub App (`README.md` "Cài đặt" GĐ1).
+- [ ] Truyền secret của environment từ workflow gọi; báo lỗi khi hai SHA platform lệch nhau; dự án mẫu Python (Owner duyệt ngày 2026-12-22).
+- [ ] Owner áp ruleset (`README.md` "Cài đặt" GĐ1). GitHub App chuyển sang TASK-003.
 
 ### Out of scope
 - [ ] Mutation testing (GĐ6).
@@ -45,6 +46,8 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 - [ ] AC1 (AC-01): Trên repo sản phẩm thử, 5 PR thử trong `README.md` "Kiểm chứng trên GitHub" GĐ1 cho kết quả `ci / ci-gate` đúng như bảng.
 - [ ] AC2: Ruleset chặn merge khi `ci-gate` đỏ hoặc thiếu lượt duyệt của code owner.
 - [ ] AC3: `ci-gate` của repo platform xanh trên `main`.
+- [ ] AC5: Workflow mẫu truyền đúng mọi secret mà workflow dùng chung khai báo; có test giữ điều này.
+- [ ] AC6: `platform_ref` khác SHA ở `uses` thì CI đỏ. Phần Python của CI chạy xanh trên dự án mẫu.
 - [x] AC4: `acceptance.sh` đúng với 10 kịch bản trong `tests/ci/acceptance.bats`.
 
 ## Constraints
@@ -52,16 +55,153 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 - Compatibility: runner `ubuntu-24.04`; `.tool-versions` của repo sản phẩm quyết định toolchain.
 - Do not change: —
 
-## Plan
-1. [x] Viết workflow, action, script, template.
-2. [x] Kiểm local: shellcheck, actionlint, zizmor, bats.
-3. [ ] Owner push repo, làm các bước "Cài đặt" GĐ1.
-4. [ ] Chạy các PR thử, ghi kết quả vào Handoff.
+## Gói việc
+
+Đọc [WORKER_GUIDE](WORKER_GUIDE.md) trước. Chung cho mọi gói: thực hiện theo thứ tự bước, chạy `bash scripts/check.sh` trước khi nộp.
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Sẵn sàng |
+| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Sẵn sàng |
+| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Chờ |
+| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Chờ |
+| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Chờ |
+| W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Chờ |
+
+W002-1 và W002-2 làm song song được.
+
+### W002-1 · Đổi mẫu CI từ pnpm sang npm
+
+- **Nhánh:** `feat/TASK-002-w1-npm`
+- **Được sửa:** `.github/actions/setup/action.yml`, `.github/workflows/product-ci.yml`, `scripts/ci/acceptance.sh` (dòng 14), `bootstrap/product/{.tool-versions,CODEOWNERS,AGENTS.md}`
+- **Vì sao:** repo sản phẩm dùng npm; mẫu còn gọi pnpm nên CI sẽ hỏng.
+
+1. `action.yml`: xoá dòng `echo "pnpm=..."` (39) và cả bước `pnpm/action-setup` (46–49).
+2. `action.yml`, bước setup-node (55–56): `cache: npm`, và `cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json`.
+3. `action.yml`, bước cài (66–70): đổi tên thành `npm ci (không chạy lifecycle script)`, lệnh `npm ci --ignore-scripts`.
+4. `action.yml`, cuối bước đọc `.tool-versions`: có `package.json` mà thiếu `package-lock.json` thì in `::error::Thiếu package-lock.json ở gốc repo` và `exit 1`.
+5. `product-ci.yml` dòng 54–61: đổi `pnpm run` thành `npm run`.
+6. `acceptance.sh` dòng 14: giá trị mặc định thành `npx --no -- vitest run`. `--no` khiến lệnh báo lỗi thay vì tự tải Vitest khi thiếu.
+7. `bootstrap/product/`: bỏ dòng pnpm trong `.tool-versions`; đổi `/pnpm-lock.yaml` thành `/package-lock.json` trong `CODEOWNERS`; trong `AGENTS.md` đổi `pnpm workspace` thành `npm workspaces`, `pnpm run` thành `npm run`, `pnpm-lock.yaml` thành `package-lock.json`. Sửa câu mô tả ở dòng 3 của `action.yml`.
+
+**Kiểm:** `grep -rn pnpm .github scripts bootstrap` không in gì. `tests/ci` đạt 10/10.
+**Dừng khi:** có chỗ dùng pnpm ngoài danh sách trên, trừ `docs/SECURITY.md` (Owner sửa).
+
+### W002-2 · Truyền secret cho workflow dùng chung
+
+- **Nhánh:** `fix/TASK-002-w2-secrets`
+- **Được sửa:** `bootstrap/product/.github/workflows/{agent,janitor}.yml`, `.github/workflows/{agent,janitor}.yml` (chỉ khối `secrets:` và chú thích của nó), file mới `tests/ci/secrets.bats`
+- **Vì sao:** GitHub yêu cầu workflow gọi phải truyền secret của environment. Không truyền thì giá trị rỗng mà không báo lỗi ([ADR-005](../ARCHITECTURE.md#architecture-decisions)).
+
+1. Tạo `tests/ci/secrets.bats`. Test này đang đỏ trên mã hiện tại (đã chạy thử 2026-12-22):
+   ```bash
+   #!/usr/bin/env bats
+   ROOT="$BATS_TEST_DIRNAME/../.."
+   @test "mau truyen du secret ma workflow dung chung khai bao" {
+     for wf in agent janitor; do
+       need="$(grep -oE 'secrets\.[A-Z_]+' "$ROOT/.github/workflows/$wf.yml" | sort -u)"
+       have="$(grep -oE 'secrets\.[A-Z_]+' "$ROOT/bootstrap/product/.github/workflows/$wf.yml" | sort -u)"
+       [ -n "$need" ]
+       [ "$need" = "$have" ]
+     done
+   }
+   ```
+2. Trong mẫu `agent.yml`, thêm ở cuối, cùng cấp với `with:`:
+   ```yaml
+       secrets:
+         APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+         APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+         TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+         TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+   ```
+   Mẫu `janitor.yml` chỉ cần hai dòng `APP_*`.
+3. Trong `.github/workflows/{agent,janitor}.yml` đổi `required: false` thành `required: true` cho các secret này, và sửa chú thích "caller không truyền" thành "caller phải truyền theo tên".
+4. **Không** dùng `secrets: inherit`: cách đó đưa cả secret cấp repo vào.
+
+**Kiểm:** test mới đỏ trước bước 2, xanh sau. CI (actionlint, zizmor) xanh.
+**Dừng khi:** zizmor báo lỗi mới về secret. Không thêm `ignore`.
+
+### W002-3 · Báo lỗi khi hai SHA platform lệch nhau
+
+- **Nhánh:** `feat/TASK-002-w3-check-sha`
+- **Được sửa:** `.github/workflows/{product-ci,janitor,agent}.yml`
+- **Vì sao:** Dependabot chỉ sửa SHA sau `uses:`, không sửa `platform_ref`. Khi lệch, CI chạy workflow mới với script cũ mà không ai biết.
+
+1. Thêm bước sau làm bước **đầu tiên** của job `ts`, `py`, `acceptance` trong `product-ci.yml` và job `janitor`. Trong `product-ci.yml` phải thêm `working-directory: .`, vì mặc định là `repo` chưa tồn tại.
+   ```yaml
+   - name: Đối chiếu platform_ref với SHA của workflow đang chạy
+     env:
+       JOB: ${{ toJSON(job) }}
+       PLATFORM_REF: ${{ inputs.platform_ref }}
+     run: |
+       sha="$(jq -r '.workflow_sha // empty' <<<"$JOB")"
+       if [[ "$sha" != "$PLATFORM_REF" ]]; then
+         echo "::error::platform_ref ($PLATFORM_REF) khác SHA ở uses ($sha). Sửa cả hai cho giống nhau." >&2
+         exit 1
+       fi
+   ```
+2. Phải dùng `toJSON(job)`. Viết thẳng `job.workflow_sha` thì actionlint 1.7.12 đang ghim báo lỗi (đã thử).
+3. Trong `agent.yml`, **giữ** cách so bằng OIDC hiện có. Chỉ thay khi bước mới đã chạy đúng trên GitHub và Owner đồng ý.
+
+**Kiểm:** CI xanh. Hành vi thật được kiểm ở W002-5 (SHA khớp thì xanh, cố tình lệch thì đỏ).
+**Dừng khi:** `workflow_sha` rỗng khi chạy thật; ghi lại link run.
+
+### W002-4 · Dự án mẫu Python trong CI platform
+
+- **Nhánh:** `test/TASK-002-w4-python-sample`
+- **Được sửa:** thư mục mới `tests/fixtures/py-sample/`, `.github/workflows/ci.yml` (thêm một job và thêm vào `needs` của `ci-gate`)
+- **Vì sao:** repo thử chỉ có TypeScript. Phần Python của platform cần có nơi chạy thật.
+
+1. Tạo dự án nhỏ: `.tool-versions` (chép python và uv từ `bootstrap/product/.tool-versions`), `pyproject.toml` có ruff, pyright strict, pytest, pytest-cov; một module và một unit test. Chạy `uv lock`, commit `uv.lock`.
+2. Thêm `spec/1.md` với `status: approved` và `tests/acceptance/1/test_a.py` đang đỏ đúng cách, theo [CONTRACTS §2](../CONTRACTS.md#2-spec-và-test-chấp-nhận).
+3. Thêm job `python-sample` vào `ci.yml`: checkout; gọi `./.github/actions/setup` với `working-directory: tests/fixtures/py-sample`; chạy đúng các lệnh Python ở job `py` của `product-ci.yml`; rồi chạy `../../../scripts/ci/acceptance.sh`. Đặt `permissions: contents: read` và `timeout-minutes: 10`.
+4. Thêm `python-sample` vào `needs` của `ci-gate`. Đọc cách `ci-gate` kiểm kết quả để job mới cũng bắt buộc xanh.
+
+**Kiểm:** job xanh. Trên một commit tạm, đổi `spec/1.md` thành `status: done` thì job phải đỏ; ghi link run rồi bỏ commit đó.
+**Dừng khi:** zizmor báo lỗi về action cục bộ.
+
+### W002-5 · Đưa CI dùng chung vào repo thử
+
+- **Nhánh:** `feat/platform-ci` trên `quanvlg/test_multi_agents`. **Dùng repo thử.**
+- **Được sửa:** chỉ trong repo thử: `.tool-versions`, `package.json`, `package-lock.json`, `vitest.config.*` nếu cần, `.github/workflows/platform-ci.yml`, `spec/_TEMPLATE.md`, `tests/acceptance/.gitkeep`
+- **Đọc trước:** `package.json` và `.github/workflows/ci.yml` của repo thử.
+
+1. Lấy SHA mới nhất trên `main` của platform: `git rev-parse origin/main`.
+2. **Không** chạy `bootstrap_product.sh` thẳng vào repo thử. Script sẽ thêm `agent.yml` và `janitor.yml`; khi chưa có secret, janitor lỗi mỗi 15 phút. Sinh ra thư mục tạm rồi chép các file cần:
+   ```sh
+   git init -q /tmp/render && bash scripts/admin/bootstrap_product.sh quanvlg <SHA> /tmp/render
+   ```
+3. Chép `ci.yml` đã sinh thành `platform-ci.yml` và đổi dòng `name:` thành `platform-ci`. Giữ job id là `ci` để check vẫn tên `ci / ci-gate`. Không đụng `ci.yml` và `owner-ci-verifier.yml` cũ.
+4. `.tool-versions` chỉ cần `nodejs`, cùng dòng 26 với `.nvmrc`.
+5. Thêm devDependency `@vitest/coverage-v8` cùng phiên bản chính với `vitest`, và script:
+   ```json
+   "test:coverage": "vitest run --exclude '**/*.{int,conc}.test.ts' --exclude 'tests/acceptance/**' --coverage --coverage.reporter=lcov"
+   ```
+   Chạy `npm install` để cập nhật lockfile. Kiểm `coverage/lcov.info` được tạo và thư mục `coverage/` nằm trong `.gitignore`.
+6. Mở PR. Khi `ci / ci-gate` xanh, thử một commit tạm có `platform_ref` sai: các job phải đỏ với thông báo của W002-3. Trả lại giá trị đúng.
+
+**Kiểm:** link PR có `ci / ci-gate` và `e2-verify` đều xanh; link run đỏ của bước 6.
+**Dừng khi:** `format:check`, `lint` hoặc `typecheck` của repo thử đỏ vì code có sẵn. Không tự sửa code đó.
+
+### W002-6 · Áp ruleset và chạy 5 PR thử
+
+- **Người làm:** Owner làm bước 1 và 4; worker làm phần còn lại. **Dùng repo thử.** Không cần viết test.
+
+1. Owner chạy, sau khi PR của W002-5 đã merge và check đã xanh:
+   ```sh
+   scripts/admin/apply_ruleset.sh quanvlg/agent-platform platform
+   scripts/admin/apply_ruleset.sh quanvlg/test_multi_agents product
+   ```
+2. Worker mở lần lượt 5 PR trong [README "Kiểm chứng trên GitHub"](../../README.md#kiểm-chứng-trên-github), nhánh `test/ac01-1` đến `test/ac01-5`, mỗi PR một thay đổi nhỏ.
+3. Ghi vào Báo cáo: link PR, kết quả mong đợi, kết quả thật.
+4. Owner thử merge PR đỏ và xác nhận GitHub chặn, rồi đóng các PR thử.
+
+**Kiểm:** cả 5 PR đúng như bảng. **Dừng khi:** một PR đáng ra đỏ lại xanh; đó là lỗi của CI, không phải của PR.
 
 ## Verification
 - Tests to add/update: `tests/ci/acceptance.bats` (10 test).
 - Commands (lấy từ `CLAUDE.md` §2): lint và unit tests.
-- Manual/integration checks: bảng GĐ1 trong `README.md` "Kiểm chứng trên GitHub".
+- Manual/integration checks: W002-6, bảng GĐ1 trong `README.md` "Kiểm chứng trên GitHub".
 
 ## Risk / rollback
 - Risk: ruleset quá chặt làm Owner không merge được PR của chính mình (R-01).
@@ -74,7 +214,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 - 2026-12-17: PR #1 ban đầu đỏ vì zizmor online không truy cập được `__GH_OWNER__` trong file mẫu. Sửa bằng cách sinh mẫu rồi quét, ghim zizmor 1.33.1. Ba bước setup trong `product-ci.yml` bỏ qua rule `self-repository` vì cú pháp `$/` chưa kiểm chứng. `ci-gate` của PR #1 và #2 xanh.
 - 2026-12-17, bypass (R-01): tách ruleset sản phẩm thành `ruleset.json` (PR và CI, không ai bypass) và `ruleset-review.json` (lượt duyệt, admin bypass qua PR). `apply_ruleset.sh` áp cả hai. Thêm `tests/admin/ruleset.bats`, 6 test: 2 đỏ trước khi sửa, sau đó 6/6 đạt với `gh` giả. Chưa áp lên GitHub. Khi thử AC2, dùng PR do App mở hoặc xác nhận GitHub yêu cầu bấm bypass.
-- Repo thử `quanvlg/test_multi_agents` (public) cần: `.tool-versions`, `test:coverage`, một gói Python nhỏ và workflow gọi CI dùng chung đặt tên `platform-ci.yml`.
+- Repo thử `quanvlg/test_multi_agents` (public) cần: `.tool-versions`, `test:coverage` và workflow gọi CI dùng chung đặt tên `platform-ci.yml`.
 - 2026-12-22: repo thử dùng npm (`package-lock.json`), Node 26, đã có CI riêng `ci` (đang đỏ trên `main` tại `6aa03e5`) và `owner-ci-verifier` (job `e2-verify`, xanh). Đã áp ruleset tạm `main-protection` với `e2-verify`, đọc lại qua API thấy đủ 4 rule, chưa thử push. Owner chốt dùng npm.
 - Changed files: xem "Relevant files". Đợt chuẩn hoá ngày 2026-12-13: đổi `ci-org.yml` → `product-ci.yml`; gộp `self-ci.yml` vào `ci.yml`; `acceptance.sh` dùng `find` thay `globstar` (chạy được với bash 3.2); thêm `cooldown` cho Dependabot (zizmor báo); shellcheck không quét file `.bats` nữa (bản cũ quét nên sẽ lỗi).
 - Tests run + results: macOS, 2026-12-13. `bats tests/ci` 10/10 pass; shellcheck pass; actionlint 1.7.12 pass (cả workflow trong `bootstrap/`); zizmor 1.16.3 `--offline`: 0 finding.
@@ -82,5 +222,5 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 - Bug hunt: không bắt buộc (Medium, khuyến nghị); chưa chạy.
 - Assumptions / [TBD] còn mở: tên check của reusable job là `ci / ci-gate` (ruleset dựa vào tên này); actionlint trong CI chạy qua Docker.
 - Remaining risks: phiên bản trong `.tool-versions` mẫu (node 26.14.0, pnpm 12.26.0, python 3.14.10, uv 0.13.13) lấy từ registry ngày 2026-12-08; repo sản phẩm thật có thể cần khác.
-- Next action: agent nhận task và làm bước 1 trong DELIVERY_PLAN §8 (đổi mẫu sang npm).
+- Next action: giao W002-1 và W002-2.
 - Human decision required: không còn. R-01 đã chốt ngày 2026-12-17.

@@ -5,8 +5,8 @@
 | ID | TASK-006 |
 | Status | Not Started |
 | Priority | P0 |
-| Dependencies | TASK-003 |
-| Wave / Parallel | 4 / No |
+| Dependencies | TASK-003, TASK-014 |
+| Wave / Parallel | 4 / Yes |
 | Execution environment | Máy hiện tại / macOS |
 | Agent | Claude Code hoặc Codex |
 | AI / Model / Reasoning | TBD / Theo §5 / Medium |
@@ -15,44 +15,87 @@
 | Milestone | M2.5 |
 | Risk | Medium |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
-| Issue / PR | Chưa tạo, Draft trong DELIVERY_PLAN |
+| Issue / PR | Chưa tạo |
 
 ## Goal
-Đảm bảo CI chỉ chấp nhận test đỏ do assertion dự kiến và kiểm tra ánh xạ SPEC/test hai chiều.
+CI chỉ chấp nhận test đỏ do assertion dự kiến, và mỗi AC trong SPEC đều có test chạy thật.
 
 ## Context / evidence
-- AC: AC-03 trong [PROJECT](../PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21).
-- Scope và bằng chứng: [DELIVERY_PLAN](../DELIVERY_PLAN.md#2-feature-breakdown), [TEST_STRATEGY](../TEST_STRATEGY.md#3-test-design), [DESIGN_v2](../DESIGN_v2.md).
-- Tiền nhiệm: TASK-003. Chưa Ready khi tiền nhiệm chưa Done.
+- Hiện `scripts/ci/acceptance.sh:66-72` coi mọi mã lỗi của Vitest là "đỏ hợp lệ", kể cả lỗi import. Dòng 27–30 bỏ qua khi thiếu thư mục test.
+- Đã thử ngày 2026-12-22: JUnit của Vitest và pytest đủ để phân biệt assertion, lỗi, skip ([CONTRACTS §3](../CONTRACTS.md#3-báo-cáo-test-junit-xml)).
 
 ## Scope
 ### In scope
-- [ ] Chỉ hành vi cần cho AC-03, kèm test tái hiện.
+- [ ] Đọc báo cáo từng test, đối chiếu hai chiều SPEC và test, mẫu test cho Boss.
 ### Out of scope
-- [ ] Tích hợp model thật và thay đổi ngoài AC-03.
+- [ ] Gọi model, workflow agent, đổi ý nghĩa của `approved` và `done`.
 
 ## Acceptance criteria
-- [ ] AC-03: đạt đúng bằng chứng ở DELIVERY_PLAN §7 trên cả môi trường được liệt kê.
-- [ ] Lỗi không thuộc phạm vi được ghi lại, không nới test hoặc điều kiện bảo vệ.
+- [ ] AC1 (AC-03): Cả Vitest và pytest: AC thiếu test, test skip, lỗi import, không có test nào đều bị chặn; chỉ assertion đỏ mới qua `approved`; chỉ xanh hết mới qua `done`.
+- [ ] AC2: SPEC không có test, hoặc test không có SPEC, đều bị chặn. Repo chưa có cả hai thì được bỏ qua.
+- [ ] AC3: 10 test cũ trong `tests/ci/acceptance.bats` vẫn đạt, hoặc thay đổi được giải thích trong commit riêng.
 
 ## Constraints
-- Security/data: tuân thủ SECURITY §0 và kế hoạch; dùng giả lập trước tài nguyên thật.
-- Compatibility: Bash 3.2 và Ubuntu 24.04 khi áp dụng.
-- Do not change: quy tắc bảo mật hoặc CI ngoài scope.
+- Security/data: báo cáo do code không tin cậy tạo ra; chỉ đọc như dữ liệu.
+- Compatibility: Python 3 chỉ dùng thư viện chuẩn; Bash 3.2 (ADR-008).
+- Do not change: `product-ci.yml`, trừ khi W006-2 chứng minh cần.
 
-## Plan
-1. Chờ tiền nhiệm và Owner duyệt kế hoạch theo mức Risk.
-2. Viết test tái hiện, triển khai tối thiểu, review độc lập nếu High.
+## Gói việc
+
+| Gói | Việc | Mức | Cần xong trước | Trạng thái |
+|---|---|---|---|---|
+| W006-1 | Bộ đọc báo cáo JUnit | Vừa | TASK-003, TASK-014 | Chờ |
+| W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Chờ |
+| W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Chờ |
+
+W006-1 và W006-3 làm song song được, và song song với TASK-007.
+
+### W006-1 · Bộ đọc báo cáo JUnit
+
+- **Nhánh:** `feat/TASK-006-w1-report`
+- **Được sửa:** file mới `scripts/ci/acceptance_report.py`, `tests/ci/report.bats`, `tests/ci/fixtures/junit/*.xml`
+- **Đọc trước:** CONTRACTS §2, §3, §7.
+
+1. Tạo file XML mẫu bằng công cụ thật, cho cả Vitest và pytest: xanh, assertion đỏ, TypeError, skip, import hỏng, rỗng. Bỏ tên máy (`hostname`) và đường dẫn máy khỏi file.
+2. Viết `report.bats` trước. Mỗi dòng của hai bảng ở CONTRACTS §3 có ít nhất một test. Thêm: test tên không có mã AC; AC10 không bị nhầm với AC1; file XML hỏng.
+3. Viết script: đọc `status` và danh sách AC từ SPEC; đọc XML bằng `xml.etree.ElementTree`; phân loại; in mọi lý do không đạt ra stderr, mỗi lý do một dòng có mã AC.
+
+**Kiểm:** `LC_ALL=C npx --yes bats@1.13.0 tests/ci/report.bats`; đổi thử một điều kiện trong script thì phải có test đỏ, rồi trả lại.
+**Dừng khi:** công cụ thật xuất dạng XML không có trong bảng.
+
+### W006-2 · Nối vào `acceptance.sh`
+
+- **Nhánh:** `feat/TASK-006-w2-acceptance`
+- **Được sửa:** `scripts/ci/acceptance.sh`, `tests/ci/acceptance.bats`, `tests/ci/fixtures/`, `tests/fixtures/py-sample/`
+
+1. Thêm test đỏ: có `spec/7.md` mà không có `tests/acceptance/7/`; import hỏng ở Vitest; AC2 không có test; `_TEMPLATE.md` được bỏ qua.
+2. Danh sách id là hợp của `spec/*.md` (trừ `_TEMPLATE.md`) và thư mục trong `tests/acceptance/`. Cả hai rỗng thì thoát 0.
+3. Với mỗi id: chạy công cụ với cờ JUnit ở CONTRACTS §3, ghi XML vào thư mục tạm, gọi `acceptance_report.py`. Không dựa vào mã thoát của công cụ.
+4. Vẫn cho thay lệnh bằng `VITEST_CMD` và `PYTEST_CMD`. Bản giả trong test phải tạo file XML.
+5. Sửa test cũ chỉ khi bản giả thiếu XML; đặt trong commit riêng, ghi lý do.
+
+**Kiểm:** toàn bộ `tests/ci`; job `python-sample` xanh. Trên repo thử: một PR có test import hỏng phải đỏ, một PR SPEC đúng phải xanh. **Bước này dùng repo thử.**
+
+### W006-3 · Mẫu test và SPEC cho repo sản phẩm
+
+- **Nhánh:** `docs/TASK-006-w3-templates`
+- **Được sửa:** `bootstrap/product/spec/_TEMPLATE.md`, `bootstrap/product/AGENTS.md`, `ai/prompts/boss.md`
+
+1. Trong `_TEMPLATE.md`, mục "AC → test": điền ví dụ `AC1 | AC1: mô tả | tests/acceptance/<id>/x.test.ts` và ghi quy ước tên.
+2. Trong `AGENTS.md`: thêm hai mẫu import động từ CONTRACTS §2 và câu "không import tĩnh code chưa tồn tại". Giữ dưới 100 dòng.
+3. Prompt Boss dẫn tới đúng quy ước này, không chép khác đi.
+
+**Kiểm:** ba nơi dùng cùng quy ước. Không cần viết test.
 
 ## Verification
-- Tests: theo DELIVERY_PLAN §7.
-- Commands: theo CLAUDE §2.
-- Manual: chỉ dùng repo thử sau khi Owner phê duyệt.
+- Tests: `tests/ci/`; mẫu XML sinh từ công cụ thật.
+- Commands: `CLAUDE.md` §2.
+- Manual: hai PR trên repo thử ở W006-2.
 
 ## Risk / rollback
-- Risk: thao tác đồng thời hoặc sai phân loại kết quả gây trạng thái/chi phí sai.
-- Mitigation: test biên và đối soát độc lập.
-- Rollback: tắt AI, khôi phục bản trước theo ARCHITECTURE.
+- Risk: phiên bản Vitest hoặc pytest sau này đổi dạng XML, làm chặn nhầm.
+- Mitigation: dạng lạ được tính là lỗi và in rõ; phiên bản nằm trong lockfile.
+- Rollback: repo sản phẩm trả SHA platform về bản trước.
 
 ## Handoff
-- Chưa bắt đầu. Draft, điều kiện Ready và prompt nằm trong DELIVERY_PLAN §3, §6–8.
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).

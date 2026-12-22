@@ -44,10 +44,12 @@ Trả lời sớm câu hỏi quan trọng nhất: AI viết SPEC và code có đ
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Đang làm |
-| W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Xong |
-| W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Đang làm |
-| W014-4 | Quyết định | Owner | W014-3 | Chờ |
+| W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Đang làm · #25 (main). Còn: điều khoản OpenAI và OmniRoute, Owner xác nhận (AC1) |
+| W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Xong · #14 (main) |
+| W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Đang làm · #26 (main). Còn: Owner điền hai cột trống (AC2) |
+| W014-4 | Quyết định | Owner | W014-3 | Đang làm · Supervisor đã quyết định tiếp tục ngày 2026-12-22. Còn: Owner xác nhận (AC3) |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 ### W014-1 · Xác nhận điều khoản sử dụng
 

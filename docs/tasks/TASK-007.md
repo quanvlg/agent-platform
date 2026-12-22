@@ -46,11 +46,14 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Xong |
-| W007-2 | TTL cho hai vòng | Dễ | W007-1 | Xong |
-| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Xong |
-| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Xong |
-| W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Chờ |
+| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Đang làm · #16 (main). Còn: thử trên GitHub (W007-5) |
+| W007-2 | TTL cho hai vòng | Dễ | W007-1 | Xong · #18 (main) |
+| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Đang làm · #20 (main). Còn: thử trên GitHub (W007-5) |
+| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Đang làm · #21 (main). Còn: thử trên GitHub (W007-5) |
+| W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs"; bug hunt |
+| W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Đang làm · #32, #33 (main). Còn: thử trên GitHub (W007-5) |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W007-1, W007-3 và W007-4 làm song song được. Task High: Owner duyệt kế hoạch này trước khi giao gói đầu tiên.
 
@@ -147,7 +150,7 @@ Hành vi cần có:
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 
-- Báo cáo W007-1 đến W007-4 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR #16, #18, #20 và PR của W007-4.
+- Báo cáo W007-1 đến W007-4 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR #16, #18, #20, #21.
   - Janitor giữ khoá khi run còn chạy (ADR-009); TTL 4500 giây; mỗi issue một nhãn `ai:*`; `pr.sh` không tạo PR trùng.
   - `pr.sh` cần env `PR_AUTHOR` (login của bot App); W009-4 phải truyền.
   - Giới hạn chấp nhận: người có quyền ghi sửa được thân PR do App tạo. Người đó vốn đã push được code.

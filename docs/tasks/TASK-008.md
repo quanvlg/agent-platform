@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-008 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-007 |
 | Wave / Parallel | 5 / No |
@@ -45,9 +45,9 @@ Biết mỗi lần gọi model tốn bao nhiêu token, và mỗi run đã lấy 
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Chờ |
-| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Chờ |
-| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Chờ |
+| W008-1 | `usage.sh`: đọc token từ kết quả Claude | Dễ | TASK-007 | Đang làm |
+| W008-2 | Sổ cái không ghi trùng | Vừa | TASK-007 | Đang làm |
+| W008-3 | `reconcile.sh`: tìm run thiếu dòng | Vừa | TASK-007 | Đang làm |
 | W008-4 | Nối vào finalize và chạy thử | Khó | W008-1 đến W008-3 | Chờ |
 
 Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008-3 được sửa file này. Task High: Owner duyệt kế hoạch trước.
@@ -116,3 +116,9 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+
+- W008-1 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): `usage.sh`, 7 test. Đối chiếu với hai JSON thật của W014-3: khớp. Không có `modelUsage` thì vẫn in một dòng `model: null`, nên W008-4 phải nhận được `null`. Vai trò chỉ gồm `boss` và `worker`.
+
+- W008-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test): chống trùng theo `run_id` và `attempt`, kiểm lại ở mỗi lần thử. Thêm: không đọc được nội dung cũ (vd file trên 1 MB, API trả `encoding: none`) thì dừng, không ghi đè. Cho tới W008-4, `finalize.sh` chưa ghi `attempt`, nên chạy lại finalize bị coi là trùng.
+
+- W008-3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test, `tests/ai` 105/105): `reconcile.sh` chỉ đọc, dừng khi danh sách run bị cắt hoặc sổ cái không đọc được. `ledger.sh` chọn file theo `.ts` và gửi nội dung qua `--input`, vì Linux giới hạn mỗi tham số 128 KB. Chưa kiểm trên GitHub thật: tên job và lần ghi bằng `--input` (W008-4). Sổ một tháng quá 1 MB thì cả hai script từ chối.

@@ -42,8 +42,8 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-005 | Trang review kiến trúc v2.1 | M0 | Low | Human + AI | Done | #3; trang đã xoá |
 | TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | In Progress | #15, #17, #19 |
 | TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | In Progress | #16, #18, #20, #21 |
-| TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | Not Started | — |
-| TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | Not Started | — |
+| TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | In Progress | — |
+| TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | In Progress | — |
 | TASK-010 | Build và verify cỡ S | M4 | High | Human + AI | Not Started | — |
 | TASK-011 | Publish PR code | M4 | High | Human + AI | Not Started | — |
 | TASK-012 | Đánh giá MVP bằng 10 issue | M4 | Medium | Human + AI | Not Started | — |
@@ -80,6 +80,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | 2026-12-22 | Chấp nhận ADR-008; làm W006-1 trước khi TASK-003 và TASK-014 đóng | CI đang nhận nhầm test hỏng là đỏ hợp lệ, sửa có ích kể cả khi dừng phần AI | Supervisor, theo uỷ quyền của Owner |
 | 2026-12-22 | Chấp nhận ADR-009 và kế hoạch W007-1 đến W007-4, làm trước khi TASK-003 đóng. TASK-008 trở đi vẫn chờ kết quả thử tay (W014-4) | Sửa lỗi có sẵn của khoá; không xây tiếp hạ tầng khi chưa biết AI viết đủ tốt | Supervisor, theo uỷ quyền của Owner |
 | 2026-12-22 | Thử tay ba issue bằng Claude Code chính thức trên máy Owner, không qua OmniRoute. Chưa chọn cách gọi model cho bản tự động | Điều khoản gói thuê bao Claude không hợp với gateway chạy tự động (TASK-014, W014-1) | Supervisor, theo uỷ quyền của Owner |
+| 2026-12-22 | Làm tiếp phần AI (W014-4). Bắt đầu W008-1 đến W008-3 song song với review của TASK-003 và TASK-007 | Ba issue thử đều đạt; ba gói này dùng dữ liệu giả, không cần secret | Supervisor, theo uỷ quyền của Owner |
 
 ## 5. Risks & blockers
 

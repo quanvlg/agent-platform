@@ -1,0 +1,1 @@
+{"type":"result","is_error":true,"modelUsage":{"claude-sonnet-5-6":{"inputTokens":1,"outputTokens":2,"cacheReadInputTokens":3,"cacheCreationInputTokens":4,"costUSD":0.01}}}

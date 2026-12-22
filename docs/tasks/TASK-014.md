@@ -128,3 +128,5 @@ Owner đọc điều khoản hiện hành của từng gói model định dùng 
   - Giá quy đổi theo API do Claude Code báo, cả Boss và Worker: 0,591, 0,606 và 0,490 USD. Thời gian model: 72 đến 95 giây mỗi issue.
   - Giới hạn: ba issue nhỏ, đều là hàm thuần, đề bài do phiên thực thi viết. Chưa thử việc cần DB, mạng, nhiều module hay SPEC sai; chưa thử vòng 2.
   - Việc phát sinh, chưa làm: `parseStrictJson` có thể tràn stack khi JSON lồng quá sâu (chưa kiểm chứng); `mergeWhenGreen` bỏ `paths` của config guard; repo thử thiếu `coverage/` trong `.gitignore` và thiếu `AGENTS.md` ở gốc.
+
+- W014-4 (2026-12-22): Supervisor quyết định **tiếp tục**, theo uỷ quyền "quyết định bạn tự quyết báo lại cho tôi" của Owner. Lý do: ba SPEC dùng được ngay, ba bản code đạt ở vòng 1. Owner có thể đổi quyết định bất cứ lúc nào. Chưa quyết cách gọi model cho bản tự động (W009-0, liên quan chi phí): vẫn là việc của Owner.

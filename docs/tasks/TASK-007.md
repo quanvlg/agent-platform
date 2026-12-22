@@ -152,3 +152,17 @@ Hành vi cần có:
   - `pr.sh` cần env `PR_AUTHOR` (login của bot App); W009-4 phải truyền.
   - Giới hạn chấp nhận: người có quyền ghi sửa được thân PR do App tạo. Người đó vốn đã push được code.
   - Chưa chạy: hành vi thật trên GitHub, review độc lập và bug hunt (W007-5).
+
+- Review độc lập lần 1 (2026-12-22, subagent, bản `3c116e8`): **Request changes**, gồm cả phạm vi TASK-003. Chưa chạy skill `bug-hunter`.
+  - High: "Re-run failed jobs" dùng lại output cũ của `gate`, nên `agent` và `publish` chạy khi không giữ khoá; `finalize` sửa nhãn dù khoá thuộc run khác.
+  - Medium: mọi lỗi 422 bị hiểu là "đang bận"; bash thực thi lệnh nằm trong metadata khoá; gate dừng giữa chừng thì issue không có thông báo; sổ cái ngừng ghi ở khoảng 98 KB.
+  - Low: nhãn kết quả lỗi thì issue mất hết nhãn; lỗi mạng không để lại log.
+  - Supervisor đối chiếu ba lỗi đầu với code: đúng. Đang sửa ở gói W007-6 (khoá) và cùng W008-3 (sổ cái). W007-5 phải thử thêm "Re-run failed jobs".
+
+- Báo cáo W007-6, phần 1: lỗi 1 đến 3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review):
+  - Đã đổi: `scripts/ai/{gate,finalize,lock}.sh`, `.github/workflows/agent.yml`, `tests/ai/{finalize,gate,lock}.bats`, `tests/ai/workflow.bats` (mới), `docs/DOMAIN.md`, `docs/ARCHITECTURE.md`.
+  - Test đỏ trước khi sửa: finalize "khoá thuộc run khác", "không có khoá", "inspect lỗi một lần", "inspect lỗi kéo dài"; gate "đường chính" (output `attempt`); hai test workflow; lock "422 mà không đọc được khoá", "502 nhưng khoá của mình", hai test metadata độc.
+  - Sửa hai test cũ, mỗi cái một commit riêng: `8ae57fb` (test chốt hành vi sai) và `f14f13e` (thêm `seed_lock` trong vòng lặp, assertion giữ nguyên).
+  - Đã chạy (macOS): toàn bộ `tests/` bằng bats 1.13.0, `bash scripts/check.sh`, ShellCheck 0.11.0.1, actionlint 1.7.12 (qua `uvx`, kèm ShellCheck), zizmor 1.33.1 `--offline .github`: đạt.
+  - Chưa chạy và lý do: hành vi thật trên GitHub, kể cả "Re-run failed jobs" (W007-5); actionlint qua Docker (máy không chạy Docker).
+  - Điều bất thường hoặc cần quyết định: "Re-run all jobs" khi khoá cũ còn thì gate báo bận và gỡ nhãn; chờ janitor dọn rồi gắn lại nhãn (W007-5 cần thử). Mục 4 đến 7 nằm ở PR tiếp theo.

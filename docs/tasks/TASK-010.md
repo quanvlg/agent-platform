@@ -133,7 +133,7 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Đã đổi: `.github/workflows/agent.yml`, `scripts/ai/run_result.sh` (mới), `scripts/ai/finalize.sh`, `tests/ai/{workflow,ttl,finalize,run_result}.bats`, CONTRACTS §4, §5, §7, DOMAIN (TTL)
   - Luồng: `agent_1` → `verify_1` → (`agent_2` → `verify_2`, chỉ khi `build` và vòng một ra `fail_code`) → `publish` → `finalize`. `plan` vẫn một vòng. `publish` ở `build` dừng ở bước giả, ghi rõ chưa tạo PR (W011-3)
   - Test đỏ trước khi sửa: 12 test của `run_result` và `finalize`; 35 trên 38 test của `workflow` và `ttl`; thêm 7 test đỏ khi có `model_called`. Các chốt gộp từ W009-5 cho vòng hai không có lượt đỏ riêng, chỉ kiểm bằng đột biến
-  - Đã chạy: toàn bộ Bats 473 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 34/34 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Một test nối hai vòng bằng script thật, với `claude` và `verify.sh` giả
+  - Đã chạy: toàn bộ Bats 485 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 34/34 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Một test nối hai vòng bằng script thật, với `claude` và `verify.sh` giả
   - Chưa chạy: workflow trên GitHub, model thật
   - Diễn giải:
     - Giờ: `VERIFY_TIMEOUT` 120 giây thay vì mặc định 180. `verify` 30 phút: cài tối đa 5, `verify.sh` tối đa 23, đủ 10 lệnh hết giờ. `LOCK_TTL_SECONDS` 6900. `plan` dùng chung các số này

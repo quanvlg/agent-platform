@@ -248,3 +248,9 @@ W002-1 và W002-2 làm song song được.
   - Quyết định: Owner duyệt dòng ignore ngày 2026-12-22. Cú pháp `$/` làm zizmor xanh nhưng actionlint 1.7.12 báo lỗi.
   - Đã chạy: ruff, pyright, pytest đạt; `acceptance.sh` thoát 0 khi `approved`, thoát 1 khi `done`; actionlint và zizmor 1.33.1 `--offline` trên `.github` không báo lỗi. Máy dùng Python 3.14.9 và uv 0.13.12, thấp hơn bản ghim một bản vá.
   - Chưa chạy và lý do: job trên GitHub và commit tạm `status: done` trên CI (chờ PR).
+
+- Báo cáo W002-5 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR quanvlg/test_multi_agents#20, chưa merge.
+  - `job.workflow_sha` có giá trị thật và khớp SHA ghim. SHA lệch thì `ts`, `py`, `acceptance` đỏ đúng thông báo: [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51040256625).
+  - Sửa thêm: Vitest và `tsconfig.json` của repo thử không gồm `tests/acceptance`, nên test chấp nhận không chạy hoặc trượt lint.
+  - **Còn chặn:** `ci / ci-gate` đỏ vì zizmor báo 2 action chưa ghim SHA trong `owner-ci-verifier.yml`. File này ghi "Owner quản lý; Worker không được sửa", chờ Owner cho phép.
+  - Có sẵn từ trước: `npm audit` trên repo thử báo cross-spawn (critical), dompurify (high), minimatch (low). Độ phủ chỉ tính file mà unit test nạp.

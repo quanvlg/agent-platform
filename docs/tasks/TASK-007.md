@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-007 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-003, TASK-014 |
 | Wave / Parallel | 4 / Yes |
@@ -46,10 +46,10 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Chờ |
-| W007-2 | TTL cho hai vòng | Dễ | W007-1 | Chờ |
-| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Chờ |
-| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Chờ |
+| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Xong |
+| W007-2 | TTL cho hai vòng | Dễ | W007-1 | Xong |
+| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Xong |
+| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Xong |
 | W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Chờ |
 
 W007-1, W007-3 và W007-4 làm song song được. Task High: Owner duyệt kế hoạch này trước khi giao gói đầu tiên.
@@ -146,3 +146,9 @@ Hành vi cần có:
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+
+- Báo cáo W007-1 đến W007-4 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR #16, #18, #20 và PR của W007-4.
+  - Janitor giữ khoá khi run còn chạy (ADR-009); TTL 4500 giây; mỗi issue một nhãn `ai:*`; `pr.sh` không tạo PR trùng.
+  - `pr.sh` cần env `PR_AUTHOR` (login của bot App); W009-4 phải truyền.
+  - Giới hạn chấp nhận: người có quyền ghi sửa được thân PR do App tạo. Người đó vốn đã push được code.
+  - Chưa chạy: hành vi thật trên GitHub, review độc lập và bug hunt (W007-5).

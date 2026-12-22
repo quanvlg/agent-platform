@@ -45,7 +45,7 @@ Trả lời sớm câu hỏi quan trọng nhất: AI viết SPEC và code có đ
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
 | W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Sẵn sàng |
-| W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Đang làm |
+| W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Xong |
 | W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Chờ |
 | W014-4 | Quyết định | Owner | W014-3 | Chờ |
 
@@ -112,3 +112,5 @@ Owner đọc điều khoản hiện hành của từng gói model định dùng 
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+
+- Báo cáo W014-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): `ai/prompts/{boss,worker}.md`, PR #14. Mẫu test TypeScript cũ trượt lint `strictTypeChecked`, đã thay ở prompt và CONTRACTS §2. Chưa chạy với model.

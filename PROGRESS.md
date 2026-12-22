@@ -21,7 +21,7 @@ Theo [kế hoạch v2.1](docs/DESIGN_v2.md#thứ-tự-triển-khai), mỗi mốc
 | M0 | Chốt scope, rủi ro, stack và AC đầu tiên | Done | TASK-001, 004, 005 Done | Human |
 | M1 | GĐ1 Nền: `ci-gate` bắt buộc, ruleset, template repo sản phẩm | In Progress | TASK-002: 5 PR thử, ruleset, CI main | Human/AI |
 | M2 | GĐ2 Khoá và vận hành: khoá ref, janitor, `AI_ENABLED`, sổ cái (job giả) | Blocked | TASK-003: 8 kịch bản, 3 giả định, review và bug hunt. TASK-014: thử tay ba issue | Human/AI |
-| M2.5 | Kiểm chứng trước khi gọi model | Not Started | TASK-006, 007, 008: test theo AC, chuyển SPEC, phục hồi, sổ cái và ghi token đạt | Human/AI |
+| M2.5 | Kiểm chứng trước khi gọi model | In Progress | TASK-006, 007, 008: test theo AC, chuyển SPEC, phục hồi, sổ cái và ghi token đạt | Human/AI |
 | M3 | GĐ3 `ai:plan`: Boss, script kiểm test, PR spec | Not Started | Owner duyệt 3–5 SPEC thật | Human/AI |
 | M4 | GĐ4 `ai:build` cho `size:S` | Not Started | 10 issue S, kiểm chứng MVP và quyết định theo KPI | Human/AI |
 | M5 | GĐ5 `run_checks` | Not Started | Owner ghi quyết định dựa trên tỷ lệ xanh vòng đầu, token và cách ly | Human/AI |
@@ -40,14 +40,14 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-003 | GĐ2 Khoá và vận hành: khoá ref, gate, finalize, janitor, sổ cái | M2 | High | Human + AI | Blocked | `feat/TASK-003-lock-ops` · `6ae8db8` |
 | TASK-004 | Kế hoạch v2.1 và tiêu chí kiểm soát rủi ro | M0 | Low | Human + AI | Done | #3, #5 |
 | TASK-005 | Trang review kiến trúc v2.1 | M0 | Low | Human + AI | Done | #3; trang đã xoá |
-| TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | Not Started | — |
-| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | Not Started | — |
+| TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | In Progress | #15, #17, #19 |
+| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | In Progress | #16, #18, #20, #21 |
 | TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | Not Started | — |
 | TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | Not Started | — |
 | TASK-010 | Build và verify cỡ S | M4 | High | Human + AI | Not Started | — |
 | TASK-011 | Publish PR code | M4 | High | Human + AI | Not Started | — |
 | TASK-012 | Đánh giá MVP bằng 10 issue | M4 | Medium | Human + AI | Not Started | — |
-| TASK-014 | Thử tay Boss và Worker | M2 | Medium | Human + AI | In Progress | `feat/TASK-014-w2-prompts` |
+| TASK-014 | Thử tay Boss và Worker | M2 | Medium | Human + AI | In Progress | #14 |
 | TASK-015 | Chọn phần Full đáng làm | M5 | Low | Human + AI | Not Started | — |
 | TASK-016 | Issue cỡ M | M6 | Medium | Human + AI | Not Started | — |
 | TASK-017 | Reviewer khác hãng | M6 | High | Human + AI | Not Started | — |
@@ -78,6 +78,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | 2026-12-22 | Chia task thành gói việc để nhiều worker làm song song; lộ trình MVP và Full (`docs/ROADMAP.md`) | Worker trình độ thấp vẫn làm được | Owner |
 | 2026-12-22 | Owner giao AI chủ động hoàn thiện MVP và tự quyết rồi báo lại; Supervisor đã merge #8 đến #11. Secret, quyền truy cập và thao tác phá huỷ vẫn theo `docs/SECURITY.md` §0 | Đẩy nhanh tiến độ | Owner |
 | 2026-12-22 | Chấp nhận ADR-008; làm W006-1 trước khi TASK-003 và TASK-014 đóng | CI đang nhận nhầm test hỏng là đỏ hợp lệ, sửa có ích kể cả khi dừng phần AI | Supervisor, theo uỷ quyền của Owner |
+| 2026-12-22 | Chấp nhận ADR-009 và kế hoạch W007-1 đến W007-4, làm trước khi TASK-003 đóng. TASK-008 trở đi vẫn chờ kết quả thử tay (W014-4) | Sửa lỗi có sẵn của khoá; không xây tiếp hạ tầng khi chưa biết AI viết đủ tốt | Supervisor, theo uỷ quyền của Owner |
 
 ## 5. Risks & blockers
 

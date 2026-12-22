@@ -61,12 +61,14 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Xong |
-| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Xong |
-| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Xong |
-| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Xong |
-| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Xong |
-| W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Đang làm |
+| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Xong · #8 (main) |
+| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Xong · #9 (main). Secret thật thử ở W003-4 |
+| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Xong · #10 (main) |
+| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Xong · #11 (main) |
+| W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Xong · #22 (main), PR #20 của repo thử |
+| W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Đang làm · #23, #24 (main). Còn: thử lượt duyệt của code owner bằng PR do App mở (AC2) |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W002-1 và W002-2 làm song song được.
 
@@ -247,7 +249,7 @@ W002-1 và W002-2 làm song song được.
   - Đã đổi: `tests/fixtures/py-sample/`, `.github/workflows/ci.yml`. Commit `f3f35de` và một commit thêm `zizmor: ignore[self-repository]`.
   - Quyết định: Owner duyệt dòng ignore ngày 2026-12-22. Cú pháp `$/` làm zizmor xanh nhưng actionlint 1.7.12 báo lỗi.
   - Đã chạy: ruff, pyright, pytest đạt; `acceptance.sh` thoát 0 khi `approved`, thoát 1 khi `done`; actionlint và zizmor 1.33.1 `--offline` trên `.github` không báo lỗi. Máy dùng Python 3.14.9 và uv 0.13.12, thấp hơn bản ghim một bản vá.
-  - Chưa chạy và lý do: job trên GitHub và commit tạm `status: done` trên CI (chờ PR).
+  - Trên GitHub (bổ sung 2026-12-23): job xanh ở PR #11; commit tạm `1591c62` đổi SPEC thành `done` thì job đỏ, `SPEC đã done nhưng test chấp nhận đỏ`: [run](https://github.com/quanvlg/agent-platform/actions/runs/51037505149).
 
 - Báo cáo W002-5 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR quanvlg/test_multi_agents#20, chưa merge.
   - `job.workflow_sha` có giá trị thật và khớp SHA ghim. SHA lệch thì `ts`, `py`, `acceptance` đỏ đúng thông báo: [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51040256625).
@@ -276,3 +278,5 @@ W002-1 và W002-2 làm song song được.
 - 2026-12-22, theo uỷ quyền của Owner: Supervisor thử merge PR đỏ #22 của repo thử. Merge thường và merge với quyền admin đều bị từ chối (`Required status check "ci / ci-gate" is failing`), `main` không đổi. Đã đóng 7 PR thử. AC2 còn thiếu phần code owner, chờ `CODEOWNERS`.
 
 - 2026-12-22, repo thử: đã merge #28 (vá npm audit; `fetch-depth: 0` để gitleaks quét đủ commit của PR), #30 (test tích hợp lấy giờ hai lần nên lúc xanh lúc đỏ), #29 (`CODEOWNERS`). Supervisor merge bằng quyền bypass lượt duyệt của Owner, theo uỷ quyền; mọi check đều xanh. Phần code owner của AC2 còn cần một PR do tài khoản khác Owner mở, nên chờ GitHub App.
+
+- 2026-12-23, bằng chứng cho AC3, chờ Supervisor kết luận: `ci-gate` xanh trên `main` tại `c460150` (merge #40), sau khi áp ruleset: [run](https://github.com/quanvlg/agent-platform/actions/runs/51078633678). Nhánh `testing` thêm ở #41, chưa vào `main`.

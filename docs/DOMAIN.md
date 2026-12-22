@@ -69,7 +69,7 @@ Nhãn của issue (`ai:*`):
 
 | Name | Formula | Units/precision | Rounding | Boundary cases |
 |---|---|---|---|---|
-| TTL khoá | hai vòng agent + verify: 5 + 2 × (15 + 10) + 5 + 5 = 65 phút, + 10 phút dư | giây (4500) | — | Đổi timeout job thì phải đổi `LOCK_TTL_SECONDS` trong `agent.yml` |
+| TTL khoá | hai vòng agent + verify: 5 + 2 × (15 + 30) + 5 + 5 = 105 phút, + 10 phút dư | giây (6900) | — | Đổi timeout job thì phải đổi `LOCK_TTL_SECONDS` trong `agent.yml` |
 | Quá hạn | `now > started_at + ttl` | giây epoch | — | Đúng bằng hạn thì chưa quá hạn |
 | duration_s | `now − started_at` lúc finalize | giây | — | `null` nếu khoá không thuộc run này hoặc không đọc được |
 

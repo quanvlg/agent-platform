@@ -1,7 +1,11 @@
 #!/usr/bin/env bats
 # .github/workflows/agent.yml: điều kiện job và bước chặn chạy lại lẻ job.
 
-setup() { WF="$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml"; }
+setup() {
+  WF="$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml"
+  # Giá trị mặc định cho thân các bước; từng test đổi khi cần.
+  export MODE=plan ROUND=1
+}
 
 job() { awk -v j="  $1:" '$0==j {on=1; next} /^  [a-z_0-9]+:$/ {on=0} on' "$WF"; }
 first_step() { job "$1" | awk '/^    steps:$/ {s=1; next} s && /^      - / {print; exit}'; }
@@ -11,8 +15,8 @@ first_run() {
     n==1 && /^        run: \|$/ {r=1; next} r && /^          / {print substr($0, 11); next} {r=0}'
 }
 
-@test "agent, verify, publish: bước đầu chặn khi attempt khác attempt của gate" {
-  for j in agent verify publish; do
+@test "mọi job agent, verify, publish: bước đầu chặn khi attempt khác attempt của gate" {
+  for j in agent_1 verify_1 agent_2 verify_2 publish; do
     [ "$(first_step "$j")" = "      - name: Chặn chạy lại lẻ job" ]
     job "$j" | grep -qF 'GATE_ATTEMPT: ${{ needs.gate.outputs.attempt }}'
     job "$j" | grep -qF 'RUN_ATTEMPT: ${{ github.run_attempt }}'
@@ -28,85 +32,76 @@ first_run() {
 }
 
 @test "bước chặn không bị bỏ qua được, và gate xuất attempt" {
-  for j in agent verify publish; do
+  for j in agent_1 verify_1 agent_2 verify_2 publish; do
     ! job "$j" | grep -qE 'continue-on-error' || return 1
   done
   job gate | grep -qF 'attempt: ${{ steps.gate.outputs.attempt }}'
   job gate | grep -qF 'RUN_ATTEMPT: ${{ github.run_attempt }}'
-  job verify | grep -qF 'needs: [gate, agent]'
-  job publish | grep -qF 'needs: [gate, agent, verify]'
+  job verify_1 | grep -qxF '    needs: [gate, agent_1]'
+  job publish | grep -qxF '    needs: [gate, agent_1, verify_1, agent_2, verify_2]'
 }
 
 @test "điều kiện job: agent theo proceed; finalize always() khi đã khoá" {
-  job agent | grep -qxF "    if: needs.gate.outputs.proceed == 'true'"
+  job agent_1 | grep -qxF "    if: needs.gate.outputs.proceed == 'true'"
   job finalize | grep -qxF "    if: always() && needs.gate.outputs.locked == 'true'"
-  job finalize | grep -qxF "    needs: [gate, agent, verify, publish]"
+  job finalize | grep -qxF "    needs: [gate, agent_1, verify_1, agent_2, verify_2, publish]"
 }
 
 # step <job> <tên>: nội dung một bước; body: thân `run: |` của nội dung đó.
 step() { job "$1" | awk -v n="      - name: $2" '/^      - / {on=($0==n)} on'; }
 body() { awk '/^        run: \|$/ {r=1; next} r && /^          / {print substr($0, 11); next} {r=0}'; }
 
-@test "finalize: tải usage theo ID của attempt này, lỗi hay treo cũng không chặn nhả khoá" {
-  s="$(step finalize 'Tải usage của agent')"
-  grep -qxF "        if: needs.agent.outputs.artifact_id != '' && needs.gate.outputs.attempt == github.run_attempt" <<<"$s"
-  grep -qxF "        continue-on-error: true" <<<"$s"
-  grep -qE '^        timeout-minutes: [12]$' <<<"$s"
-  grep -qF 'artifact-ids: ${{ needs.agent.outputs.artifact_id }}' <<<"$s"
-  grep -qxF '          path: agent-output' <<<"$s"
-  s="$(step finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái')"
-  grep -qF 'RUN_ATTEMPT: ${{ github.run_attempt }}' <<<"$s"
-  grep -qxF '          USAGE_FILE: agent-output/usage.jsonl' <<<"$s"
+@test "finalize: tải usage từng vòng theo ID của attempt này, lỗi hay treo cũng không chặn nhả khoá" {
+  for r in 1 2; do
+    s="$(step finalize "Tải usage vòng $r")"
+    grep -qxF "        if: needs.agent_$r.outputs.artifact_id != '' && needs.gate.outputs.attempt == github.run_attempt" <<<"$s"
+    grep -qxF "        continue-on-error: true" <<<"$s"
+    grep -qE '^        timeout-minutes: 1$' <<<"$s"
+    grep -qF "artifact-ids: \${{ needs.agent_$r.outputs.artifact_id }}" <<<"$s"
+    grep -qxF "          path: agent-output-$r" <<<"$s"
+  done
+  step finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái' | grep -qF 'RUN_ATTEMPT: ${{ github.run_attempt }}'
 }
 
 @test "agent: xuất ID artifact; agent lỗi vẫn upload usage" {
-  job agent | grep -qxF '      artifact_id: ${{ steps.upload.outputs.artifact-id }}'
-  job agent | grep -qxF "        if: always() && (steps.agent.outcome != 'skipped' || steps.fake.outcome != 'skipped')"
+  job agent_1 | grep -qxF '      artifact_id: ${{ steps.upload.outputs.artifact-id }}'
+  job agent_1 | grep -qxF "        if: always() && steps.agent.outcome != 'skipped'"
+  job agent_2 | grep -qxF "        if: always() && steps.agent.outcome != 'skipped'"
+  step agent_1 'Gửi kết quả' | grep -qxF '          name: agent-output-1'
+  step agent_2 'Gửi kết quả' | grep -qxF '          name: agent-output-2'
 }
 
-@test "agent giả: usage.jsonl mẫu được finalize nhận" {
-  cd "$BATS_TEST_TMPDIR"
-  bash -c "$(step agent 'Agent giả (ai:build)' | body)"
-  [ -s out/usage.jsonl ]
-  load helper
-  setup_fake_github
-  seed_lock 111 7 1 3000
-  RUN_ID=111 RUN_ATTEMPT=1 ISSUE_NUMBER=7 MODE=plan RESULT=success RUN_URL=u NOW=1796083200 \
-    USAGE_FILE=out/usage.jsonl run "$AI/finalize.sh"
-  [ "$status" -eq 0 ]
-  [ "$(jq '.tokens > 0' "$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl")" = true ]
+# finalize_env <needs>: chạy bước cuối với finalize.sh giả, in các biến nó nhận.
+finalize_env() {
+  stub finalize.sh 'printf "%s|" "$RESULT" "$REASON" "$AGENT_REASON" "$ROUNDS" "${USAGE_FILE//$'"'\\n'"'/ }"'
+  NEEDS="$1" MODE="${2:-build}" run bash -c "$(step finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái' | body)"
 }
 
-@test "finalize: tính RESULT, REASON và AGENT_REASON từ needs" {
+@test "finalize: chuyển kết quả của run_result.sh, mỗi vòng đã chạy một file usage" {
   cd "$BATS_TEST_TMPDIR"
   mkdir -p platform/scripts/ai
-  printf '#!/usr/bin/env bash\necho "$RESULT|$REASON|$AGENT_REASON"\n' > platform/scripts/ai/finalize.sh
-  chmod +x platform/scripts/ai/finalize.sh
-  script="$(step finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái' | body)"
-  # needs <agent> <verify> <outputs của agent> [publish] [outputs của verify] [outputs của publish]
-  needs() {
-    jq -nc --arg a "$1" --arg v "$2" --argjson o "$3" --arg p "${4:-success}" --argjson vo "${5:-null}" --argjson po "${6:-null}" \
-      '{gate:{result:"success"},agent:{result:$a,outputs:$o},verify:{result:$v,outputs:$vo},publish:{result:$p,outputs:$po}}'
-  }
-  # Lý do của verify và publish cũng tới finalize
-  NEEDS="$(needs success failure '{"reason":""}' skipped '{"reason":"patch_forbidden"}')" run bash -c "$script"
-  [ "$output" = 'failure|verify: failure,publish: skipped|patch_forbidden' ]
-  NEEDS="$(needs success success '{"reason":""}' failure '{"reason":""}' '{"reason":"base_moved"}')" run bash -c "$script"
-  [ "$output" = 'failure|publish: failure|base_moved' ]
-  NEEDS="$(needs failure skipped '{"reason":"quota"}')" run bash -c "$script"
-  [ "$output" = 'failure|agent: failure,verify: skipped|quota' ]
-  NEEDS="$(needs failure skipped '{}')" run bash -c "$script"
-  [ "$output" = 'failure|agent: failure,verify: skipped|' ]
-  # agent đạt mà verify lỗi: reason của agent không giải thích được lỗi này
-  NEEDS="$(needs success failure '{"reason":"quota"}')" run bash -c "$script"
-  [ "$output" = 'failure|verify: failure|' ]
-  NEEDS="$(needs skipped skipped '{}')" run bash -c "$script"
-  [ "$output" = 'failure|agent: skipped,verify: skipped|' ]
-  NEEDS="$(needs success success '{}')" run bash -c "$script"
-  [ "$output" = 'success||' ]
+  cp "$BATS_TEST_DIRNAME/../../scripts/ai/run_result.sh" platform/scripts/ai/
+  one='{"gate":{"result":"success"},"agent_1":{"result":"success"},"verify_1":{"result":"success","outputs":{"result":"pass"}},"agent_2":{"result":"skipped"},"verify_2":{"result":"skipped"},"publish":{"result":"success"}}'
+  finalize_env "$one"
+  [ "$output" = 'success|||1|agent-output-1/usage.jsonl|' ]
+  finalize_env "$(jq -c '.verify_1.outputs.result = "fail_code" | .agent_2.result = "success" | .verify_2 = .verify_1 | .publish.result = "skipped"' <<<"$one")"
+  [ "$output" = 'failure|publish: skipped|rounds_exhausted|2|agent-output-1/usage.jsonl agent-output-2/usage.jsonl|' ]
+  finalize_env "$(jq -c '.agent_1.result = "skipped"' <<<"$one")"
+  [ "$output" = 'failure|agent_1: skipped||0||' ]
+  finalize_env "$(jq -c '.agent_1 = {result: "failure", outputs: {reason: "infra", model_called: "false"}}' <<<"$one")"
+  [ "$output" = 'failure|agent_1: failure|infra|0||' ]
 }
 
-# --- Nối plan (W009-5) ---
+@test "finalize: không tính được kết quả thì vẫn gọi finalize.sh với failure" {
+  cd "$BATS_TEST_TMPDIR"
+  stub run_result.sh 'echo nửa vời; exit 1'
+  finalize_env '{}'
+  [ "$status" -eq 0 ]
+  # ROUNDS trống là không biết, khác 0 là chắc chắn chưa gọi model.
+  [ "$output" = 'failure|không tính được kết quả run||||' ]
+}
+
+# --- Thân các bước (W009-5, W010-3) ---
 
 # stub <script> <lệnh...>: script giả trong platform/scripts/ai của thư mục test.
 stub() {
@@ -127,42 +122,31 @@ run_step() {
 # got <khoá>: giá trị cuối cùng trong GITHUB_OUTPUT, như Actions.
 got() { sed -n "s/^$1=//p" "$GITHUB_OUTPUT" | tail -n 1; }
 
-@test "plan: mỗi bước thật chỉ chạy ở plan, bước giả chỉ ở build" {
-  while IFS='|' read -r j name; do
-    step "$j" "$name" | grep -qxF "        if: needs.gate.outputs.mode == 'plan'" || { echo "$j: $name"; return 1; }
-  done <<'LIST'
-agent|Checkout platform
-agent|Checkout repo sản phẩm
-agent|Cài Claude Code
-agent|Chuẩn bị prompt
-agent|Gọi model
-agent|Tạo patch
-verify|Checkout platform
-verify|Checkout repo sản phẩm
-verify|Kiểm patch
-verify|Cài thư viện
-verify|Chạy verify.sh
-publish|Tải patch
-publish|Checkout platform
-publish|Checkout repo sản phẩm
-publish|Lấy token App
-publish|Tạo PR
-LIST
-  for s in 'agent|Agent giả (ai:build)' 'verify|Verify giả (ai:build)' 'publish|Publish giả (ai:build)'; do
-    step "${s%%|*}" "${s#*|}" | grep -qxF "        if: needs.gate.outputs.mode == 'build'" || { echo "$s"; return 1; }
+@test "build chưa tạo PR: publish chỉ làm thật ở plan, agent và verify chạy cho cả hai" {
+  for name in 'Tải patch' 'Checkout platform' 'Checkout repo sản phẩm' 'Lấy token App' 'Tạo PR'; do
+    step publish "$name" | grep -qxF "        if: needs.gate.outputs.mode == 'plan'" || { echo "$name"; return 1; }
+  done
+  step publish 'Publish giả (ai:build)' | grep -qxF "        if: needs.gate.outputs.mode == 'build'"
+  step publish 'Publish giả (ai:build)' | grep -qF 'chưa tạo PR'
+  for j in agent_1 verify_1 agent_2 verify_2; do
+    [ "$(job "$j" | awk '/^    steps:/ {s=1} s' | grep -c "outputs.mode == 'plan'")" = 0 ] || return 1
   done
 }
 
 @test "key model chỉ có ở bước Gọi model; các job khác không thấy" {
-  [ "$(grep -cF 'secrets.OMNIROUTE_CI_KEY' "$WF")" -eq 1 ]
-  step agent 'Gọi model' | grep -qxF '          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}'
-  step agent 'Gọi model' | grep -qxF '          AI_ENABLED: ${{ vars.AI_ENABLED }}'
+  [ "$(grep -cF 'secrets.OMNIROUTE_CI_KEY' "$WF")" -eq 2 ]
+  for j in agent_1 agent_2; do
+    step "$j" 'Gọi model' | grep -qxF '          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}'
+    step "$j" 'Gọi model' | grep -qxF '          AI_ENABLED: ${{ vars.AI_ENABLED }}'
+  done
 }
 
 @test "verify: không environment, không secret, chỉ contents: read" {
-  [ -n "$(step verify 'Chạy verify.sh')" ]
-  ! job verify | grep -qE 'secrets\.|environment:|GH_TOKEN|github\.token|: write' || return 1
-  [ "$(job verify | awk '/^    permissions:/ {p=1; next} p && /^      / {print; next} {p=0}')" = '      contents: read' ]
+  for j in verify_1 verify_2; do
+  [ -n "$(step "$j" 'Chạy verify.sh')" ]
+  ! job "$j" | grep -qE 'secrets\.|environment:|GH_TOKEN|github\.token|: write' || return 1
+  [ "$(job "$j" | awk '/^    permissions:/ {p=1; next} p && /^      / {print; next} {p=0}')" = '      contents: read' ]
+  done
 }
 
 @test "publish: token chỉ ghi contents và pull-requests, không chạy code sản phẩm" {
@@ -170,15 +154,15 @@ LIST
     'permission-contents: write,permission-pull-requests: write' ]
   ! job publish | grep -qE 'actions/setup|npm |uv |working-directory' || return 1
   step publish 'Tạo PR' | grep -qxF '          AI_ENABLED: ${{ vars.AI_ENABLED }}'
-  step publish 'Tạo PR' | grep -qxF '          PATCH_SHA256: ${{ needs.agent.outputs.patch_sha256 }}'
-  step publish 'Tạo PR' | grep -qxF '          BASE_SHA: ${{ needs.agent.outputs.base_sha }}'
+  step publish 'Tạo PR' | grep -qxF '          PATCH_SHA256: ${{ steps.pick.outputs.patch_sha256 }}'
+  step publish 'Tạo PR' | grep -qxF '          BASE_SHA: ${{ needs.agent_1.outputs.base_sha }}'
   step publish 'Tạo PR' | grep -qxF '          PR_AUTHOR: ${{ steps.app.outputs.app-slug }}[bot]'
 }
 
 @test "mọi checkout không giữ credential; verify và publish checkout đúng base_sha" {
   [ "$(grep -c 'uses: actions/checkout@' "$WF")" -eq "$(grep -c 'persist-credentials: false' "$WF")" ]
-  for j in verify publish; do
-    step "$j" 'Checkout repo sản phẩm' | grep -qxF '          ref: ${{ needs.agent.outputs.base_sha }}'
+  for j in verify_1 agent_2 verify_2 publish; do
+    step "$j" 'Checkout repo sản phẩm' | grep -qxF '          ref: ${{ needs.agent_1.outputs.base_sha }}'
   done
 }
 
@@ -188,13 +172,13 @@ LIST
 }
 
 @test "check_patch chạy trước khi cài thư viện và verify.sh" {
-  order="$(job verify | grep -nE 'name: (Kiểm patch|Cài thư viện|Chạy verify.sh)$' | sed 's/.*name: //' | paste -sd , -)"
+  order="$(job verify_1 | grep -nE 'name: (Kiểm patch|Cài thư viện|Chạy verify.sh)$' | sed 's/.*name: //' | paste -sd , -)"
   [ "$order" = 'Kiểm patch,Cài thư viện,Chạy verify.sh' ]
 }
 
 @test "Claude Code ghim một phiên bản, cài trước khi có key" {
-  step agent 'Cài Claude Code' | grep -qE '^          CLAUDE_VERSION: [0-9]+\.[0-9]+\.[0-9]+$'
-  ! step agent 'Cài Claude Code' | grep -q secrets || return 1
+  step agent_1 'Cài Claude Code' | grep -qE '^          CLAUDE_VERSION: [0-9]+\.[0-9]+\.[0-9]+$'
+  ! step agent_1 'Cài Claude Code' | grep -q secrets || return 1
 }
 
 @test "cài Claude Code: file tải về sai hash thì dừng, không chạy" {
@@ -207,11 +191,11 @@ LIST
   printf '#!/bin/sh\nexec shasum -a 512 "$@"\n' >bin/sha512sum
   chmod +x bin/curl bin/sha512sum
   export GITHUB_PATH="$PWD/gh_path" PATH="$PWD/bin:$PATH" CLAUDE_VERSION=1.2.3
-  CLAUDE_SHA512="$(printf '0%.0s' {1..128})" run_step agent 'Cài Claude Code'
+  CLAUDE_SHA512="$(printf '0%.0s' {1..128})" run_step agent_1 'Cài Claude Code'
   [ "$status" -ne 0 ]
   [ ! -e ran ]
   [ ! -e gh_path ]
-  CLAUDE_SHA512="$(shasum -a 512 fake.tgz | cut -d' ' -f1)" run_step agent 'Cài Claude Code'
+  CLAUDE_SHA512="$(shasum -a 512 fake.tgz | cut -d' ' -f1)" run_step agent_1 'Cài Claude Code'
   [ "$status" -eq 0 ]
   [ -e ran ]
   [ "$(cat gh_path)" = "$RUNNER_TEMP/claude" ]
@@ -221,15 +205,18 @@ LIST
   cd "$BATS_TEST_TMPDIR"
   stub run_model.sh 'echo "$*" >called'
   for v in false '' TRUE; do
-    AI_ENABLED="$v" run_step agent 'Gọi model'
+    AI_ENABLED="$v" run_step agent_1 'Gọi model'
     [ "$status" -eq 9 ]
     [ "$(got reason)" = ai_disabled ]
     [ ! -e called ]
   done
-  AI_ENABLED=true run_step agent 'Gọi model'
+  export AI_ENABLED=true
+  MODE=plan ROUND=1 run_step agent_1 'Gọi model'
   [ "$status" -eq 0 ]
   [ "$(got reason)" = '' ]
   [ "$(cat called)" = "boss 1 $RUNNER_TEMP/prompt/prompt.md repo out" ]
+  MODE=build ROUND=2 run_step agent_2 'Gọi model'
+  [ "$(cat called)" = "worker 2 $RUNNER_TEMP/prompt/prompt.md repo out" ]
 }
 
 @test "gọi model: mã 10, 11, 12 thành quota, timeout, model_error; 1 là infra; 2 không có lý do" {
@@ -237,7 +224,7 @@ LIST
   export AI_ENABLED=true
   for c in 10:quota 11:timeout 12:model_error 1:infra 2:; do
     stub run_model.sh "exit ${c%%:*}"
-    run_step agent 'Gọi model'
+    run_step agent_1 'Gọi model'
     [ "$status" -eq "${c%%:*}" ]
     [ "$(got reason)" = "${c#*:}" ]
   done
@@ -251,7 +238,7 @@ prepared_repo() {
   git -C repo -c user.name=t -c user.email=t@t commit -qm one
   BASE="$(git -C repo rev-parse HEAD)"
   stub prepare_plan.sh 'mkdir -p "$OUT"; echo p >"$OUT/prompt.md"'
-  run_step agent 'Chuẩn bị prompt'
+  run_step agent_1 'Chuẩn bị prompt'
   [ "$status" -eq 0 ]
   [ "$(got base_sha)" = "$BASE" ]
   [ -s "$RUNNER_TEMP/prompt/prompt.md" ]
@@ -272,7 +259,7 @@ prepared_repo() {
   printf 'mới\n' >repo/spec/7.md
   # Model tự tạo .git có cấu hình chạy lệnh: không được có tác dụng
   printf '[core]\n\tfsmonitor = touch %s/pwned\n' "$PWD" >repo/.git/config
-  BASE_SHA="$BASE" ISSUE_NUMBER=7 run_step agent 'Tạo patch'
+  BASE_SHA="$BASE" ISSUE_NUMBER=7 run_step agent_1 'Tạo patch'
   [ "$status" -eq 0 ]
   [ ! -e pwned ]
   sha="$(shasum -a 256 out/patch.diff | cut -d' ' -f1)"
@@ -287,7 +274,7 @@ prepared_repo() {
   cd "$BATS_TEST_TMPDIR"
   prepared_repo
   mkdir -p out
-  BASE_SHA="$BASE" ISSUE_NUMBER=7 run_step agent 'Tạo patch'
+  BASE_SHA="$BASE" ISSUE_NUMBER=7 run_step agent_1 'Tạo patch'
   [ "$status" -eq 1 ]
   [ "$(got reason)" = model_error ]
 }
@@ -296,7 +283,7 @@ prepared_repo() {
   cd "$BATS_TEST_TMPDIR"
   for c in 0: 7:patch_forbidden 1: 2:; do
     stub check_patch.sh "echo \"\$*\" >called; exit ${c%%:*}"
-    ISSUE_NUMBER=7 run_step verify 'Kiểm patch'
+    ISSUE_NUMBER=7 run_step verify_1 'Kiểm patch'
     [ "$status" -eq "${c%%:*}" ]
     [ "$(got reason)" = "${c#*:}" ]
   done
@@ -309,7 +296,7 @@ prepared_repo() {
   # <thân script>|<mã thoát của bước>|<result>|<reason>
   while IFS='|' read -r code rc result reason; do
     stub verify.sh "$code"
-    run_step verify 'Chạy verify.sh'
+    run_step verify_1 'Chạy verify.sh'
     [ "$status" -eq "$rc" ] || { echo "$code"; return 1; }
     [ "$(got result)" = "$result" ]
     [ "$(got reason)" = "$reason" ]
@@ -338,18 +325,18 @@ LIST
 
 @test "agent, verify, publish: job xuất reason, lỗi mạng hay cài đặt là infra" {
   # Mọi bước có id trong biểu thức phải tồn tại trong cùng job, nếu không lý do mất lặng lẽ.
-  for j in agent verify publish; do
+  for j in agent_1 verify_1 agent_2 verify_2 publish; do
     expr="$(job "$j" | awk '/^      reason: / {on=1; print; next} on && /^        / {print; next} {on=0}')"
     [[ "$expr" == *"'infra'"* ]] || return 1
-    ids="$(grep -oE 'steps\.[a-z_]+' <<<"$expr" | sort -u | sed 's/steps\.//')"
+    ids="$(grep -oE 'steps\.[a-z_0-9]+' <<<"$expr" | sort -u | sed 's/steps\.//')"
     [ -n "$ids" ]
     for id in $ids; do
       job "$j" | grep -qE "^      (- |  )id: $id\$" || { echo "$j thiếu id $id"; return 1; }
     done
   done
-  job agent | grep -qxF '      base_sha: ${{ steps.prepare.outputs.base_sha }}'
-  job agent | grep -qxF '      patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}'
-  job verify | grep -qxF '      result: ${{ steps.verify.outputs.result }}'
+  job agent_1 | grep -qxF '      base_sha: ${{ steps.prepare.outputs.base_sha }}'
+  job agent_1 | grep -qxF '      patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}'
+  job verify_1 | grep -qxF '      result: ${{ steps.verify.outputs.result }}'
 }
 
 @test "nối bằng script thật: prepare_plan, run_model (claude giả), patch, check_patch" {
@@ -372,17 +359,286 @@ echo '{"is_error":false,"modelUsage":{"m":{"inputTokens":1,"outputTokens":2,"cac
 SH
   chmod +x bin/claude
   export PATH="$PWD/bin:$PATH" ISSUE_NUMBER=7 ISSUE_TITLE='Tiêu đề' ISSUE_BODY='nội dung'
-  EXPECTED_SHA256="$(printf '%s' "$ISSUE_BODY" | shasum -a 256 | cut -d' ' -f1)" run_step agent 'Chuẩn bị prompt'
+  EXPECTED_SHA256="$(printf '%s' "$ISSUE_BODY" | shasum -a 256 | cut -d' ' -f1)" run_step agent_1 'Chuẩn bị prompt'
   [ "$status" -eq 0 ]
   base="$(got base_sha)"
-  AI_ENABLED=true ANTHROPIC_BASE_URL=http://x ANTHROPIC_AUTH_TOKEN=k run_step agent 'Gọi model'
+  AI_ENABLED=true ANTHROPIC_BASE_URL=http://x ANTHROPIC_AUTH_TOKEN=k run_step agent_1 'Gọi model'
   [ "$status" -eq 0 ]
   [ -s out/usage.jsonl ]
-  BASE_SHA="$base" run_step agent 'Tạo patch'
+  BASE_SHA="$base" run_step agent_1 'Tạo patch'
   [ "$status" -eq 0 ]
   # Job verify là máy khác, checkout sạch tại base_sha.
   mv repo repo-agent
   mv clean repo
-  run_step verify 'Kiểm patch'
+  run_step verify_1 'Kiểm patch'
   [ "$status" -eq 0 ]
+}
+
+# --- Hai vòng build (W010-3) ---
+
+@test "vòng hai chỉ chạy khi build và verify_1 ra fail_code" {
+  job agent_2 | grep -qxF '    needs: [gate, agent_1, verify_1]'
+  # Không có hàm trạng thái nên GitHub tự thêm success(): verify_1 đỏ thì vòng hai không chạy.
+  job agent_2 | grep -qxF "    if: needs.gate.outputs.mode == 'build' && needs.verify_1.outputs.result == 'fail_code'"
+  job verify_2 | grep -qxF '    needs: [gate, agent_1, agent_2]'
+  ! job verify_2 | grep -qE '^    if:' || return 1
+}
+
+@test "publish chạy khi có vòng đạt trong job xanh, dù vòng hai bị skipped" {
+  cond="$(job publish | awk '/^    if: >-$/ {on=1; next} on && /^      / {print; next} {on=0}' | tr -s ' ' | tr -d '\n')"
+  [ "$cond" = " !cancelled() && ((needs.verify_1.result == 'success' && needs.verify_1.outputs.result == 'pass') || (needs.verify_2.result == 'success' && needs.verify_2.outputs.result == 'pass'))" ]
+}
+
+@test "publish: chọn artifact và sha256 của cùng một vòng, thiếu giá trị thì dừng" {
+  cd "$BATS_TEST_TMPDIR"
+  a="$(printf 'a%.0s' {1..64})" b="$(printf 'b%.0s' {1..64})"
+  # pick <result 1> <result 2> <id 2> <sha 2>
+  pick() { RESULT_1="$1" RESULT_2="$2" ARTIFACT_1=11 ARTIFACT_2="$3" SHA_1="$a" SHA_2="$4" run_step publish 'Chọn vòng đạt'; }
+  pick pass '' '' ''
+  [ "$status" -eq 0 ]
+  [ "$(got round),$(got artifact_id),$(got patch_sha256)" = "1,11,$a" ]
+  pick fail_code pass 22 "$b"
+  [ "$status" -eq 0 ]
+  [ "$(got round),$(got artifact_id),$(got patch_sha256)" = "2,22,$b" ]
+  # Không được lặng lẽ quay về patch vòng một
+  for c in "22 " " $b" "x $b"; do
+    pick fail_code pass "${c%% *}" "${c#* }"
+    [ "$status" -ne 0 ] || return 1
+    [ "$(got artifact_id)" = '' ]
+  done
+  pick fail_code fail_code 22 "$b"
+  [ "$status" -ne 0 ]
+}
+
+@test "verify build: fail_code thì bước vẫn xanh và không có lý do; fail_infra thì đỏ" {
+  cd "$BATS_TEST_TMPDIR"
+  export ISSUE_NUMBER=7 MODE=build
+  for j in verify_1 verify_2; do
+    stub verify.sh 'echo "$*" >called; echo fail_code'
+    run_step "$j" 'Chạy verify.sh'
+    [ "$status" -eq 0 ]
+    [ "$(got result),$(got reason)" = 'fail_code,' ]
+    [ "$(cat called)" = 'build 7 out/patch.diff repo' ]
+    stub verify.sh 'echo fail_infra'
+    run_step "$j" 'Chạy verify.sh'
+    [ "$status" -eq 1 ]
+    [ "$(got result),$(got reason)" = 'fail_infra,infra' ]
+    stub verify.sh 'echo pass'
+    run_step "$j" 'Chạy verify.sh'
+    [ "$status" -eq 0 ]
+  done
+}
+
+@test "log vòng một: chỉ gửi khi build ra fail_code, cắt còn 64 KiB cuối, bỏ symlink" {
+  cd "$BATS_TEST_TMPDIR"
+  for n in 'Cắt log cho vòng hai' 'Gửi log cho vòng hai'; do
+    step verify_1 "$n" | grep -qxF "        if: needs.gate.outputs.mode == 'build' && steps.verify.outputs.result == 'fail_code'"
+    [ -z "$(step verify_2 "$n")" ]
+  done
+  step verify_1 'Gửi log cho vòng hai' | grep -qxF '          path: feedback/'
+  mkdir -p tmp/verify
+  { head -c 200000 /dev/zero | tr '\0' x; echo CUOI; } >tmp/verify/verify.log
+  run_step verify_1 'Cắt log cho vòng hai'
+  [ "$status" -eq 0 ]
+  [ "$(wc -c <feedback/verify.log | tr -d ' ')" = 65536 ]
+  [ "$(tail -c 5 feedback/verify.log)" = CUOI ]
+  echo bimat >khac
+  ln -sf "$PWD/khac" tmp/verify/verify.log
+  run_step verify_1 'Cắt log cho vòng hai'
+  [ "$status" -eq 0 ]
+  [ -f feedback/verify.log ]
+  [ ! -s feedback/verify.log ]
+}
+
+# second_round: repo tại base, patch vòng một và log đã tải về.
+second_round() {
+  git init -q repo
+  echo one >repo/a.txt
+  git -C repo add -A
+  git -C repo -c user.name=t -c user.email=t@t commit -qm one
+  BASE_SHA="$(git -C repo rev-parse HEAD)"
+  git clone -q repo clean
+  mkdir -p round1 feedback
+  echo vong-mot >repo/a.txt
+  echo moi >repo/b.txt
+  git -C repo add -A
+  git -C repo diff --cached --binary >round1/patch.diff
+  git -C repo reset -q --hard
+  echo 'test đỏ' >feedback/verify.log
+  PATCH_SHA256="$(shasum -a 256 round1/patch.diff | cut -d' ' -f1)"
+  export BASE_SHA PATCH_SHA256 ISSUE_NUMBER=7 MODE=build ROUND=2
+  stub prepare_build.sh 'git -C "$REPO_DIR" status --porcelain >at-prepare; git -C "$REPO_DIR" rev-parse HEAD >>at-prepare
+cp "$FEEDBACK_DIFF" diff-seen; cp "$FEEDBACK_LOG" log-seen; mkdir -p "$OUT"; echo p >"$OUT/prompt.md"'
+}
+
+@test "vòng hai: chuẩn bị prompt trên base sạch, rồi mới áp patch vòng một; patch vẫn tính từ base" {
+  cd "$BATS_TEST_TMPDIR"
+  second_round
+  run_step agent_2 'Chuẩn bị prompt'
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(cat at-prepare)" = "$BASE_SHA" ]
+  cmp round1/patch.diff diff-seen
+  [ "$(cat log-seen)" = 'test đỏ' ]
+  [ ! -e repo/.git ]
+  [ "$(cat repo/a.txt repo/b.txt | paste -sd , -)" = vong-mot,moi ]
+  echo vong-hai >repo/a.txt
+  mkdir -p out
+  run_step agent_2 'Tạo patch'
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '[.mode,.round,.base_sha]' out/meta.json)" = "[\"build\",2,\"$BASE_SHA\"]" ]
+  git -C clean apply --index "$PWD/out/patch.diff"
+  [ "$(cat clean/a.txt clean/b.txt | paste -sd , -)" = vong-hai,moi ]
+}
+
+@test "vòng hai: patch khác sha256, HEAD khác base hoặc log quá lớn" {
+  cd "$BATS_TEST_TMPDIR"
+  second_round
+  PATCH_SHA256="$(printf '0%.0s' {1..64})" run_step agent_2 'Chuẩn bị prompt'
+  [ "$status" -ne 0 ]
+  [ "$(got reason)" = infra ]
+  BASE_SHA="$(printf '0%.0s' {1..40})" run_step agent_2 'Chuẩn bị prompt'
+  [ "$status" -ne 0 ]
+  [ "$(got reason)" = infra ]
+  [ ! -e at-prepare ]
+  { head -c 200000 /dev/zero | tr '\0' x; echo CUOI; } >feedback/verify.log
+  run_step agent_2 'Chuẩn bị prompt'
+  [ "$status" -eq 0 ]
+  [ "$(wc -c <log-seen | tr -d ' ')" = 65536 ]
+}
+
+@test "chuẩn bị build: prepare_build.sh thoát 13 thành spec_invalid ở cả hai vòng" {
+  cd "$BATS_TEST_TMPDIR"
+  second_round
+  for j in agent_1 agent_2; do
+    stub prepare_build.sh 'exit 13'
+    run_step "$j" 'Chuẩn bị prompt'
+    [ "$status" -eq 13 ]
+    [ "$(got reason)" = spec_invalid ]
+    stub prepare_build.sh 'exit 1'
+    run_step "$j" 'Chuẩn bị prompt'
+    [ "$status" -eq 1 ]
+    [ "$(got reason)" = '' ]
+  done
+}
+
+@test "vòng hai: usage chỉ có dòng của vòng hai, artifact vòng một tải vào thư mục khác" {
+  step agent_2 'Tải patch vòng một' | grep -qxF '          artifact-ids: ${{ needs.agent_1.outputs.artifact_id }}'
+  step agent_2 'Tải patch vòng một' | grep -qxF '          path: round1'
+  step agent_2 'Tải log vòng một' | grep -qxF '          artifact-ids: ${{ needs.verify_1.outputs.log_artifact_id }}'
+  step agent_2 'Tải log vòng một' | grep -qxF '          path: feedback'
+}
+
+# Hai vòng chép nhau: mọi bước cùng tên phải giống hệt, trừ số vòng.
+@test "hai vòng giống nhau ở mọi bước chung và ở cấu hình job" {
+  # norm <job>: bỏ khác biệt có chủ ý.
+  norm() { sed -E 's/agent_[12]/agent_N/g; s/verify_[12]/verify_N/g; s/ROUND: "[12]"/ROUND: "N"/; s/agent-output-[12]/agent-output-N/'; }
+  for pair in agent verify; do
+    names="$(job "${pair}_2" | sed -n 's/^      - name: //p')"
+    [ "$(wc -l <<<"$names" | tr -d ' ')" -ge 7 ]
+    while IFS= read -r name; do
+      one="$(step "${pair}_1" "$name" | norm | sed '/^ *#/d')"
+      two="$(step "${pair}_2" "$name" | norm | sed '/^ *#/d')"
+      case "$pair|$name" in
+        # Nguồn đầu vào khác nhau, có test riêng ở trên.
+        'agent|Tải patch vòng một' | 'agent|Tải log vòng một' | 'agent|Chuẩn bị prompt' | 'agent|Checkout repo sản phẩm') continue ;;
+      esac
+      [ -n "$one" ] && [ "$one" = "$two" ] || { echo "$pair: $name"; diff <(echo "$one") <(echo "$two"); return 1; }
+    done <<<"$names"
+    # Bước ở vòng một mà vòng hai không có: chỉ hai bước gửi log.
+    extra="$(comm -23 <(job "${pair}_1" | sed -n 's/^      - name: //p' | sort) <(sort <<<"$names") | paste -sd , -)"
+    if [ "$pair" = agent ]; then [ "$extra" = '' ]; else [ "$extra" = 'Cắt log cho vòng hai,Gửi log cho vòng hai' ]; fi
+    # environment, quyền, runner, thời gian
+    head_of() { job "$1" | awk '/^    outputs:$/ {exit} !/^    (needs|if):/'; }
+    [ "$(head_of "${pair}_1")" = "$(head_of "${pair}_2")" ]
+  done
+  # Các ID của bước xuất ra
+  job agent_2 | grep -qxF '      patch_sha256: ${{ steps.patch.outputs.patch_sha256 }}'
+  job agent_2 | grep -qxF '      artifact_id: ${{ steps.upload.outputs.artifact-id }}'
+  job verify_2 | grep -qxF '      result: ${{ steps.verify.outputs.result }}'
+  step verify_1 'Tải patch' | grep -qxF '          artifact-ids: ${{ needs.agent_1.outputs.artifact_id }}'
+  step verify_2 'Tải patch' | grep -qxF '          artifact-ids: ${{ needs.agent_2.outputs.artifact_id }}'
+}
+
+@test "nối bằng script thật: build hai vòng, từ prompt tới sổ cái" {
+  root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  load helper
+  setup_fake_github
+  cd "$BATS_TEST_TMPDIR"
+  # platform thật, trừ verify.sh: chạy nó cần npm và Vitest thật.
+  mkdir platform
+  cp -R "$root/scripts" "$root/ai" platform/
+  stub verify.sh 'mkdir -p "$OUT"; echo "AC1 đỏ: mong 200 nhận 500" >"$OUT/verify.log"
+if grep -q "^+ba" "$3"; then echo pass; else echo fail_code; fi'
+  git init -q origin
+  mkdir -p origin/spec origin/src origin/tests/acceptance/7
+  printf -- '---\nid: 7\nstatus: approved\nsize: S\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: x\n' >origin/spec/7.md
+  echo 'test stub' >origin/tests/acceptance/7/a.test.ts
+  echo một >origin/src/a.ts
+  git -C origin add -A
+  git -C origin -c user.name=t -c user.email=t@t commit -qm one
+  base="$(git -C origin rev-parse HEAD)"
+  # claude giả: mỗi lần gọi ghi giá trị mới, giữ lại prompt nhận được.
+  mkdir bin
+  cat >bin/claude <<SH
+#!/usr/bin/env bash
+if grep -q một src/a.ts; then echo hai >src/a.ts; cat >"$PWD/prompt-1"
+else grep -q hai src/a.ts || exit 9; echo ba >src/a.ts; cat >"$PWD/prompt-2"; fi
+echo '{"is_error":false,"modelUsage":{"m":{"inputTokens":1,"outputTokens":2,"cacheCreationInputTokens":3,"cacheReadInputTokens":4}}}'
+SH
+  chmod +x bin/claude
+  export PATH="$PWD/bin:$PATH" ISSUE_NUMBER=7 MODE=build AI_ENABLED=true ANTHROPIC_BASE_URL=http://x ANTHROPIC_AUTH_TOKEN=k
+  ok() { run_step "$@"; [ "$status" -eq 0 ] || { echo "$*: $output"; return 1; }; }
+  for r in 1 2; do
+    export ROUND=$r BASE_SHA="$base"
+    # Mỗi job là một máy mới.
+    mkdir "agent$r" "verify$r"
+    git clone -q origin "agent$r/repo"
+    git clone -q origin "verify$r/repo"
+    ln -s ../platform "agent$r/platform"
+    ln -s ../platform "verify$r/platform"
+    cd "agent$r"
+    if [ "$r" = 2 ]; then
+      cp -R ../agent1/out round1
+      cp -R ../verify1/feedback feedback
+      PATCH_SHA256="$(shasum -a 256 round1/patch.diff | cut -d' ' -f1)"
+      export PATCH_SHA256
+    fi
+    ok "agent_$r" 'Chuẩn bị prompt'
+    ok "agent_$r" 'Gọi model'
+    ok "agent_$r" 'Tạo patch'
+    cp -R out "../agent-output-$r"
+    cp -R out "../verify$r/out"
+    cd "../verify$r"
+    ok "verify_$r" 'Kiểm patch'
+    ok "verify_$r" 'Chạy verify.sh'
+    result[r]="$(got result)"
+    [ "$r" = 2 ] || ok verify_1 'Cắt log cho vòng hai'
+    cd ..
+  done
+  [ "${result[1]},${result[2]}" = fail_code,pass ]
+  [ "$(grep -c 'mong 200 nhận 500' prompt-1)" = 0 ]
+  grep -q 'mong 200 nhận 500' prompt-2
+  grep -q '^+hai' prompt-2
+  # Patch vòng hai đứng một mình trên base.
+  git -C origin apply --index "$PWD/agent-output-2/patch.diff"
+  [ "$(cat origin/src/a.ts)" = ba ]
+  # finalize gộp usage hai vòng.
+  seed_lock 111 7 1796083000 3000
+  export NOW=1796083200 RUN_ID=111 RUN_ATTEMPT=1 RUN_URL=u
+  NEEDS='{"gate":{"result":"success"},"agent_1":{"result":"success"},"verify_1":{"result":"success","outputs":{"result":"fail_code"}},"agent_2":{"result":"success"},"verify_2":{"result":"success","outputs":{"result":"pass"}},"publish":{"result":"success"}}' \
+    ok finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái'
+  [ "$(jq -c '[.result,.rounds,.tokens,(.usage|length)]' "$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl")" = '["success",2,20,2]' ]
+}
+
+@test "model_called: true được ghi trước khi gọi model; false khi chắc chắn không gọi" {
+  cd "$BATS_TEST_TMPDIR"
+  for j in agent_1 agent_2; do
+    job "$j" | grep -qxF "      model_called: \${{ steps.agent.outputs.called || (steps.agent.outcome == 'skipped' && 'false') || '' }}"
+    stub run_model.sh 'cp "$GITHUB_OUTPUT" seen; exit 12'
+    AI_ENABLED=true run_step "$j" 'Gọi model'
+    grep -qx 'called=true' seen
+    [ "$(got called)" = true ]
+    AI_ENABLED=false run_step "$j" 'Gọi model'
+    [ "$(got called)" = false ]
+  done
 }

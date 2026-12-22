@@ -2,9 +2,10 @@
 
 ## Tạo task
 
-1. Copy `templates/TASK.md` thành `docs/tasks/TASK-NNN.md`, với `NNN` là số tiếp theo, đủ 3 chữ số. Hoặc dùng `/start-task <mô tả>`.
+1. Copy `templates/TASK.md` thành `docs/tasks/TASK-NNN.md`, với `NNN` là số tiếp theo chưa dùng trong cả file task và DELIVERY_PLAN (giữ ID nếu chuyển Draft thành File), đủ 3 chữ số. Hoặc dùng `/start-task <mô tả>`.
 2. Điền bảng metadata ở đầu file, Goal, Scope và Acceptance criteria.
-3. Thêm một dòng tương ứng vào bảng §3 của `PROGRESS.md`.
+3. Đồng bộ metadata với DELIVERY_PLAN §2, §6 và §7. Dùng Priority P0/P1/P2, Dependencies là ID cách nhau bằng dấu phẩy hoặc `-`, Wave / Parallel theo dạng `2 / Yes`. Chép đúng giá trị Máy / OS vào Execution environment và Agent vào Agent. Ghép ba cột AI, Model ID, Reasoning theo dạng `Claude / <model ID> / High`. Khi Ready, thêm prompt dưới tiêu đề `### TASK-NNN` ở §8.
+4. Thêm một dòng tương ứng vào bảng §3 của `PROGRESS.md`.
 
 ## Trạng thái
 

@@ -22,21 +22,21 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 ## Scope and classification
 
 - Data types: mã nguồn, issue, log CI, sổ cái chi phí. Tất cả đều công khai vì repo public. Không xử lý dữ liệu cá nhân.
-- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, tốn tiền).
+- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao).
 - Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận ở TASK-001. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
 
 ## Threat register
 
 | Threat | Asset/impact | Likelihood | Control | Owner |
 |---|---|---|---|---|
-| Credential leakage | App key, Tailscale OAuth, key model | Trung bình (repo public, log công khai) | Secret chỉ nằm trong environment; `verify` không có environment; `persist-credentials: false`; token App thu quyền theo job (`permission-*`); key model có hạn mức chi | Owner |
+| Credential leakage | App key, Tailscale OAuth, key model | Trung bình (repo public, log công khai) | Secret chỉ nằm trong environment; `verify` không có environment; `persist-credentials: false`; token App thu quyền theo job (`permission-*`); key model là key riêng, thu hồi được ngay | Owner |
 | Unauthorized access | Kích hoạt AI, tốn chi phí | Cao (ai cũng mở issue được) | Kiểm quyền write của người gắn nhãn qua API; chỉ nhận issue do OWNER viết; `AI_ENABLED` | Owner |
 | Data exposure | Transcript, prompt | Trung bình | Không upload transcript đầy đủ; artifact giữ 3 ngày | Owner |
 | Malicious input (prompt injection, template injection) | Workflow, quyền ghi | Cao | Không nội suy `github.event.*` vào `run:` (zizmor kiểm); hash body issue lúc gắn nhãn; agent không đọc comment; allowlist đường dẫn ở `publish` (GĐ3+) | Owner |
 | Supply chain (action, deps) | Mọi job | Trung bình | Action pin theo SHA; Dependabot với cooldown 7 ngày; `pnpm install --ignore-scripts`; lockfile frozen | Owner |
 | Platform bị đổi phiên bản | Script chạy với quyền ghi | Thấp | Caller pin SHA; gate đối chiếu `platform_ref` với `job_workflow_sha` (OIDC) | Owner |
 | Kẹt hàng đợi / chạy chồng | Chi phí, trạng thái sai | Trung bình | Khoá ref nguyên tử; `finalize` với `if: always()`; `janitor` 15 phút/lần | Owner |
-| Destructive operation | Nhánh `main` | Thấp | Ruleset: bắt buộc PR + `ci-gate`, cấm force-push/xoá, không có bypass; App không có quyền Workflows | Owner |
+| Destructive operation | Nhánh `main` | Thấp | Ruleset: bắt buộc PR + `ci-gate`, cấm force-push/xoá, không ai bypass; trên repo sản phẩm, lượt duyệt của code owner chỉ admin bypass được và chỉ qua PR; App không có quyền Workflows | Owner |
 
 ## Secrets
 

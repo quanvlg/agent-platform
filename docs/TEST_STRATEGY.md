@@ -30,6 +30,21 @@ Mỗi tính năng/lỗi quan trọng cần xác định:
 
 Test phải kiểm tra observable behavior, không khóa chặt implementation detail không cần thiết.
 
+### Ma trận kiểm chứng MVP v2.1
+
+Dùng repo thử tách biệt và dữ liệu giả trước tích hợp thật. Các ca dưới đây là yêu cầu nghiệm thu. Kết quả đã chạy nằm trong Handoff từng task.
+
+| AC | Task | Dữ liệu và môi trường | Bằng chứng đạt |
+|---|---|---|---|
+| AC-01 | TASK-002 | 5 PR theo README trên GitHub và PR thiếu duyệt | URL check từng PR, merge bị chặn đúng trường hợp, main xanh |
+| AC-02 | TASK-003 | Bats với gh giả rồi 8 ca GĐ2 trên GitHub | Đối chiếu ref, nhãn, ledger và 3 giả định trong ARCHITECTURE |
+| AC-03 | TASK-006 | Vitest và pytest trong repo thử, AC thiếu, skip, lỗi import, assertion sai và đúng | Báo cáo từng test chứng minh chỉ đỏ hợp lệ qua approved, chỉ xanh đủ qua done |
+| AC-04 | TASK-007 | Run giả quá TTL, janitor đồng thời finalize, lỗi sau mở PR, sau đó xác minh trên repo thử | Một chủ khoá, một PR, nhãn khớp khi chạy lại |
+| AC-05 | TASK-008 | Phản hồi model giả: có token, thiếu token, hết lượt gói, retry và thiếu dòng ledger | Tổng token khớp từng lần gọi, không gọi lại khi hết lượt, phục hồi dòng thiếu không ghi trùng |
+| AC-06 | TASK-009 | Repo thử, issue sửa sau khi gắn nhãn, 3–5 SPEC thật | So hash, AC → test, kết quả script kiểm test, số phiên model và PR được Owner duyệt |
+| AC-07 | TASK-010, TASK-011 | Runner tách biệt, patch hợp lệ, patch sửa test khoá, đổi SHA, tắt AI giữa run | Không publish trường hợp lỗi, diff đúng bản verify, CI xanh và khoá nhả trước review |
+| AC-08 | TASK-012 | Đối soát Actions, PR, ledger và thời gian Owner trên 10 issue | Tính lại chỉ số kể cả retry, báo thiếu mẫu và ghi quyết định Owner |
+
 ## 4. Test data and isolation
 
 - Dùng dữ liệu giả lập/an toàn.
@@ -46,8 +61,8 @@ Test phải kiểm tra observable behavior, không khóa chặt implementation d
 
 ## 6. CI policy
 
-- CI chạy các kiểm tra tự động đã thống nhất.
-- Required checks phải pass trước merge.
+- [CI platform](../.github/workflows/ci.yml#L12-L71) chạy khi có PR hoặc push vào `main`. `ci-gate` yêu cầu cả ba job thành công, gồm `docs` (tiến độ), `quality` (ShellCheck, actionlint, Bats) và `zizmor` (workflow).
+- Kiểm tra riêng [CI sản phẩm](../.github/workflows/product-ci.yml) bằng 5 PR thử trong [README](../README.md#kiểm-chứng-trên-github). Ghi kết quả của check `ci / ci-gate` vào TASK-002.
 - Flaky test phải được điều tra; quy tắc skip/nới test xem `QUALITY_GATES.md` §4.
 
 ## 7. Coverage policy
@@ -74,7 +89,7 @@ Ghi lại:
 
 ## 9. AI-assisted bug hunting (bug-hunter)
 
-Công cụ: skill bên thứ ba [`codexstar69/bug-hunter`](https://github.com/codexstar69/bug-hunter). Skill gồm các agent Hunter tìm bug security, logic và runtime; agent Skeptic đọc lại source và tìm cách bác bỏ từng phát hiện; agent Referee quyết định phát hiện nào được giữ. Cách cài xem `README.md` → Công cụ tùy chọn.
+Công cụ: skill bên thứ ba [`codexstar69/bug-hunter`](https://github.com/codexstar69/bug-hunter). Skill gồm các agent Hunter tìm bug security, logic và runtime; agent Skeptic đọc lại source và tìm cách bác bỏ từng phát hiện; agent Referee quyết định phát hiện nào được giữ. Cách cài xem [RECOMMENDED](RECOMMENDED.md).
 
 | Risk của task | Bug hunt |
 |---|---|

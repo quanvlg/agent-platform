@@ -11,3 +11,6 @@
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Báo cáo token của plugin session-report (chứa nội dung prompt)
+session-report-*.html

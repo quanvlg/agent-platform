@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Quy tắc làm việc trong `agent-platform`, repo chứa workflow GitHub Actions dùng chung, script Bash và mẫu khởi tạo repo sản phẩm. Xem [phần Cài đặt trong README](README.md#cài-đặt-thủ-công-owner-làm) để chuẩn bị môi trường.
 
-> Engineering Constitution. Đây là repo mẫu, trung lập ngôn ngữ. Mục nào ghi `[TBD]` thì phải xác minh từ repo thật hoặc hỏi Human Owner. Không tự điền.
+> GĐ1–GĐ2 đã có mã. Các job agent, verify và publish còn mô phỏng (`.github/workflows/agent.yml:134-170`). Mục nào ghi `[TBD]` thì phải xác minh từ repo thật hoặc hỏi Human Owner. Không tự điền.
 
 ## 1. Thứ tự ưu tiên
 
@@ -21,18 +21,19 @@ Khi các nguồn cấp dưới mâu thuẫn nhau, hoặc mâu thuẫn với yêu
 
 | Mục đích | Lệnh |
 |---|---|
-| Install | N/A: không có dependency. Cần sẵn `bash`, `jq`, `gh`, `shellcheck`, `node` (cho `npx`) |
+| Install | N/A cho platform. Chuẩn bị Git, Bash, jq, Node.js và npx. Lint cần ShellCheck, actionlint và zizmor. Dùng gh khi thao tác với GitHub. |
 | Run local | N/A: workflow chỉ chạy trên GitHub Actions |
-| Lint / format | `shellcheck -x --severity=style scripts/*.sh scripts/*/*.sh tests/ai/fixtures/gh` · `actionlint .github/workflows/*.yml bootstrap/product/.github/workflows/*.yml` · `zizmor --offline .github bootstrap/product/.github` |
+| Lint / format | `git ls-files -z '*.sh' tests/ai/fixtures/gh \| xargs -0 shellcheck -x --severity=style` · `actionlint .github/workflows/*.yml bootstrap/product/.github/workflows/*.yml` · `zizmor --offline .github bootstrap/product/.github` |
 | Typecheck | N/A |
 | Unit tests (toàn bộ) | `LC_ALL=C npx --yes bats@1.13.0 --recursive tests/` (`LC_ALL=C` vì bash 3.2 của macOS lỗi với tên test có dấu) |
-| Chạy một test đơn lẻ | `LC_ALL=C npx --yes bats@1.13.0 tests/ai/lock.bats -f "<một phần tên test>"` |
+| Chạy một test đơn lẻ | `LC_ALL=C npx --yes bats@1.13.0 tests/ai/lock.bats -f "acquire khi trống"` |
 | Integration tests | N/A tự động; kịch bản thủ công trên repo thử: `README.md` "Kiểm chứng trên GitHub" |
 | Build | N/A |
 | Smoke / E2E | Như Integration tests |
 | Kiểm tra tiến độ | `bash scripts/check-progress.sh` |
+| Kiểm tra gộp, chỉ in lỗi | `bash scripts/check.sh` |
 
-Job `quality` trong `.github/workflows/ci.yml` chạy đúng các lệnh lint và test ở trên (actionlint qua Docker, zizmor qua `zizmor-action` trong job `zizmor`).
+Trong [CI platform](.github/workflows/ci.yml#L12-L71), job `docs` kiểm tra tiến độ. Job `quality` chạy ShellCheck, actionlint qua Docker và Bats. Job `zizmor` dùng `zizmor-action`. Lệnh `--offline` ở trên dành cho local. Check `ci-gate` tổng hợp cả ba job.
 
 ## 3. Bản đồ quy tắc (mỗi chủ đề chỉ có một nguồn)
 
@@ -46,6 +47,8 @@ Job `quality` trong `.github/workflows/ci.yml` chạy đúng các lệnh lint v�
 | Scope, MVP, ràng buộc | `docs/PROJECT.md` |
 | Kiến trúc đã xác minh, ADR, rollback | `docs/ARCHITECTURE.md` |
 | Thuật ngữ, quy tắc nghiệp vụ, trạng thái | `docs/DOMAIN.md` |
+| Hướng dẫn thao tác: bảo vệ nhánh, gỡ Worker cũ | `docs/RUNBOOK.md` |
+| Skill, plugin khuyên dùng | `docs/RECOMMENDED.md` |
 | Theo dõi tiến độ, vòng đời task | `PROGRESS.md`, `docs/tasks/README.md` |
 
 ## 4. Zero fabrication

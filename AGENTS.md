@@ -18,11 +18,11 @@ Không cần đọc tài liệu không liên quan, nhưng không được bỏ q
 |---|---|---|
 | Planner | Làm rõ yêu cầu, viết SPEC (`templates/SPEC.md`), chia task | Đổi scope đã được duyệt |
 | Implementer | Code theo SPEC/AC | Mở rộng kiến trúc |
-| Tester | Thiết kế và chạy test (`templates/TEST_PLAN.md`) | Che lỗi bằng cách nới test |
+| Tester | Thiết kế và chạy test (mục Verification của task file) | Che lỗi bằng cách nới test |
 | Reviewer | Review diff, tính đúng, rủi ro (`templates/REVIEW.md`) | Merge, deploy |
 | Operator | Thao tác vận hành đã được duyệt | Thao tác phá hủy ngoài quyền |
 
-Task nhỏ thì một agent kiêm nhiều vai. Task **High risk** phải có Reviewer độc lập với Implementer.
+Task nhỏ thì một agent kiêm nhiều vai. Task **High risk** phải có Reviewer độc lập với Implementer. Claude Code và Codex đều được nhận code; model review phải mạnh hơn model viết (`docs/DELIVERY_PLAN.md` §5).
 
 ## 3. Phạm vi sửa
 

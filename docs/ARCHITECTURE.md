@@ -2,9 +2,9 @@
 
 ## Status
 
-- Status: Draft. Mã cho GĐ1–GĐ2 đã viết; **chưa chạy trên GitHub** vì repo chưa được push.
-- Last verified: 2026-12-13, chỉ ở local: shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
-- Repository baseline: commit `095219d` cộng các thay đổi chưa commit của TASK-002/003.
+- Status: Draft. Mã GĐ1–GĐ2 nằm trong PR #1 và #2 của platform, `ci-gate` của hai PR xanh ngày 2026-12-17. Workflow dùng chung **chưa chạy trên repo sản phẩm**.
+- Kiểm tra local ngày 2026-12-16 đạt ShellCheck và 50/50 test Bats. Lần kiểm tra ngày 2026-12-13 gồm shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
+- Repository baseline: GĐ1 tại `01ff4f0`, GĐ2 tại `6ae8db8`.
 
 Mục nào chưa kiểm trên GitHub thì ghi rõ `Assumption`.
 
@@ -81,7 +81,7 @@ sequenceDiagram
 
 ## Failure handling
 
-- External timeout/retry: preflight OmniRoute timeout 10 giây, không thử lại (thất bại nhanh). Sổ cái thử lại 3 lần. Mọi job có `timeout-minutes`.
+- External timeout/retry: preflight OmniRoute timeout 10 giây, không thử lại (thất bại nhanh). Sổ cái [thử ghi tối đa 3 lần](../scripts/ai/ledger.sh#L19-L38). Mọi job có `timeout-minutes`.
 - Duplicate execution/idempotency: khoá nguyên tử (tạo ref trùng nhận 422). Caller lọc nhãn để `ai:running` không kích hoạt run mới.
 - Recovery strategy: `finalize` chạy với `if: always()`, nhả khoá trước rồi mới đổi nhãn. `janitor` chạy mỗi 15 phút, dọn khoá của run đã kết thúc hoặc quá TTL (50 phút), và dọn issue kẹt ở `ai:running`.
 
@@ -89,7 +89,7 @@ sequenceDiagram
 
 - Migration approach: không có dữ liệu cần migrate.
 - Backup requirements: không có.
-- Rollback procedure: đưa SHA trong caller workflow về bản trước. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
+- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
 - Approval owner: Owner.
 
 ## Architecture decisions
@@ -101,6 +101,10 @@ sequenceDiagram
 | ADR-003 | Khoá là ref `refs/locks/ai`; metadata nằm trong message của một commit không có parent | `concurrency:` của Actions; ref trỏ thẳng tới blob | `concurrency:` âm thầm huỷ run đang chờ. Không chắc API cho ref trỏ tới blob, còn commit thì chắc chắn được | 2026-12-08 Owner duyệt khoá bằng ref; chi tiết commit: 2026-12-13, chờ Owner duyệt |
 | ADR-004 | Test chấp nhận được kiểm theo `status:` của SPEC (`approved` phải đỏ, `done` phải xanh) | Bỏ qua test chấp nhận ở PR spec | PR spec mang test đỏ mà vẫn phải qua được `ci-gate`; và chặn test xanh sẵn (không kiểm được gì) | 2026-12-13, chờ Owner duyệt |
 | ADR-005 | Secret nằm trong environment của repo sản phẩm; job reusable khai báo `environment:` để đọc, caller không truyền secret | `secrets: inherit`; truyền từng secret | Mỗi vùng tin cậy chỉ thấy secret của mình; job `verify` không có environment nên không có secret | 2026-12-08, Owner |
+| ADR-006 | Giữ v2.1 trên GitHub Actions làm kiến trúc duy nhất | Daemon Worker trên máy Mac, tách user giữ khoá và user chạy code (nhánh local `archive/mac-worker-design`) | v2.1 đã có mã và test. Mỗi vùng tin cậy là một máy ảo riêng, nên cách ly mạnh hơn hai user trên cùng máy và không cần `sudo`, daemon hay máy luôn bật. Đổi lại: phụ thuộc GitHub Actions và phải nối OmniRoute qua tailnet | 2026-12-22, Owner giao chọn bản tốt hơn |
+| ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner duyệt hướng; việc tắt critic là cách áp dụng, chờ Owner xác nhận |
+
+Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có sẵn trong v2.1: CI chỉ chạy test còn phạm vi patch kiểm ở `publish`; kết quả CI đọc từ check bắt buộc; bước cài dependency và giới hạn thời gian mỗi job. Hai quyết định không còn áp dụng: spec dạng JSON (v2.1 dùng `spec/<id>.md` có `status:`) và `typescript` để kiểm kiểu (platform viết bằng Bash).
 
 ## Open questions
 

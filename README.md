@@ -1,9 +1,14 @@
 # agent-platform
 
-Nền tảng cho AI Software OS: reusable workflow, script và cấu hình agent dùng chung. Repo sản phẩm chỉ giữ các workflow mỏng gọi sang đây, pin theo SHA. Owner giao việc bằng nhãn `ai:plan` / `ai:build` trên issue; mỗi lúc một task; mọi kết quả đi qua SPEC do Owner duyệt, `ci-gate`, và Owner merge.
+Nền tảng cho AI Software OS: reusable workflow, script và cấu hình agent dùng chung. Repo sản phẩm chỉ giữ các workflow mỏng gọi sang đây, pin theo SHA. Theo thiết kế MVP, Owner giao việc bằng nhãn `ai:plan` / `ai:build` trên issue; mỗi lúc một task; mọi kết quả đi qua SPEC do Owner duyệt, `ci-gate`, và Owner merge.
 
-- Thiết kế: [`docs/DESIGN_v2.md`](docs/DESIGN_v2.md) · Phạm vi: [`docs/PROJECT.md`](docs/PROJECT.md) · Kiến trúc: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- [Trang review kiến trúc](docs/review/index.html) (mở bằng trình duyệt) · [Kế hoạch v2.1](docs/DESIGN_v2.md) · Phạm vi: [`docs/PROJECT.md`](docs/PROJECT.md) · Kiến trúc: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- [Kế hoạch giao việc](docs/DELIVERY_PLAN.md) · [Tiêu chí MVP](docs/PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21)
 - Tiến độ: [`PROGRESS.md`](PROGRESS.md). Hiện tại: GĐ1 (Nền) và GĐ2 (Khoá và vận hành) đã có mã, **chưa chạy trên GitHub**.
+
+Trước khi gọi model thật, cần đạt [M2.5](docs/DESIGN_v2.md#thứ-tự-triển-khai). Các yêu cầu v2.1 chưa được triển khai đầy đủ.
+
+**Bắt đầu:** chạy `bash scripts/check.sh` để kiểm tra trên máy, xem [công cụ khuyên dùng](docs/RECOMMENDED.md), rồi làm theo mục Cài đặt để chuẩn bị repo thử. Ở GĐ2, `ai:done` chỉ xác nhận luồng mô phỏng đã hoàn tất. Workflow chưa gọi model hay mở PR.
 
 Repo theo bộ quy tắc engineering-template: `CLAUDE.md` (hiến chương, lệnh), `AGENTS.md` (vai trò, Git), `QUALITY_GATES.md`, mỗi task một file `docs/tasks/TASK-NNN.md`.
 
@@ -23,8 +28,8 @@ Repo theo bộ quy tắc engineering-template: `CLAUDE.md` (hiến chương, l�
 | `tests/` | bats; `tests/ai/fixtures/gh` là `gh` giả cho test |
 | `CLAUDE.md`, `AGENTS.md`, `QUALITY_GATES.md`, `TECHNICAL_BASELINE.md` | Quy tắc làm việc cho người và agent |
 | `PROGRESS.md`, `docs/tasks/` | Tiến độ: mỗi task một dòng và một file |
-| `docs/` | `PROJECT`, `ARCHITECTURE`, `DOMAIN`, `SECURITY`, `TEST_STRATEGY`, `DESIGN_v2` |
-| `templates/` | Mẫu TASK, SPEC, TEST_PLAN, REVIEW |
+| `docs/` | `PROJECT`, `DELIVERY_PLAN`, `ARCHITECTURE`, `DOMAIN`, `SECURITY`, `TEST_STRATEGY`, `DESIGN_v2`, `RUNBOOK`, `RECOMMENDED` |
+| `templates/` | Mẫu TASK, SPEC, REVIEW |
 | `.claude/commands/` | `/start-task`, `/finish-task`, `/review-task`, `/status` |
 
 Lệnh lint/test: `CLAUDE.md` §2.
@@ -37,6 +42,7 @@ Các bước này cần quyền trên tài khoản GitHub và Tailscale, nên ag
 1. Tạo repo public `agent-platform`, thay `__GH_OWNER__` trong `CODEOWNERS`, rồi push. Bật secret scanning, push protection và CodeQL default setup.
 2. Khi `ci-gate` đã chạy xanh ít nhất một lần: `scripts/admin/apply_ruleset.sh <owner>/agent-platform platform`.
 3. Chép file sang repo sản phẩm: `scripts/admin/bootstrap_product.sh <owner> <sha-platform-trên-main> <đường-dẫn-repo-sản-phẩm>`. Repo sản phẩm cần có các script `format:check`, `lint`, `typecheck`, `test:coverage` trong `package.json`, và bật pyright strict.
+   Script giữ nguyên file đã có, nên đối chiếu từng file bị bỏ qua với `bootstrap/product/`. Trong mỗi workflow, SHA sau `@` ở `uses` phải trùng `platform_ref`.
 4. Khi `ci / ci-gate` đã chạy: `scripts/admin/apply_ruleset.sh <owner>/<sản-phẩm> product`.
 5. Tạo GitHub App với quyền: Contents RW, Pull requests RW, Issues RW, **Actions R**, Metadata R; **không** có Workflows. Cài App vào repo sản phẩm.
 
@@ -67,15 +73,15 @@ Chạy trên repo sản phẩm thử. Ghi kết quả vào Handoff của task t�
 | Gắn `ai:plan` cho issue do Owner viết | `ai:running` → `ai:done`; ref `refs/locks/ai` xuất hiện rồi mất; thêm một dòng ở `ledger/YYYY-MM.jsonl` |
 | Gắn hai nhãn `ai:plan` gần nhau | Một issue chạy; issue kia nhận comment "đang bận" và bị gỡ nhãn |
 | Cancel run đang chạy | finalize nhả khoá, issue sang `ai:failed` |
-| Cancel cả finalize (hoặc xoá run) | janitor dọn trong TTL (50 phút) + 15 phút |
+| Cancel cả finalize (hoặc xoá run) | janitor dọn ở lần chạy sau khi đủ điều kiện (TTL 50 phút, lịch chạy mỗi 15 phút) |
 | `AI_ENABLED=false` | gate bỏ qua, không khoá |
 | Tài khoản phụ (quyền read) gắn nhãn | gate bỏ qua, không comment |
-| Sửa `OMNIROUTE_HEALTH_URL` thành địa chỉ sai | job agent lỗi sau ≤ 10 giây, khoá được nhả |
+| Sửa `OMNIROUTE_HEALTH_URL` thành địa chỉ sai | job agent lỗi sau khi lệnh kiểm tra kết nối thất bại (timeout của curl là 10 giây), khoá được nhả |
 | Đổi `platform_ref` khác SHA ở `uses:` | gate lỗi ngay ở bước đối chiếu |
 
 ## Lưu ý về ruleset
 
-Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không cho tác giả tự duyệt PR của mình, nên PR do Owner tự mở sẽ không merge được; PR do App mở thì không bị ảnh hưởng. Repo platform chỉ bắt buộc PR và `ci-gate`. Quyết định còn mở: `PROGRESS.md` §5 R-01.
+Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không cho tác giả tự duyệt PR của mình, nên Owner (vai admin) được bypass riêng lượt duyệt khi merge PR do mình mở. PR và `ci-gate` nằm ở ruleset khác, không ai bypass được. PR do App mở vẫn cần Owner duyệt. Repo platform chỉ bắt buộc PR và `ci-gate`.
 
 ## Vòng làm việc hằng ngày
 
@@ -86,14 +92,3 @@ Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không
 - Human tạo hoặc duyệt task (G0), duyệt plan cho task High risk, review và merge PR.
 - AI làm theo `CLAUDE.md` §6 và ghi Handoff vào task file. Nhờ vậy phiên làm việc sau, hoặc agent khác, đọc là làm tiếp được.
 - `bash scripts/check-progress.sh` chạy ở local và trong CI để giữ `PROGRESS.md` khớp với các task file.
-
-## Công cụ tùy chọn
-
-**bug-hunter**: skill săn bug theo kiểu đối kháng (Hunter tìm → Skeptic bác bỏ → Referee quyết định). Bắt buộc dùng cho task High risk, khuyến nghị cho Medium. Quy tắc dùng: `docs/TEST_STRATEGY.md` §9.
-
-```bash
-npx skills add codexstar69/bug-hunter
-```
-
-- Đây là mã của bên thứ ba. Đọc `SKILL.md` của skill và pin version trước khi cài vào dự án.
-- Chỉ dùng phần báo cáo phát hiện. Không áp dụng branch auto-fix mà skill tạo ra.

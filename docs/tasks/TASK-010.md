@@ -170,3 +170,11 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Đã chạy: toàn bộ Bats trên macOS, `scripts/check.sh`, ShellCheck, actionlint, zizmor; 14 đột biến đều bị bắt
   - Chưa chạy: ca mở `/proc/<pid>/fd/1` thật (test có sẵn, chỉ chạy trên Linux), Bash 5, GitHub thật
   - Giới hạn không đổi: `sudo` của runner, sửa `node_modules`, tự viết báo cáo JUnit
+- Báo cáo W010-4 (2026-12-23, nhánh `feat/TASK-010-w4-isolation`, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review). **Mới có bộ thử, chưa có kết quả trên GitHub, nên AC2 chưa đạt**
+  - Người viết bộ thử cũng viết `verify.sh` và `check_patch.sh`, nên không độc lập. Phiên khác rà bộ thử và đọc kết quả
+  - Đã thêm: `tests/isolation/` (I1 đến I4, `probe.yml`, `p1.sh`, `p2.sh`, server model giả, `gen.sh`), `tests/ai/isolation.bats`, RUNBOOK 3.8. Không sửa `agent.yml` hay script đang chạy
+  - Khác bước 1: phần "gọi địa chỉ OmniRoute" nằm ở P1 thay vì test trong `verify`, vì địa chỉ phải là secret và không được ghi vào repo. P1 là job cùng kiểu `verify` (không environment, `contents: read`)
+  - Khác bước 2: dùng server model giả ra lệnh cho claude thật, thay vì nhờ model làm
+  - Đã chạy trên macOS: `isolation.bats` (hai ca I2, I3 bỏ qua vì cần Linux); P2 với claude 2.1.355 thật ra "đạt"; I1 đến I4 trên bản sao của repo thử qua prettier, eslint, tsc và `acceptance.sh`; I1 qua `verify.sh` thật ra mã 14, với API trỏ vào máy này và không có `/proc`
+  - Chưa chạy: I2 và I3 ở bất kỳ đâu; mọi ca trên GitHub; quyền thật của `GITHUB_TOKEN`; tailnet
+  - Giới hạn: danh sách câu từ chối ở `fake_model.mjs` lấy từ claude 2.1.355; đổi bản claude mà câu đổi thì P2 ra "không kết luận", không ra "đạt"

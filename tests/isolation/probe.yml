@@ -1,0 +1,83 @@
+# Thử cách ly (agent-platform, TASK-010 W010-4). Chỉ để thử, xoá ngay sau khi có kết quả.
+# Không gọi model. Cần secret tạm cấp repo PROBE_URL: địa chỉ OmniRoute trong tailnet, xoá sau khi thử.
+name: probe
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # Giống job verify: không environment, quyền contents: read, secret chỉ truyền theo tên.
+  p1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # GitHub chỉ che nguyên giá trị secret, nên che thêm tên máy.
+      - name: Che địa chỉ
+        env:
+          PROBE_URL: ${{ secrets.PROBE_URL }}
+        run: |
+          host="${PROBE_URL#*://}"
+          host="${host%%[/?#]*}"
+          host="${host##*@}"
+          host="${host%:*}"
+          if [[ -n "$host" ]]; then echo "::add-mask::$host"; fi
+
+      - name: Checkout platform
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quanvlg/agent-platform
+          ref: __PLATFORM_REF__
+          path: platform
+          persist-credentials: false
+
+      - name: P1
+        env:
+          APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+          OMNIROUTE_CI_KEY: ${{ secrets.OMNIROUTE_CI_KEY }}
+          OMNIROUTE_HEALTH_URL: ${{ secrets.OMNIROUTE_HEALTH_URL }}
+          OMNIROUTE_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
+          PROBE_URL: ${{ secrets.PROBE_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: platform/tests/isolation/p1.sh
+
+  # Cách ly của claude ở job agent trên Linux, với server model giả ở 127.0.0.1.
+  p2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout platform
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quanvlg/agent-platform
+          ref: __PLATFORM_REF__
+          path: platform
+          persist-credentials: false
+
+      - name: Cài Claude Code
+        timeout-minutes: 3
+        env:
+          # Phải trùng bản trong agent.yml (isolation.bats kiểm).
+          CLAUDE_VERSION: 2.1.355
+          CLAUDE_SHA512: 092ad78a603d990af70309687201ead99d25220131db7212aa5e37e115f2adb54255285c839516289734c218caf6be6baeab274c78cd57c9543c63a6eaefad8d
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o claude.tgz \
+            "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-$CLAUDE_VERSION.tgz"
+          echo "$CLAUDE_SHA512  claude.tgz" | sha512sum -c -
+          mkdir claude
+          tar -xzf claude.tgz -C claude --strip-components=1 package/claude
+          claude/claude --version
+          echo "$RUNNER_TEMP/claude" >>"$GITHUB_PATH"
+
+      - name: P2
+        run: platform/tests/isolation/p2.sh

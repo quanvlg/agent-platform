@@ -152,3 +152,17 @@ body_of() { jq -r .body "$FAKE_GH_STATE/pulls/$1.json"; }
   ensure
   [ "$status" -eq 2 ]
 }
+
+@test "find: không có thì không in gì, có thì in số, khác nội dung thì 6; không bao giờ tạo" {
+  run bash "$AI/pr.sh" find build 42 "$P" "$B"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  seed 7 ai/build-42-8000-1 "$MARK"
+  run bash "$AI/pr.sh" find build 42 "$P" "$B"
+  [ "$status" -eq 0 ]
+  [ "$output" = 7 ]
+  seed 7 ai/build-42-8000-1 khac
+  run bash "$AI/pr.sh" find build 42 "$P" "$B"
+  [ "$status" -eq 6 ]
+  [ "$(posts)" -eq 0 ]
+}

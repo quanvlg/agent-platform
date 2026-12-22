@@ -3,6 +3,8 @@
 #
 #   pr.sh ensure <mode> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>
 #   in số PR: 0 đã có hoặc vừa tạo | 6 có PR mở khác nội dung | 1 lỗi | 2 sai tham số
+#   pr.sh find <mode> <issue> <patch_sha256> <base_sha>
+#   chỉ tìm, không tạo: in số PR hoặc không in gì (0); mã 6, 1, 2 như trên.
 #
 # Dòng cuối của thân PR ghi patch và base. Chỉ tin dòng này khi PR do PR_AUTHOR tạo.
 # Env: REPO, PR_AUTHOR (login của bot App, vd. my-app[bot]), DEFAULT_BRANCH (mặc định main).
@@ -12,16 +14,22 @@ source "$(dirname "$0")/common.sh"
 
 usage() {
   echo "Dùng: PR_AUTHOR=<login> pr.sh ensure <plan|build> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>" >&2
+  echo "      PR_AUTHOR=<login> pr.sh find <plan|build> <issue> <patch_sha256> <base_sha>" >&2
   exit 2
 }
 
-[[ $# -eq 8 && "$1" == ensure ]] || usage
-mode="$2" issue="$3" branch="$4" patch="$5" base="$6" title="$7" body_file="$8"
+if [[ $# -eq 8 && "$1" == ensure ]]; then
+  mode="$2" issue="$3" branch="$4" patch="$5" base="$6" title="$7" body_file="$8"
+  [[ "$branch" =~ ^ai/$mode-$issue-[0-9]+-[0-9]+$ && -n "$title" && -f "$body_file" ]] || usage
+elif [[ $# -eq 5 && "$1" == find ]]; then
+  mode="$2" issue="$3" patch="$4" base="$5"
+else
+  usage
+fi
 [[ "$mode" == plan || "$mode" == build ]] || usage
 [[ "$issue" =~ ^[0-9]+$ ]] || usage
-[[ "$branch" =~ ^ai/$mode-$issue-[0-9]+-[0-9]+$ ]] || usage
 [[ "$patch" =~ ^[0-9a-f]{64}$ && "$base" =~ ^[0-9a-f]{40}$ ]] || usage
-[[ -n "$title" && -f "$body_file" && -n "${PR_AUTHOR:-}" ]] || usage
+[[ -n "${PR_AUTHOR:-}" ]] || usage
 
 marker="<!-- ai-patch:$patch base:$base -->"
 tmp="$(mktemp -d)"
@@ -46,6 +54,7 @@ if [[ -n "$matches" ]]; then
   echo "Đã có PR mở cho $mode của issue $issue với nội dung khác: $(cut -d' ' -f1 <<<"$matches" | tr '\n' ' ')" >&2
   exit 6
 fi
+[[ "$1" == ensure ]] || exit 0
 
 # Bỏ mọi dòng ai-patch có sẵn (nội dung do model viết) rồi thêm dòng thật ở cuối.
 {

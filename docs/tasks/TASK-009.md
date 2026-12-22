@@ -168,3 +168,9 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - `ai/models.json` tạm dùng boss `claude-opus-5-6`, worker `claude-sonnet-5-6` (đã thử ở W014-3); **Owner còn xác nhận ở W009-0**
   - Quota: chỉ trả 10 khi `is_error` và `api_error_status` = 429. [Tài liệu headless](https://code.claude.com/docs/en/headless) (xem 2026-12-22) nói lỗi API cho `is_error: true` với `subtype: "success"`, không mô tả `api_error_status`; phản hồi hết lượt qua OmniRoute chưa thử
   - Cần để ý ở W009-5: `timeout` mặc định 720s; DESIGN nhắc `--settings` từ `main` nhưng CONTRACTS §8 không có, script theo CONTRACTS
+- W009-4 (2026-12-22, phiên Claude Code; chờ Supervisor review): `publish.sh <plan|build> <issue> <S|M> <out-dir> <repo-dir>`, 18 test, dùng `check_patch.sh` thật; thêm lệnh con `pr.sh find <mode> <issue> <patch_sha256> <base_sha>` chỉ tìm, không tạo.
+  - Env cho W009-5: `AI_ENABLED`, `PATCH_SHA256` và `BASE_SHA` lấy từ output của job agent, `REPO`, `GH_TOKEN`, `PR_AUTHOR`; các biến `GITHUB_*` có sẵn. Checkout repo sản phẩm phải ở đúng `base_sha`, clone nông cũng được.
+  - Patch được áp trong một repo tạm mượn object của checkout, nên config, hook và filter của repo sản phẩm không có tác dụng. Dùng `git apply --cached` thay cho `--index`: cây commit như nhau, không qua chuyển đổi của working tree.
+  - Ngày commit lấy từ commit base, nên cùng patch và base luôn ra cùng SHA. Nếu đã đẩy nhánh mà tạo PR lỗi, lần chạy sau tìm nhánh theo SHA này và dùng tiếp.
+  - Khoảng hở: `main` có thể đổi sau khi kiểm `base_sha` và trước khi đẩy. Khi đó PR mở trên base cũ; `main` không bị ghi. Kiểm trước khi merge dựa vào CI, người duyệt và luật bắt nhánh cập nhật nếu repo có bật. Lần chạy sau thoát 8 và PR cũ vẫn mở.
+  - Chưa chạy với GitHub thật: đẩy bằng token App qua `http.extraheader` phải thử ở W009-5.

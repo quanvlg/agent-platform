@@ -150,7 +150,7 @@ meta() { jq -nc "{run_id:\"111\", issue:7, mode:\"plan\", started_at:500, ttl:30
   cd "$BATS_TEST_TMPDIR"
   seed_raw "$(meta '.started_at="errors[$(touch pwned)]" | .ttl="errors[$(touch pwned)]"')"
   echo in_progress > "$FAKE_GH_STATE/runs/111"
-  RUN_ID=111 ISSUE_NUMBER=7 MODE=plan RESULT=success RUN_URL=u run "$AI/finalize.sh"
+  RUN_ID=111 RUN_ATTEMPT=1 ISSUE_NUMBER=7 MODE=plan RESULT=success RUN_URL=u run "$AI/finalize.sh"
   [ "$status" -eq 1 ]
   run "$AI/janitor.sh"
   [ "$status" -eq 1 ]

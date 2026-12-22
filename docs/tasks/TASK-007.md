@@ -46,12 +46,12 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Đang làm · #16 (main). Còn: thử trên GitHub (W007-5) |
+| W007-1 | Janitor không nhả khoá của run còn chạy | Vừa | TASK-003, TASK-014 | Xong · #16 (main). Thử trên GitHub ở W007-5 |
 | W007-2 | TTL cho hai vòng | Dễ | W007-1 | Xong · #18 (main) |
-| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Đang làm · #20 (main). Còn: thử trên GitHub (W007-5) |
-| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Đang làm · #21 (main). Còn: thử trên GitHub (W007-5) |
+| W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Xong · #20 (main). Thử trên GitHub ở W007-5 |
+| W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Xong · #21 (main). Thử trên GitHub ở W007-5 |
 | W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs"; bug hunt |
-| W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Đang làm · #32, #33 (main). Còn: thử trên GitHub (W007-5) |
+| W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Xong · #32, #33 (main). Thử trên GitHub ở W007-5 |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 

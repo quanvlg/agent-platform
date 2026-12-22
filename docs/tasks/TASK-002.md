@@ -62,7 +62,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
 | W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Xong · #8 (main) |
-| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Đang làm · #9 (main). Còn: secret thật tới được job dùng chung (thử ở W003-4) |
+| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Xong · #9 (main). Secret thật thử ở W003-4 |
 | W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Xong · #10 (main) |
 | W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Xong · #11 (main) |
 | W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Xong · #22 (main), PR #20 của repo thử |

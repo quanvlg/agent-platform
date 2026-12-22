@@ -24,6 +24,7 @@ Thuật ngữ khác: [DOMAIN](../DOMAIN.md#glossary). Định dạng file và m�
    ```
    Nếu nhiều worker dùng chung một máy, mỗi người dùng một bản clone hoặc worktree riêng.
 4. Đọc các file ở dòng "Đọc trước". Số dòng trong gói tính tại commit `c0612c6`; nếu đã lệch thì tìm theo nội dung.
+5. **Lập kế hoạch trước khi code.** Gửi người điều phối 10 đến 20 dòng: file sẽ sửa, cách làm, test đỏ sẽ viết, cách kiểm chứng, rủi ro, chỗ chưa rõ. Chưa sửa file nào tới khi được duyệt. Phải lệch kế hoạch đáng kể thì báo trước. Áp dụng cho mọi mức, kể cả lượt sửa sau review.
 
 ## 3. Làm việc
 
@@ -94,6 +95,7 @@ Review luôn do model mạnh hơn, ở phiên khác ([DELIVERY_PLAN §5](../DELI
 
 ## 9. Dành cho người điều phối
 
+- Duyệt kế hoạch của worker (§2 bước 5) trước khi cho code: đúng phạm vi gói, có test đỏ, không trùng file với gói đang chạy.
 - Hai gói chỉ chạy song song khi "Được sửa" không trùng file và cả hai đã đủ điều kiện.
 - **Repo thử chỉ một người dùng tại một thời điểm.** Gói có ghi "Dùng repo thử" phải xếp hàng.
 - Sau mỗi PR merge: đổi trạng thái gói trong file task, rồi mới giao gói phụ thuộc.

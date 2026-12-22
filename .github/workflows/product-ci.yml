@@ -36,6 +36,18 @@ jobs:
     outputs:
       present: ${{ steps.setup.outputs.has-ts }}
     steps:
+      - name: Đối chiếu platform_ref với SHA của workflow đang chạy
+        working-directory: .
+        env:
+          JOB: ${{ toJSON(job) }}
+          PLATFORM_REF: ${{ inputs.platform_ref }}
+        run: |
+          sha="$(jq -r '.workflow_sha // empty' <<<"$JOB")"
+          if [[ "$sha" != "$PLATFORM_REF" ]]; then
+            echo "::error::platform_ref ($PLATFORM_REF) khác SHA ở uses ($sha). Sửa cả hai cho giống nhau." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: repo
@@ -75,6 +87,18 @@ jobs:
     outputs:
       present: ${{ steps.setup.outputs.has-py }}
     steps:
+      - name: Đối chiếu platform_ref với SHA của workflow đang chạy
+        working-directory: .
+        env:
+          JOB: ${{ toJSON(job) }}
+          PLATFORM_REF: ${{ inputs.platform_ref }}
+        run: |
+          sha="$(jq -r '.workflow_sha // empty' <<<"$JOB")"
+          if [[ "$sha" != "$PLATFORM_REF" ]]; then
+            echo "::error::platform_ref ($PLATFORM_REF) khác SHA ở uses ($sha). Sửa cả hai cho giống nhau." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: repo
@@ -112,6 +136,18 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Đối chiếu platform_ref với SHA của workflow đang chạy
+        working-directory: .
+        env:
+          JOB: ${{ toJSON(job) }}
+          PLATFORM_REF: ${{ inputs.platform_ref }}
+        run: |
+          sha="$(jq -r '.workflow_sha // empty' <<<"$JOB")"
+          if [[ "$sha" != "$PLATFORM_REF" ]]; then
+            echo "::error::platform_ref ($PLATFORM_REF) khác SHA ở uses ($sha). Sửa cả hai cho giống nhau." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: repo

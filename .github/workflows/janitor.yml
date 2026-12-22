@@ -28,6 +28,17 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Đối chiếu platform_ref với SHA của workflow đang chạy
+        env:
+          JOB: ${{ toJSON(job) }}
+          PLATFORM_REF: ${{ inputs.platform_ref }}
+        run: |
+          sha="$(jq -r '.workflow_sha // empty' <<<"$JOB")"
+          if [[ "$sha" != "$PLATFORM_REF" ]]; then
+            echo "::error::platform_ref ($PLATFORM_REF) khác SHA ở uses ($sha). Sửa cả hai cho giống nhau." >&2
+            exit 1
+          fi
+
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:

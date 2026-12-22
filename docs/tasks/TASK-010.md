@@ -158,3 +158,14 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Đã xác nhận: 0. `run_result.sh` khớp bảng kỳ vọng viết riêng ở 225.792 tổ hợp trạng thái (`result`, `rounds`, và `reason` trống khi và chỉ khi thành công)
   - Bị bác bỏ: `verify.sh` quá 10 lệnh có giới hạn (đếm được đúng 10, gồm `uv sync`); run chờ runner lâu làm quá TTL bị cướp khoá (`janitor.sh` chỉ nhả khi run đã kết thúc)
   - Chưa tái hiện được trên máy: model dùng tối đa 730 trong 900 giây của job `agent`, còn 170 giây cho các bước khác; `agent_2` tải thêm hai artifact. Bước cài và bước `verify.sh` cùng chạm trần thì còn 2 phút cho phần còn lại của job. Cần đo khi thử trên GitHub
+- Bug hunt thủ công W010-3, phần chọn vòng và ranh giới `verify` (2026-12-23, phiên Claude Code, Opus), tại `f6a83a4`. Supervisor chấp nhận theo uỷ quyền của Owner ngày 2026-12-23. Người săn đã viết `verify.sh` và review W010-3, nên phần này không hoàn toàn độc lập
+  - Đã xác nhận: 1, Trung bình, sửa ở mục dưới. Code của AI giết tiến trình giám sát, chờ `verify.sh` in `fail_infra` và thoát 0, rồi ghi `pass` vào pipe stdout; bước nhận `pass`. Tái hiện trên macOS bằng FIFO thay cho `/proc/<pid>/fd/1`
+  - Bị bác bỏ: chọn sai vòng (53 tổ hợp); phá file `GITHUB_OUTPUT`; `GITHUB_ENV` và `GITHUB_PATH` (đọc code); đầu độc cache từ job `verify` (theo tài liệu GitHub); đổi artifact
+- Sửa kết quả `verify` (2026-12-23, nhánh `fix/TASK-010-verify-exit`, phiên Claude Code, Opus; chờ review):
+  - Đã đổi: `scripts/ai/verify.sh`, bước "Chạy verify.sh" ở cả hai vòng của `agent.yml`, `tests/ai/{verify,workflow}.bats`, CONTRACTS §4 và §7
+  - Kết quả là mã thoát: 0 `pass`, 14 `fail_code`, 15 `fail_infra`; mã khác cũng là `fail_infra`. Workflow bỏ qua stdout. Thay cho hợp đồng cũ ở báo cáo W010-2 ("lấy dòng cuối của stdout")
+  - Bash 3.2 có thể thoát 0 khi chết vì `set -u` và có trap EXIT, nên chỉ `finish` mới được thoát 0 hay 14. Không dọn được thư mục tạm thì thoát 1
+  - Test đỏ trước khi sửa: 3 test mới (ghi `pass` qua FIFO; chết giữa chừng; stdout ở cả hai vòng) và 24 test cũ đổi theo hợp đồng. Test "không dọn được thư mục tạm" là ca đối chứng, xanh cả trước lẫn sau
+  - Đã chạy: toàn bộ Bats trên macOS, `scripts/check.sh`, ShellCheck, actionlint, zizmor; 14 đột biến đều bị bắt
+  - Chưa chạy: ca mở `/proc/<pid>/fd/1` thật (test có sẵn, chỉ chạy trên Linux), Bash 5, GitHub thật
+  - Giới hạn không đổi: `sudo` của runner, sửa `node_modules`, tự viết báo cáo JUnit

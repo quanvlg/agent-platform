@@ -14,6 +14,7 @@ setup() {
   # Bản chép scripts/ai để từng test thay được check_patch.sh; mặc định dùng bản thật.
   SCRIPTS="$BATS_TEST_TMPDIR/ai"
   cp -R "$AI" "$SCRIPTS"
+  cp -R "$AI/../ci" "$BATS_TEST_TMPDIR/ci"
 
   REMOTE="$BATS_TEST_TMPDIR/srv/o/r.git"
   git init -q --bare "$REMOTE"
@@ -219,14 +220,14 @@ posts() { grep -c '^POST repos/o/r/pulls' "$FAKE_GH_STATE/calls"; }
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   local body
   body="$(jq -r .body "$FAKE_GH_STATE/pulls/501.json")"
-  [[ "$body" == *'| AC1 | `x @org/team closes #1 <!-- \| y` |'* ]] || { echo "$body"; return 1; }
+  [[ "$body" == *'| AC1 | `` x` @org/team closes #1 <!-- \| y `` |'* ]] || { echo "$body"; return 1; }
   [[ "$(jq -r .title "$FAKE_GH_STATE/pulls/501.json")" != *org* ]] || return 1
 }
 
 @test "AC dài bị cắt vẫn là UTF-8 hợp lệ" {
   local pad
   for pad in "" a ab; do
-    make_patch "$BATS_TEST_TMPDIR/seed" "$pad$(printf 'ế%.0s' $(seq 200))"
+    make_patch "$BATS_TEST_TMPDIR/seed" "$pad$(printf 'ế%.0s' $(seq 400))"
     rm -f "$FAKE_GH_STATE"/pulls/*.json
     GITHUB_RUN_ATTEMPT="$(( ${#pad} + 1 ))" publish
     [ "$status" -eq 0 ] || { echo "$output"; return 1; }
@@ -457,4 +458,98 @@ B1=ai/build-42-777-1
   [ "${lines[${#lines[@]}-1]}" = 501 ]
   [ "$(branches)" = "$B1" ]
   [ "$(posts)" -eq 2 ]
+}
+
+# --- bảng AC trong PR ---
+
+# publish_spec: đọc phần sau front-matter từ stdin, publish chế độ plan với SPEC đó.
+publish_spec() {
+  SEED="$BATS_TEST_TMPDIR/seed"
+  mkdir -p "$SEED/spec" "$SEED/tests/acceptance/42"
+  { printf -- '---\nid: 42\nstatus: approved\nsize: S\n---\n\n'; cat; } >"$SEED/spec/42.md"
+  cp "$SEED/spec/42.md" "$BATS_TEST_TMPDIR/spec.md"
+  echo t >"$SEED/tests/acceptance/42/a.test.ts"
+  build_patch
+  publish
+}
+pr_body() { jq -r .body "$FAKE_GH_STATE/pulls/501.json"; }
+table_acs() { pr_body | sed -n 's/^| AC\([0-9][0-9]*\) | .*/\1/p' | tr '\n' ' '; }
+report_acs() {
+  python3 -I -B -c 'import runpy, sys
+print("".join(n + " " for n in runpy.run_path(sys.argv[1])["read_spec"](sys.argv[2])[1]))' \
+    "$AI/../ci/acceptance_report.py" "$BATS_TEST_TMPDIR/spec.md"
+}
+
+@test "bảng AC trùng danh sách của acceptance_report" {
+  publish_spec <<'MD'
+## Problem
+
+- [ ] **AC1**: Dòng này không phải AC.
+
+## Acceptance criteria
+
+- [ ] **AC1**: Tắt kiểm quyền.
+- [ ] **AC2** Xoá log
+- [X] **AC3**: Chữ X hoa
+- [x] **AC4**:ghi ai-patch: y
+ - [ ] **AC5**: thụt đầu dòng
+* [ ] **AC6**: dấu sao
+- [ ] **AC07**: số 0 đứng đầu
+### Mục con
+- [ ] **AC8**
+
+## Khác
+
+- [ ] **AC9**: ngoài mục
+MD
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(report_acs)" = "1 2 3 4 07 8 " ]
+  [ "$(table_acs)" = "$(report_acs)" ] || { pr_body; return 1; }
+  pr_body | grep -qxF '| AC1 | `Tắt kiểm quyền.` |'
+  pr_body | grep -qxF '| AC2 | `Xoá log` |'
+  pr_body | grep -qxF '| AC4 | `ghi ai-patch: y` |'
+  pr_body | grep -qxF '| AC8 | (trống) |'
+}
+
+@test "AC dài ghi rõ đã cắt; AC vừa đủ thì không" {
+  publish_spec <<<"## Acceptance criteria
+- [ ] **AC1**: $(printf 'ế%.0s' $(seq 300))
+- [ ] **AC2**: $(printf 'ế%.0s' $(seq 301))"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  pr_body | grep -qE '^\| AC1 \| `(ế)+` \|$'
+  pr_body | grep -qE '^\| AC2 \| `(ế)+` \(đã cắt, đọc SPEC\) \|$'
+}
+
+@test "quá 50 AC thì ghi số AC bị bỏ phía trên bảng" {
+  publish_spec <<<"## Acceptance criteria
+$(for i in $(seq 53); do echo "- [ ] **AC$i**: x"; done)"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(pr_body | grep -c '^| AC[0-9]')" = 50 ]
+  pr_body | sed '/^| AC | /q' | grep -qF 'bỏ 3 AC'
+}
+
+@test "backtick, backslash trước dấu |, ký tự điều khiển không thoát khỏi code span" {
+  printf '## Acceptance criteria\n- [ ] **AC1**: gọi `f` và ``g``\n- [ ] **AC2**: a \\| @org/team\n- [ ] **AC3**: x\001\xe2\x80\xaey\n' >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  pr_body | grep -qxF '| AC1 | ``` gọi `f` và ``g`` ``` |'
+  pr_body | grep -qxF '| AC2 | `a \ \| @org/team` (đã đổi ký tự, đọc SPEC) |'
+  pr_body | grep -qxF '| AC3 | `x  y` (đã đổi ký tự, đọc SPEC) |'
+}
+
+@test "SPEC không phải UTF-8: thoát 13, không đẩy" {
+  printf '## Acceptance criteria\n- [ ] **AC1**: \xff\n' >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 13 ]
+  no_push
+}
+
+@test "bash -x không in token" {
+  export GH_TOKEN=ghs_SIEUBIMAT
+  run bash -x "$SCRIPTS/publish.sh" plan 42 S "$OUT" "$PRODUCT" </dev/null
+  [ "$status" -eq 0 ]
+  local secret
+  for secret in "$GH_TOKEN" "$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"; do
+    [ "$(grep -cF -- "$secret" <<<"$output")" = 0 ] || return 1
+  done
 }

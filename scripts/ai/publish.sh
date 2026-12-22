@@ -6,13 +6,14 @@
 #     out-dir  artifact của job agent: patch.diff, meta.json
 #     repo-dir checkout repo sản phẩm tại base_sha
 #   in số PR | 0 đạt | 6 pr_exists | 7 patch_forbidden | 8 base_moved | 9 ai_disabled
-#             | 13 spec_invalid (build: SPEC ở base không phải approved) | 2 sai tham số | 1 lỗi khác
+#             | 13 spec_invalid (SPEC không đọc được; build: ở base không phải approved) | 2 sai tham số | 1 lỗi khác
 #
 # Env: AI_ENABLED, PATCH_SHA256 và BASE_SHA (output của job agent), REPO, GH_TOKEN, PR_AUTHOR,
 #      GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_SERVER_URL, DEFAULT_BRANCH (mặc định main).
 #
 # Patch và nội dung SPEC là dữ liệu thù địch. Mọi việc ghi diễn ra trong một repo tạm không có
 # cấu hình và hook của repo sản phẩm; không file nào của repo được chạy.
+set +x # bash -x sẽ in token ra log
 set -euo pipefail
 
 # Bước 1: đọc trước mọi việc khác.
@@ -148,6 +149,48 @@ GIT_AUTHOR_NAME="$PR_AUTHOR" GIT_AUTHOR_EMAIL="$email" GIT_AUTHOR_DATE="$date" \
   g commit -q --no-gpg-sign -m "$title" || fail "không commit được"
 commit="$(g rev-parse HEAD)"
 
+# Bảng AC cho thân PR, lập trước khi đẩy để SPEC hỏng thì chưa có gì trên GitHub. AC lấy bằng
+# read_acs của bộ chấm, nên người duyệt thấy đúng các AC được tính. Nội dung nằm trong code span:
+# không mention, không "closes #", không HTML.
+table='
+import re, runpy, sys, unicodedata
+
+ROWS, CHARS = 50, 300
+sys.stdout.reconfigure(encoding="utf-8")
+read_acs = runpy.run_path(sys.argv[1])["read_acs"]
+try:
+    with open(sys.argv[2], encoding="utf-8") as f:
+        acs = read_acs(f.read().split("\n"))
+except UnicodeError:
+    sys.exit(13)
+
+
+def cell(rest):
+    text = rest.strip()
+    text = text[1:].strip() if text.startswith(":") else text
+    if not text:
+        return "(trống)"
+    # Dấu | sau backslash có thể tách ô và phá code span, nên chèn dấu cách.
+    safe = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text)
+    safe = safe.replace("\\|", "\\ |")
+    note = " (đã đổi ký tự, đọc SPEC)" if safe != text else ""
+    if len(safe) > CHARS:
+        safe, note = safe[:CHARS], " (đã cắt, đọc SPEC)"
+    fence = "`" * (max([len(run) for run in re.findall("`+", safe)] or [0]) + 1)
+    pad = " " if "`" in safe else ""
+    return fence + pad + safe.replace("|", "\\|") + pad + fence + note
+
+
+if len(acs) > ROWS:
+    print("\nSPEC có %d AC, bảng dưới bỏ %d AC cuối: đọc SPEC." % (len(acs), len(acs) - ROWS))
+print("\n| AC | Nội dung |\n| --- | --- |")
+for number, rest in acs[:ROWS]:
+    print("| AC%s | %s |" % (number, cell(rest)))
+'
+g cat-file blob "HEAD:$spec" >"$tmp/spec" || fail "spec_invalid: không có $spec" 13
+python3 -I -B -c "$table" "$scripts/../ci/acceptance_report.py" "$tmp/spec" >"$tmp/table" ||
+  fail "spec_invalid: không lập được bảng AC từ $spec" 13
+
 # Bước 6: tìm PR trùng trước khi đẩy.
 found="$(bash "$scripts/pr.sh" find "$mode" "$issue" "$PATCH_SHA256" "$BASE_SHA")" || exit $?
 [[ -z "$found" ]] || done_ok "$found"
@@ -174,27 +217,16 @@ if [[ ! "$branch" =~ ^${prefix}[0-9]+-[0-9]+$ ]]; then
     { show_err; fail "đẩy nhánh $branch lỗi"; }
 fi
 
-# Bước 7. Chỉ AC lấy từ SPEC, đặt trong code span: không mention, không "closes #", không HTML.
+# Bước 7
 round="$(jq -r '.round // empty' "$out/meta.json" 2>/dev/null || true)"
 [[ "$round" =~ ^[0-9]{1,2}$ ]] || round="không rõ"
-g show "HEAD:$spec" >"$tmp/spec" 2>/dev/null || : >"$tmp/spec"
 {
   printf 'Issue: #%s\n' "$issue"
   if [[ "$mode" == build ]]; then
     printf 'SPEC: %s/%s/blob/%s/%s\n\nCác AC đạt trong job agent, CI của PR này chạy lại:\n' \
       "$server" "$REPO" "$commit" "$spec"
   fi
-  printf '\n| AC | Nội dung |\n| --- | --- |\n'
-  tr -d '\000-\010\013-\037\177' <"$tmp/spec" |
-    sed -n 's/^- \[[ x]\] \*\*\(AC[0-9][0-9]*\)\*\*: */\1	/p' |
-    awk -F'\t' 'NR <= 50 {
-      text = substr($0, length($1) + 2)
-      gsub(/`/, "", text); gsub(/\t/, " ", text)
-      # Nối tay thay vì gsub: các bản awk hiểu backslash trong chuỗi thay thế khác nhau.
-      n = split(substr(text, 1, 300), part, "|"); cell = part[1]
-      for (i = 2; i <= n; i++) cell = cell "\\|" part[i]
-      printf "| %s | `%s` |\n", $1, cell
-    }' | { iconv -c -f UTF-8 -t UTF-8 || true; } # bỏ ký tự bị cắt dở; iconv -c có thể thoát 1
+  cat "$tmp/table"
   printf '\nSố vòng: %s\nRun: %s/%s/actions/runs/%s\n' "$round" "$server" "$REPO" "$GITHUB_RUN_ID"
 } >"$tmp/body"
 

@@ -56,9 +56,10 @@ if [[ -n "$matches" ]]; then
 fi
 [[ "$1" == ensure ]] || exit 0
 
-# Bỏ mọi dòng ai-patch có sẵn (nội dung do model viết) rồi thêm dòng thật ở cuối.
+# Bỏ mọi dòng là marker (nội dung do model viết) rồi thêm dòng thật ở cuối. Dòng chỉ nhắc tới
+# ai-patch được giữ: chỉ dòng cuối của thân PR mới được tin.
 {
-  sed '/ai-patch:/d' "$body_file"
+  sed -E '/^<!-- ai-patch:[0-9a-f]{64} base:[0-9a-f]{40} -->[[:space:]]*$/d' "$body_file"
   printf '\n\n%s' "$marker"
 } >"$tmp/body"
 

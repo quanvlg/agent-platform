@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-006 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-003, TASK-014 |
 | Wave / Parallel | 4 / Yes |
@@ -44,9 +44,9 @@ CI chỉ chấp nhận test đỏ do assertion dự kiến, và mỗi AC trong S
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W006-1 | Bộ đọc báo cáo JUnit | Vừa | TASK-003, TASK-014 | Chờ |
-| W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Chờ |
-| W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Chờ |
+| W006-1 | Bộ đọc báo cáo JUnit | Vừa | TASK-003, TASK-014 | Xong |
+| W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Xong |
+| W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Xong |
 
 W006-1 và W006-3 làm song song được, và song song với TASK-007.
 
@@ -99,3 +99,9 @@ W006-1 và W006-3 làm song song được, và song song với TASK-007.
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+
+- Báo cáo W006-1 đến W006-3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR #15, #17, #19.
+  - `tests/ci` 50/50. Vitest 5.1.1 thật: 4 ca `approved`/`done` × xanh/đỏ đúng; import hỏng và AC thiếu test đều trượt.
+  - Quyết định: không tính test nằm trong `describe`; khi `done` không chặn test thừa đã pass.
+  - Chưa chạy: PR thử trên repo thử (chờ W002-5).
+  - Giới hạn: code test chạy cùng user với công cụ nên có thể cố ý ghi đè báo cáo. Owner vẫn phải đọc test khi duyệt SPEC.

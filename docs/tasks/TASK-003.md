@@ -61,8 +61,8 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W003-1 | Cập nhật hướng dẫn cài đặt và lịch janitor | Dễ | TASK-002 | Chờ |
-| W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Chờ review |
+| W003-1 | Cập nhật hướng dẫn cài đặt và lịch janitor | Dễ | TASK-002 | Xong |
+| W003-2 | Script kiểm cài đặt | Vừa | TASK-002 | Xong |
 | W003-3 | Tạo App, environment, Tailscale, biến | Owner | W003-1, W003-2 | Chờ |
 | W003-4 | Chạy 8 kịch bản và kiểm 3 giả định | Vừa | W003-3 | Chờ |
 | W003-5 | Review độc lập và bug hunt | Khó | W003-4 | Chờ |
@@ -167,3 +167,5 @@ W003-1 và W003-2 làm song song được.
   - Test đỏ trước khi sửa: 16/16 test mới. Sau đó `tests/admin` 22/22.
   - Đã chạy: chạy thật trên repo thử, thoát 1. PASS: secret cấp repo, rule main. FAIL: environment, nhánh deploy, secret environment, biến, nhánh ledger (chưa cài, đúng dự kiến).
   - Giới hạn: không kiểm secret cấp organization, giá trị rỗng của biến, tham số của rule. Có kiểm thêm `OMNIROUTE_CI_KEY` không nằm ở cấp repo.
+
+- Báo cáo W003-1 (2026-12-22): README GĐ2 và lịch janitor, PR #13. Chưa mở giao diện GitHub để kiểm nhãn nút.

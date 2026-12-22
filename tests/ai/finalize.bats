@@ -5,7 +5,7 @@ load helper
 
 setup() {
   setup_fake_github
-  export NOW=1796083200 RUN_ID=111 ISSUE_NUMBER=7 MODE=plan
+  export NOW=1796083200 RUN_ID=111 RUN_ATTEMPT=1 ISSUE_NUMBER=7 MODE=plan
   export RUN_URL="https://github.com/o/r/actions/runs/111" REASON=""
   seed_lock 111 7 1796083000 3000
   echo ai:running > "$FAKE_GH_STATE/labels/7"
@@ -162,4 +162,130 @@ untouched() {
   release="$(grep -n '^DELETE repos/o/r/git/refs/locks/ai$' "$FAKE_GH_STATE/calls" | cut -d: -f1)"
   label="$(grep -nE '^(POST|DELETE) repos/o/r/issues/7/labels' "$FAKE_GH_STATE/calls" | head -n 1 | cut -d: -f1)"
   [ "$release" -lt "$label" ]
+}
+
+# u <jq>: một dòng usage hợp lệ, sửa bằng biểu thức jq.
+u() {
+  jq -nc "{role:\"worker\",round:1,model:\"claude-sonnet-5-6\",input:6,output:997,cache_write:7420,cache_read:13317,result:\"ok\"} | $1"
+}
+# Khoá của run này và sổ cái trống.
+fresh() { rm -f "$L"; seed_lock 111 7 1796083000 3000; }
+# finalize_with <nội dung usage.jsonl>
+finalize_with() {
+  fresh
+  export RESULT=success USAGE_FILE="$BATS_TEST_TMPDIR/usage.jsonl"
+  printf '%s\n' "$1" > "$USAGE_FILE"
+  run "$AI/finalize.sh"
+}
+# Bỏ usage: run vẫn thành công, có cảnh báo, không in nội dung file.
+usage_dropped() {
+  [ "$status" -eq 0 ] && [ "$(jq -c '[.usage,.tokens]' "$L")" = '[[],null]' ] \
+    && grep -q '::warning::.*usage' <<<"$output" && ! grep -q MARK <<<"$output"
+}
+
+@test "usage: ghi attempt, giữ mọi lần gọi và cộng đủ bốn loại token" {
+  export RUN_ATTEMPT=2
+  finalize_with "$(u .; u '.round=2 | .input=1 | .output=2 | .cache_write=3 | .cache_read=4 | .result="error"')"
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '[.attempt,.tokens,(.usage|length)]' "$L")" = '[2,21750,2]' ]
+  [ "$(jq -c '.usage[0]' "$L")" = "$(u .)" ]
+}
+
+@test "usage: một null (kể cả model null) thì tokens null, vẫn giữ các dòng" {
+  finalize_with "$(u .; u '.model=null | .input=null | .output=null | .cache_write=null | .cache_read=null | .result="error"')"
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '[.tokens,(.usage|length),.usage[1].model,.usage[1].input]' "$L")" = '[null,2,null,null]' ]
+  finalize_with "$(u .; u '.output=null')"
+  [ "$(jq -c '[.tokens,.usage[1].output]' "$L")" = '[null,null]' ]
+}
+
+@test "usage: file rỗng, file thiếu hoặc không đặt USAGE_FILE: [] và null" {
+  finalize_with ''
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '[.usage,.tokens]' "$L")" = '[[],null]' ]
+  for f in "$BATS_TEST_TMPDIR/khong-co" ''; do
+    fresh
+    USAGE_FILE="$f" run "$AI/finalize.sh"
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '[.usage,.tokens,.attempt]' "$L")" = '[[],null,1]' ]
+  done
+}
+
+@test "usage: trường lạ bị bỏ, không vào sổ cái công khai" {
+  finalize_with "$(u '.prompt="MARK" | .url="http://noi-bo"')"
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.usage' "$L")" = "[$(u .)]" ]
+}
+
+@test "usage: một dòng sai kiểu thì bỏ cả file, cảnh báo, không in nội dung" {
+  for bad in 'MARK {' '[1]' '"MARK"' "$(u .) $(u .)" \
+    "$(u '.role="MARK"')" "$(u '.round=0')" "$(u '.round="1"')" "$(u '.result="MARK"')" \
+    "$(u '.model="http://MARK/v1"')" "$(u '.model="MARK\n::error::x"')" "$(u '.model=5')" \
+    "$(u '.model=("a" * 101)')" "$(u '.input="5"')" "$(u '.input=-1')" "$(u '.output=1.5')" \
+    "$(u '.cache_read=1e15')" "$(u '.cache_write=[1]')"; do
+    finalize_with "$(u .)"$'\n'"$bad"
+    usage_dropped || { echo "$bad"; return 1; }
+  done
+}
+
+@test "usage: quá nhiều dòng, file quá lớn, symlink hoặc thư mục: bỏ" {
+  one="$(u '.input=1 | .output=0 | .cache_write=0 | .cache_read=0')"
+  finalize_with "$(for _ in {1..50}; do echo "$one"; done)"
+  [ "$(jq -c '[.tokens,(.usage|length)]' "$L")" = '[50,50]' ]
+  finalize_with "$(for _ in {1..51}; do echo "$one"; done)"
+  usage_dropped
+  finalize_with "$(u '.x=("MARK" * 20000)')"
+  usage_dropped
+  mkdir "$BATS_TEST_TMPDIR/dir"
+  u . > "$BATS_TEST_TMPDIR/real"
+  ln -s "$BATS_TEST_TMPDIR/real" "$BATS_TEST_TMPDIR/link"
+  for f in dir link; do
+    fresh
+    USAGE_FILE="$BATS_TEST_TMPDIR/$f" run "$AI/finalize.sh"
+    usage_dropped
+  done
+}
+
+@test "attempt chạy lại mà không giữ khoá: thêm một dòng với attempt của nó" {
+  export RESULT=failure REASON="agent: failure"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  export RUN_ATTEMPT=2
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  run "$AI/finalize.sh"
+  [ "$(jq -sc 'map(.attempt)' "$L")" = '[1,2]' ]
+}
+
+@test "RUN_ATTEMPT không phải số nguyên dương: thoát 2, không đụng gì" {
+  export RESULT=success
+  for a in 0 x '1 2'; do
+    RUN_ATTEMPT="$a" run "$AI/finalize.sh"
+    [ "$status" -eq 2 ]
+  done
+  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}
+
+@test "AGENT_REASON: mã trong CONTRACTS §6 thay chuỗi cũ; giá trị khác thì không" {
+  codes="$(awk '/^## /{p=/^## 6\./} p' "$BATS_TEST_DIRNAME/../../docs/CONTRACTS.md" | sed -nE 's/^\| `([a-z_]+)` .*/\1/p')"
+  [ "$(wc -l <<<"$codes" | tr -d ' ')" -ge 10 ]
+  export RESULT=failure REASON="agent: failure,verify: skipped"
+  for code in $codes; do
+    fresh
+    AGENT_REASON="$code" run "$AI/finalize.sh"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r .reason "$L")" = "$code" ]
+    grep -qF "Lý do: $code" "$FAKE_GH_STATE/comments/7"
+  done
+  for code in '' 'Quota' 'quota x' $'quota\nx' '@owner'; do
+    fresh
+    AGENT_REASON="$code" run "$AI/finalize.sh"
+    [ "$(jq -r .reason "$L")" = "$REASON" ]
+  done
+}
+
+@test "AGENT_REASON khi thành công: không dùng" {
+  export RESULT=success AGENT_REASON=quota
+  run "$AI/finalize.sh"
+  [ "$(jq -r .reason "$L")" = "" ]
 }

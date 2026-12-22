@@ -186,3 +186,60 @@ SH
   has_label 7 ai:failed
   grep -qF "::error::Không gỡ được nhãn ai:done" <<<"$output"
 }
+
+# orphan <mode> <nhãn...>: khoá của run đã kết thúc, issue 7 không có ai:running.
+orphan() {
+  seed_lock 111 7 9000 3000
+  if [ "$1" = build ]; then
+    jq '.message |= (fromjson | .mode="build" | tojson)' "$FAKE_GH_STATE/commits/clock" > "$BATS_TEST_TMPDIR/c"
+    cp "$BATS_TEST_TMPDIR/c" "$FAKE_GH_STATE/commits/clock"
+  fi
+  echo completed > "$FAKE_GH_STATE/runs/111"
+  shift
+  : > "$FAKE_GH_STATE/labels/7"
+  [ $# -eq 0 ] || printf '%s\n' "$@" > "$FAKE_GH_STATE/labels/7"
+}
+
+@test "khoá mồ côi, issue chưa có ai:running: gỡ nhãn kích hoạt theo mode, ai:failed, comment" {
+  for c in plan build; do
+    rm -f "$FAKE_GH_STATE/comments/7"
+    orphan "$c" "ai:$c"
+    run "$AI/janitor.sh"
+    [ "$status" -eq 0 ]
+    [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+    has_label 7 ai:failed
+    lacks_label 7 "ai:$c"
+    grep -q janitor "$FAKE_GH_STATE/comments/7"
+  done
+}
+
+@test "khoá mồ côi, issue mất hết nhãn hoặc còn kết quả cũ kèm nhãn kích hoạt: vẫn ai:failed" {
+  orphan plan
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+  orphan plan ai:plan ai:done
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+  lacks_label 7 ai:done
+  lacks_label 7 ai:plan
+}
+
+@test "finalize đã xử lý xong (ai:done hoặc ai:failed, không còn nhãn kích hoạt): không đụng" {
+  for done_label in ai:done ai:failed; do
+    orphan plan "$done_label"
+    run "$AI/janitor.sh"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$FAKE_GH_STATE/labels/7")" = "$done_label" ]
+    [ ! -f "$FAKE_GH_STATE/comments/7" ]
+  done
+}
+
+@test "khoá mồ côi mà không đọc được nhãn: thoát 1, không đổi nhãn" {
+  orphan plan ai:plan
+  export FAKE_GH_FAIL="GET repos/o/r/issues/7/labels=500"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 1 ]
+  [ "$(cat "$FAKE_GH_STATE/labels/7")" = ai:plan ]
+}

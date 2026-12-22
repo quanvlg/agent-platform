@@ -39,7 +39,7 @@ sequenceDiagram
     Owner->>Gate: gắn nhãn ai:plan
     Gate->>Gate: OIDC: platform_ref == job_workflow_sha
     Gate->>Gate: AI_ENABLED, quyền write, issue do OWNER viết, hash body
-    Gate->>Gate: tạo refs/locks/ai (422 = bận → comment, gỡ nhãn)
+    Gate->>Gate: tạo refs/locks/ai (422 và đọc được khoá = bận → comment, gỡ nhãn)
     Gate->>Agent: ai:running
     Agent->>Agent: vào tailnet, preflight OmniRoute
     Agent->>Verify: artifact patch (GĐ2: rỗng)

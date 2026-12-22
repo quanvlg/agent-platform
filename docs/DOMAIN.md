@@ -43,7 +43,7 @@ Không tự suy ra database schema từ bảng khái niệm này.
 | BR-005 | Mỗi lúc chỉ một task giữ khoá | — | Task thứ hai: comment "đang bận", gỡ nhãn kích hoạt | lock.bats, gate.bats "đang bận" |
 | BR-006 | Chỉ run giữ khoá được nhả khoá | — | Run khác: thoát 5, không xoá | lock.bats "release bởi run khác" |
 | BR-007 | Khoá đã lấy thì luôn được nhả: `finalize` nhả trước khi làm việc khác | `locked=true` | Nhãn hay sổ cái lỗi vẫn không giữ khoá | finalize.bats "gắn nhãn lỗi" |
-| BR-008 | Khoá quá hạn được janitor dọn | Run đã kết thúc hoặc không còn, hoặc `now > started_at + ttl` | Xoá ref, issue → `ai:failed` | janitor.bats |
+| BR-008 | Janitor chỉ dọn khoá của run đã kết thúc hoặc không còn | Run `completed` hoặc API trả 404 | Xoá ref, issue → `ai:failed`. Quá `started_at + ttl` mà run còn chạy hoặc không hỏi được: giữ khoá, báo `::error::`, thoát 1 | janitor.bats |
 | BR-009 | Body issue được chốt hash lúc gắn nhãn | Qua gate | Output `body_sha256`; các bước sau chỉ dùng bản này | gate.bats "đường chính" |
 | BR-010 | Lỗi sổ cái không làm hỏng task | — | Chỉ cảnh báo | finalize.bats "sổ cái lỗi" |
 | BR-011 | SPEC `approved`: test chấp nhận phải đỏ; `done`: phải xanh | Có `tests/acceptance/<id>/` | Sai kỳ vọng thì `ci-gate` đỏ | `tests/ci/acceptance.bats` |
@@ -59,15 +59,15 @@ Nhãn của issue (`ai:*`):
 | Task | `ai:plan` / `ai:build` | Đang bận, hoặc issue không do OWNER viết | (gỡ nhãn kích hoạt) | gate |
 | Task | `ai:running` | Mọi job thành công | `ai:done` | finalize |
 | Task | `ai:running` | Có job lỗi hoặc bị huỷ | `ai:failed` + comment lý do | finalize |
-| Task | `ai:running` | Khoá quá hạn, hoặc issue không giữ khoá | `ai:failed` + comment | janitor |
+| Task | `ai:running` | Run giữ khoá đã kết thúc hoặc không còn, hoặc issue không giữ khoá | `ai:failed` + comment | janitor |
 | Khoá | không có | gate `acquire` | có (run_id của run) | gate |
-| Khoá | có | `finalize` của đúng run, hoặc janitor (khi quá hạn) | không có | finalize / janitor |
+| Khoá | có | `finalize` của đúng run, hoặc janitor (khi run đã kết thúc hoặc không còn) | không có | finalize / janitor |
 
 ## Calculations
 
 | Name | Formula | Units/precision | Rounding | Boundary cases |
 |---|---|---|---|---|
-| TTL khoá | tổng `timeout-minutes` các job (40) + 10 phút dư | giây (3000) | — | Đổi timeout job thì phải đổi `LOCK_TTL_SECONDS` trong `agent.yml` |
+| TTL khoá | hai vòng agent + verify: 5 + 2 × (15 + 10) + 5 + 5 = 65 phút, + 10 phút dư | giây (4500) | — | Đổi timeout job thì phải đổi `LOCK_TTL_SECONDS` trong `agent.yml` |
 | Quá hạn | `now > started_at + ttl` | giây epoch | — | Đúng bằng hạn thì chưa quá hạn |
 | duration_s | `now − started_at` lúc finalize | giây | — | `null` nếu khoá không thuộc run này |
 
@@ -78,7 +78,7 @@ Nhãn của issue (`ai:*`):
 - Concurrent updates: sổ cái thử lại khi gặp 409. Janitor đọc danh sách `ai:running` *trước* khi đọc khoá, và chỉ gắn `ai:failed` nếu chính nó gỡ được `ai:running`.
 - Invalid state transition: `finalize` gặp khoá của run khác thì không xoá, thoát 1.
 - External dependency unavailable: OmniRoute không phản hồi trong 10 giây thì job agent lỗi, finalize gắn `ai:failed` và nhả khoá.
-- Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn trong TTL.
+- Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn sau khi run kết thúc.
 
 ## Domain acceptance scenarios
 
@@ -105,7 +105,7 @@ Nhãn của issue (`ai:*`):
 
 - Given: #7 đang `ai:running` và giữ khoá
 - When: runner chết, finalize không chạy
-- Then: trong vòng TTL + 15 phút, janitor xoá khoá và chuyển #7 sang `ai:failed` kèm comment
+- Then: khi run đã kết thúc, lần janitor kế tiếp (15 phút một lần) xoá khoá và chuyển #7 sang `ai:failed` kèm comment. Run còn treo quá TTL: janitor giữ khoá và báo lỗi để Owner huỷ run
 
 ## Open questions
 

@@ -8,6 +8,12 @@ on:
 
 permissions: {}
 
+# Mỗi repo chỉ một janitor chạy một lúc: lock.sh đọc rồi mới xoá khoá. Đặt ở caller, không
+# đặt thêm trong workflow dùng chung (cùng group ở hai nơi sẽ tự chặn nhau).
+concurrency:
+  group: ai-janitor
+  cancel-in-progress: false
+
 jobs:
   janitor:
     permissions:

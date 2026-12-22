@@ -133,3 +133,10 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - Agent lỗi giữa chừng vẫn upload usage. Mã lý do của agent chỉ dùng khi chính job `agent` là `failure`.
   - Giới hạn: `finalize` chết ở attempt 1 rồi chạy lại lẻ thì dòng attempt 2 có `tokens: null`; số token của attempt 1 chỉ còn trong artifact (giữ 3 ngày).
   - Chưa chạy: bước 5 và 6; hành vi thật của artifact, output khi job lỗi và `continue-on-error` trên GitHub.
+
+- Bug hunt (2026-12-23, hai phiên Claude Code, Opus): làm thủ công, ba lượt trong cùng một phiên (tìm, tự bác bỏ, kết luận), không dùng skill `bug-hunter`. Owner chấp nhận bug hunt thủ công ngày 2026-12-23.
+  - Phạm vi: `usage.sh`, `ledger.sh`, `ledger_lib.sh`, `reconcile.sh` tại `69e8d69`. 1 xác nhận, mức Thấp; 4 bị bác bỏ.
+  - `finalize.sh` do phiên giám sát săn thủ công tại `c17cc5b`: phần usage và sổ cái chỉ đọc code, không thấy lỗi mới.
+  - Giới hạn, không sửa: run có gate đã lấy khoá rồi chết, mọi job sau bị bỏ qua, thì `reconcile.sh` không báo thiếu dòng. Chưa gọi model nên không mất token. Ở W003-4 kiểm GitHub có giữ output của job gate bị lỗi không; nếu không thì ca này sẽ thường gặp.
+  - Bị bác bỏ: `ledger.sh` ghi trùng khi PUT đã ghi mà trả 502; mất dòng khi run khác ghi chen giữa; `modelUsage` sai dạng (tokens ra `null`, không ra 0); một vòng có `usage.jsonl` rỗng (tokens ra `null`).
+  - Chưa kiểm: Bash 5, Linux, sổ cái và tên job thật trên GitHub (W008-4 bước 5).

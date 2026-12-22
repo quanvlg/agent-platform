@@ -5,7 +5,9 @@
 #   2. Issue còn ai:running nhưng không phải issue của khoá đang sống.
 # Issue bị dọn được chuyển sang ai:failed kèm comment. Chỉ gắn ai:failed khi chính
 # janitor gỡ được ai:running; nếu finalize đã gỡ trước thì bỏ qua.
-# Env: REPO, NOW (tuỳ chọn).
+# finalize nhả khoá rồi mới đổi nhãn, nên issue loại 2 có thể chỉ là finalize đang chạy dở: chờ một
+# lần rồi đọc lại khoá, còn kẹt mới dọn.
+# Env: REPO, NOW (tuỳ chọn), JANITOR_RECHECK_SECONDS (mặc định 30).
 set -euo pipefail
 # shellcheck source=scripts/ai/common.sh
 source "$(dirname "$0")/common.sh"
@@ -38,15 +40,26 @@ finish_failed() {
     || errors=$((errors + 1))
 }
 
-# mark_orphan <issue> <mode> <lý do>: issue của khoá vừa dọn. Nếu gate chết trước khi gắn
+# mark_orphan <issue> <mode> <lý do> <sha>: issue của khoá <sha> vừa dọn. Nếu gate chết trước khi gắn
 # ai:running thì issue không có nhãn đó nhưng vẫn chưa được xử lý.
 mark_orphan() {
-  local labels rc=0
+  local labels new rc=0
   if ! labels="$(api "repos/$REPO/issues/$1/labels" --jq '.[].name')"; then
     echo "::error::Không đọc được nhãn của issue #$1" >&2
     errors=$((errors + 1))
     return
   fi
+  # Khoá đã trống từ lúc nhả: run mới của chính issue này có thể đã lấy, nhãn vừa đọc là của nó.
+  # Cùng sha là API còn trả khoá vừa xoá.
+  new="$("$AI_DIR/lock.sh" inspect)" || rc=$?
+  if (( rc == 0 )) && jq -e --argjson i "$1" --arg s "$4" '.issue == $i and .sha != $s' <<<"$new" >/dev/null; then
+    echo "Issue #$1 đã có run mới, bỏ qua"
+    return
+  elif (( rc != 0 && rc != 4 )); then
+    errors=$((errors + 1))
+    return
+  fi
+  rc=0
   if grep -qxF ai:running <<<"$labels"; then
     mark_failed "$1" "$3"
     return
@@ -70,7 +83,7 @@ mark_orphan() {
 # thì chắc chắn đã kẹt.
 running="$(api "repos/$REPO/issues?labels=ai:running&state=open&per_page=100" --jq '.[].number')"
 
-live_issue=""
+skip_issue=""   # issue của khoá: đang sống, hoặc vừa xử lý ở mark_orphan
 rc=0
 info="$("$AI_DIR/lock.sh" inspect)" || rc=$?
 if (( rc == 0 )); then
@@ -89,18 +102,27 @@ if (( rc == 0 )); then
   if [[ -n "$reason" ]]; then
     echo "Dọn khoá của issue #$issue: $reason"
     rc=0
-    "$AI_DIR/lock.sh" release-stale "$(jq -r .sha <<<"$info")" || rc=$?
+    sha="$(jq -r .sha <<<"$info")"
+    "$AI_DIR/lock.sh" release-stale "$sha" || rc=$?
     case "$rc" in
-      0) mark_orphan "$issue" "$(jq -r .mode <<<"$info")" "$reason" ;;
+      0)
+        mark_orphan "$issue" "$(jq -r .mode <<<"$info")" "$reason" "$sha"
+        skip_issue="$issue"
+        ;;
       5)
         # Chủ mới có thể là chính issue đang ai:running: không đụng nhãn nào cả.
         echo "Khoá vừa đổi chủ, để lần sau"
         running=""
         ;;
-      *) errors=$((errors + 1)) ;;
+      *)
+        # Khoá còn đó: đổi nhãn lúc này là báo sai lý do. Lần sau làm lại.
+        echo "::error::Không xoá được khoá của issue #$issue, để lần sau" >&2
+        errors=$((errors + 1))
+        running=""
+        ;;
     esac
   else
-    live_issue="$issue"
+    skip_issue="$issue"
     if (( $(now) > deadline )); then
       echo "::error::Khoá của issue #$issue quá TTL nhưng chưa xác nhận được run $run_id đã kết thúc, giữ khoá. Owner huỷ run này, lần janitor sau sẽ dọn." >&2
       errors=$((errors + 1))
@@ -110,9 +132,27 @@ elif (( rc != 4 )); then
   exit 1
 fi
 
+suspects=""
 for n in $running; do
-  [[ "$n" == "$live_issue" ]] && continue
-  mark_failed "$n" "issue ở ai:running nhưng không giữ khoá"
+  [[ "$n" == "$skip_issue" ]] || suspects+="$n "
 done
+if [[ -n "$suspects" ]]; then
+  sleep "${JANITOR_RECHECK_SECONDS:-30}"
+  # Không cần đọc lại nhãn: finalize đã gỡ ai:running thì mark_failed bỏ qua. Cần đọc lại khoá, vì
+  # run mới của chính issue đó có thể đã gắn lại ai:running. Không đọc được thì không đổi nhãn nào.
+  rc=0 live_issue=""
+  info="$("$AI_DIR/lock.sh" inspect)" || rc=$?
+  if (( rc == 0 )); then
+    live_issue="$(jq -r .issue <<<"$info")"
+  elif (( rc != 4 )); then
+    echo "::error::Không đọc lại được khoá, để lần sau" >&2
+    errors=$((errors + 1))
+    suspects=""
+  fi
+  for n in $suspects; do
+    [[ "$n" == "$live_issue" ]] && continue
+    mark_failed "$n" "issue ở ai:running nhưng không giữ khoá"
+  done
+fi
 
 (( errors == 0 )) || exit 1

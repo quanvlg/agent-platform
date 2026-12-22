@@ -50,8 +50,9 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 | W007-2 | TTL cho hai vòng | Dễ | W007-1 | Xong · #18 (main) |
 | W007-3 | Một nhãn trạng thái duy nhất | Dễ | TASK-003, TASK-014 | Xong · #20 (main). Thử trên GitHub ở W007-5 |
 | W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Xong · #21 (main). Thử trên GitHub ở W007-5 |
-| W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs"; bug hunt |
+| W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs" |
 | W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Xong · #32, #33 (main). Thử trên GitHub ở W007-5 |
+| W007-7 | Sửa các lỗi do bug hunt tìm ra | Vừa | W007-6 | Chờ review |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
@@ -177,3 +178,25 @@ Hành vi cần có:
   - Mục 5 ở janitor giữ như cũ: "gắn nhãn trước rồi mới gỡ `ai:running`" mâu thuẫn với "chỉ gắn `ai:failed` khi chính janitor gỡ được `ai:running`". Gắn lỗi ở đó thì issue mất nhãn trạng thái. Đề xuất: khi gắn lỗi thì gắn lại `ai:running` để lần sau dọn.
   - Giới hạn: janitor nhả khoá rồi mới đọc nhãn; đọc lỗi thì thoát 1 và lần sau không còn khoá để biết issue đó.
   - Chưa chạy: hành vi thật trên GitHub (W007-5).
+
+- Bug hunt (2026-12-23, hai phiên Claude Code, Opus): làm thủ công, ba lượt trong cùng một phiên (tìm, tự bác bỏ, kết luận), không dùng skill `bug-hunter`. Owner chấp nhận bug hunt thủ công ngày 2026-12-23.
+  - Phạm vi: `gate.sh`, `lock.sh`, `janitor.sh`, `pr.sh`, `common.sh` tại `69e8d69`. 7 xác nhận, đều Thấp (6 có test đỏ, 1 đọc code); 2 bị bác bỏ.
+  - `finalize.sh` do phiên giám sát săn thủ công tại `c17cc5b`: 1 xác nhận, trùng phát hiện 1; phần usage và sổ cái chỉ đọc code.
+  - Bị bác bỏ: `lock.sh` tạo ref xong mà trả 502 vẫn nhận là đã lấy; `release-stale` không xoá nhầm khoá của run mới, vì chỉ janitor xoá khoá của run đã kết thúc và mỗi lúc chỉ một janitor chạy.
+  - Xử lý: 5 phát hiện sửa ở W007-7. Hai phát hiện còn lại:
+    - Giới hạn, không sửa: gate lỗi trước khi có khoá (đọc quyền lỗi, hoặc khoá vừa được nhả sau khi nhận 422) thì nhãn kích hoạt nằm lại và không có comment. Người dùng gỡ rồi gắn lại nhãn.
+    - Đổi `LOCK_REF` phải sửa cả hai workflow: sửa tài liệu ở gói khác.
+
+- Báo cáo W007-7 (2026-12-23, phiên Claude Code, Opus; chờ review):
+  - Đã đổi: `scripts/ai/{janitor,gate,pr}.sh`, `tests/ai/{janitor,gate,pr}.bats`, `docs/DOMAIN.md` (BR-008, Edge cases).
+  - Janitor: issue `ai:running` không giữ khoá thì chờ 30 giây một lần rồi đọc lại khoá, còn kẹt mới dọn. Sau khi nhả khoá mồ côi thì đọc lại khoá; run mới của chính issue đã lấy thì bỏ qua. Xoá khoá lỗi thì không đổi nhãn nào.
+  - Gate gỡ `ai:done`, `ai:failed` trước, nhãn kích hoạt sau. `pr.sh` tìm lại PR một lần khi lệnh tạo báo lỗi.
+  - Test đỏ trước khi sửa (test mới trên script tại `69e8d69`): janitor 8/29, gate 1/21, pr 1/20. Sau khi sửa: đủ 29, 21, 20.
+  - `bash scripts/check.sh` đạt; ShellCheck, actionlint, zizmor chạy riêng, đều sạch. 15 đột biến ở ba script đều bị test bắt.
+  - Giới hạn còn lại:
+    - `finalize` mất hơn 30 giây từ lúc nhả khoá tới lúc gỡ `ai:running` thì vẫn bị đánh dấu nhầm.
+    - Người dùng gắn lại nhãn đúng giữa lần đọc khoá cuối và lời gọi gỡ nhãn: còn khoảng một lời gọi API.
+    - Danh sách PR có thể chưa có PR vừa tạo; khi đó `pr.sh` vẫn báo lỗi.
+    - Gate bị giết trước khi gỡ nhãn kích hoạt mà `finalize` vẫn chạy: nhãn kích hoạt nằm lại cạnh `ai:failed` (có test). Gỡ rồi gắn lại nhãn để chạy lại.
+    - Gỡ `ai:done` cũ bị lỗi API và `finalize` cũng không chạy: issue còn `ai:done` của lần trước.
+  - Chưa chạy: Linux, Bash 5, GitHub thật (W007-5).

@@ -48,6 +48,7 @@ esac
 
 if [[ "${ISSUE_AUTHOR_ASSOCIATION:-}" != "OWNER" ]]; then
   comment "$ISSUE_NUMBER" "AI chỉ nhận issue do chủ repo (OWNER) viết. Đã gỡ nhãn \`$LABEL\`."
+  # "|| exit 1": bash 3.2 không dừng theo set -e khi (( )) sai.
   label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 )) || exit 1
   skip "issue không do OWNER viết"
 fi
@@ -73,11 +74,13 @@ case "$rc" in
     ;;
 esac
 
-# "|| exit 1" ở mọi chỗ này: bash 3.2 không dừng theo set -e khi (( )) sai.
-label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 )) || exit 1
-# Issue chỉ mang một nhãn trạng thái: gỡ kết quả của lần chạy trước.
-for old in ai:done ai:failed; do
-  label_remove "$ISSUE_NUMBER" "$old" || (( $? == 4 )) || exit 1
+# Issue chỉ mang một nhãn trạng thái: gỡ kết quả của lần chạy trước. Gỡ nhãn kích hoạt sau cùng:
+# gate chết giữa chừng thì janitor nhờ nhãn đó mà biết kết quả còn lại là của lần trước.
+# Lỗi API ở nhãn cũ thì vẫn gỡ nhãn kích hoạt, vì finalize không gỡ nó.
+failed=""
+for old in ai:done ai:failed "$LABEL"; do
+  label_remove "$ISSUE_NUMBER" "$old" || (( $? == 4 )) || failed=1
 done
+[[ -z "$failed" ]] || exit 1
 label_add "$ISSUE_NUMBER" ai:running
 out proceed true

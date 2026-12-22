@@ -33,14 +33,14 @@ make_case() {
   make_case 12 approved py 0
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"đã xanh"* ]]
+  [[ "$output" == *"đã xanh"* ]] || return 1
 }
 
 @test "approved + pytest lỗi thu thập (rc 2) thì trượt" {
   make_case 12 approved py 2
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"lỗi thu thập"* ]]
+  [[ "$output" == *"lỗi thu thập"* ]] || return 1
 }
 
 @test "done + test xanh thì đạt" {
@@ -59,7 +59,7 @@ make_case() {
   mkdir -p tests/acceptance/99 && touch tests/acceptance/99/test_a.py
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"thiếu spec/99.md"* ]]
+  [[ "$output" == *"thiếu spec/99.md"* ]] || return 1
 }
 
 @test "status không hợp lệ thì trượt" {
@@ -98,7 +98,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   spec 7 approved 1
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"7: không có file test"* ]]
+  [[ "$output" == *"7: không có file test"* ]] || return 1
 }
 
 @test "_TEMPLATE.md và .gitkeep được bỏ qua, hai bên rỗng thì đạt" {
@@ -115,7 +115,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   : > "spec/$(printf 'x\n::error::y').md"
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"abc"*"không hợp lệ"* ]]
+  [[ "$output" == *"tên không hợp lệ 'abc' (id phải là số)"* ]] || return 1
   [ ! -e "$ARGS_LOG" ]
   run grep -c '^::error::y' <<<"$output"
   [ "$output" = 0 ]
@@ -126,7 +126,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   cp "$BATS_TEST_DIRNAME/fixtures/junit/vitest-import.xml" tests/acceptance/1/.ts.xml
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"(error) không được phép"* ]]
+  [[ "$output" == *"(error) không được phép"* ]] || return 1
 }
 
 @test "AC2 không có test thì trượt" {
@@ -134,7 +134,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   spec 3 approved 1 2
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"3: AC2: không có test"* ]]
+  [[ "$output" == *"3: AC2: không có test"* ]] || return 1
 }
 
 @test "công cụ không tạo XML thì trượt, dù rc 0 hay 1" {
@@ -143,7 +143,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
     touch tests/acceptance/4/.noxml
     run "$SCRIPT"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"4: pytest không tạo báo cáo"* ]]
+    [[ "$output" == *"4: pytest không tạo báo cáo"* ]] || return 1
   done
 }
 
@@ -175,10 +175,10 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   token=$(sed -n 's/^::stop-commands:://p' <<<"$output")
   [ "${#token}" -ge 32 ]
   inside=$(awk -v a="::stop-commands::$token" -v b="::$token::" '$0==a{on=1;next} $0==b{on=0} on' <<<"$output")
-  [[ "$inside" == *"::error::giả"* && "$inside" == *"không xuống dòng"* ]]
+  [[ "$inside" == *"::error::giả"* && "$inside" == *"không xuống dòng"* ]] || return 1
   grep -qx "::$token::" <<<"$output"
   run "$SCRIPT"
-  [[ "$output" != *"$token"* ]]
+  [[ "$output" != *"$token"* ]] || return 1
 }
 
 @test "thư mục XML tạm được xoá khi thoát" {
@@ -194,5 +194,5 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   make_case 9 done py 0
   run /bin/bash "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"mọi id đúng kỳ vọng"* ]]
+  [[ "$output" == *"mọi id đúng kỳ vọng"* ]] || return 1
 }

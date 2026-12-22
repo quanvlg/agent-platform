@@ -121,3 +121,39 @@ GH
   [ "$status" -eq 1 ]
   [ "$(lock_field run_id)" = 999 ]
 }
+
+# seed_raw <metadata>: khoá có metadata tuỳ ý.
+seed_raw() {
+  jq -nc --arg m "$1" '{sha:"clock", message:$m, tree:{sha:"tree0"}}' > "$FAKE_GH_STATE/commits/clock"
+  echo clock > "$FAKE_GH_STATE/refs/locks_ai"
+}
+meta() { jq -nc "{run_id:\"111\", issue:7, mode:\"plan\", started_at:500, ttl:3000} | $1"; }
+
+@test "metadata hỏng hoặc độc: inspect thoát 1, không in metadata, không chạy lệnh" {
+  cd "$BATS_TEST_TMPDIR"
+  evil='errors[$(touch pwned)]'
+  for m in \
+    "$(meta ".started_at=\"$evil\"")" "$(meta ".ttl=\"$evil\"")" "$(meta ".issue=\"$evil\"")" \
+    "$(meta ".run_id=\"$evil\"")" "$(meta ".mode=\"$evil\"")" "$(meta '.mode="deploy"')" \
+    "$(meta '.started_at=-1')" "$(meta '.ttl=1.5')" "$(meta '.ttl=1e300')" "$(meta '.run_id=111')" \
+    "$(meta '.run_id="1\n"')" "$(meta 'del(.ttl)')" 'không phải JSON' '[1]' "$(meta .) $(meta .)"; do
+    seed_raw "$m"
+    run "$AI/lock.sh" inspect
+    [ "$status" -eq 1 ] || { echo "$m"; return 1; }
+    case "$output" in *pwned*|*'"sha"'*) return 1 ;; esac
+    case "$output" in *"Metadata khoá hỏng"*"xoá tay"*) ;; *) echo "$output"; return 1 ;; esac
+  done
+  [ ! -e pwned ]
+}
+
+@test "metadata độc: finalize và janitor không chạy lệnh trong chuỗi, khoá giữ nguyên" {
+  cd "$BATS_TEST_TMPDIR"
+  seed_raw "$(meta '.started_at="errors[$(touch pwned)]" | .ttl="errors[$(touch pwned)]"')"
+  echo in_progress > "$FAKE_GH_STATE/runs/111"
+  RUN_ID=111 ISSUE_NUMBER=7 MODE=plan RESULT=success RUN_URL=u run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  run "$AI/janitor.sh"
+  [ "$status" -eq 1 ]
+  [ ! -e pwned ]
+  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}

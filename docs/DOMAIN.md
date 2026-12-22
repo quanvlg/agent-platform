@@ -77,6 +77,7 @@ Nhãn của issue (`ai:*`):
 - Missing/invalid input: tên người gắn nhãn sai định dạng thì bỏ qua; `RESULT` lạ thì finalize thoát 2 mà không động vào gì.
 - Duplicate request: gắn hai nhãn gần nhau thì một run lấy khoá, run kia báo bận.
 - Concurrent updates: sổ cái thử lại khi gặp 409. Janitor đọc danh sách `ai:running` *trước* khi đọc khoá, và chỉ gắn `ai:failed` nếu chính nó gỡ được `ai:running`.
+- Metadata khoá sai kiểu: `lock.sh inspect` thoát 1 và không in gì; khoá kẹt tới khi Owner xoá tay `refs/locks/ai`.
 - Invalid state transition: `finalize` không giữ khoá (khoá của run khác hoặc không có khoá) thì không xoá, không đổi nhãn, thoát 1. Muốn chạy lại thì gắn lại nhãn.
 - External dependency unavailable: OmniRoute không phản hồi trong 10 giây thì job agent lỗi, finalize gắn `ai:failed` và nhả khoá.
 - Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn sau khi run kết thúc.

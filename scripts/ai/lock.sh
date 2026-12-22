@@ -60,7 +60,21 @@ inspect() {
     [[ "$(api_status)" == 404 ]] && return 4
     return 1
   fi
-  api "repos/$REPO/git/commits/$sha" --jq .message | jq -c --arg sha "$sha" '{sha:$sha} + .'
+  local msg
+  msg="$(api "repos/$REPO/git/commits/$sha" --jq .message)" || return 1
+  # Metadata là dữ liệu không tin cậy: nơi gọi đưa nó vào $(( )), mà bash chạy lệnh nằm
+  # trong chuỗi ở đó. Chỉ trả ra đúng các trường đã kiểm kiểu.
+  if ! jq -ces --arg sha "$sha" '
+    def uint: type == "number" and (tostring | test("\\A[0-9]{1,12}\\z"));
+    if length == 1 and (.[0] | type == "object"
+        and (.run_id | type == "string" and test("\\A[0-9]+\\z"))
+        and (.issue | uint) and (.started_at | uint) and (.ttl | uint)
+        and (.mode == "plan" or .mode == "build"))
+    then .[0] | {sha: $sha, run_id, issue, mode, started_at, ttl}
+    else error("metadata") end' <<<"$msg" 2>/dev/null; then
+    echo "::error::Metadata khoá hỏng (commit $sha). Khoá kẹt tới khi Owner xoá tay: gh api -X DELETE repos/$REPO/git/refs/$LOCK_REF" >&2
+    return 1
+  fi
 }
 
 # delete_if <jq-filter>: xoá khoá nếu metadata thoả điều kiện; 5 nếu không.

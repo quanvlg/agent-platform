@@ -143,12 +143,12 @@ Quy ước chung: `0` thành công, `1` lỗi không lường trước, `2` gọ
 |---|---|---|---|
 | `scripts/ai/lock.sh` *(có sẵn)* | `acquire`, `inspect`, `release`, `release-stale` | 3 bận · 4 không có khoá · 5 khoá của run khác | — |
 | `scripts/ci/acceptance_report.py` | `<spec.md> <junit.xml>...` | 1 không đạt, in từng lý do ra stderr | W006-1 |
-| `scripts/ai/pr.sh` | `ensure <mode> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>` in số PR; env `PR_AUTHOR` là login của bot App | 6 có PR mở khác nội dung hoặc khác tác giả | W007-4 |
+| `scripts/ai/pr.sh` | `ensure <mode> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>` in số PR · `find <mode> <issue> <patch_sha256> <base_sha>` chỉ tìm, in số PR hoặc không in gì; env `PR_AUTHOR` là login của bot App | 6 có PR mở khác nội dung hoặc khác tác giả | W007-4 |
 | `scripts/ai/usage.sh` | `<role> <round> <claude.json>` in dòng JSONL | — | W008-1 |
 | `scripts/ai/reconcile.sh` | `<YYYY-MM>` in run thiếu dòng sổ cái | 3 có dòng thiếu | W008-3 |
 | `scripts/ai/run_model.sh` | `<role> <round> <prompt-file> <workdir> <out-dir>` | 10 `quota` · 11 `timeout` · 12 `model_error` | W009-1 |
 | `scripts/ai/check_patch.sh` | `<mode> <issue> <size> <patch> <repo>` | 7 `patch_forbidden` | W009-3 |
-| `scripts/ai/publish.sh` | đọc env, xem gói | 6, 7, 8 `base_moved`, 9 `ai_disabled` | W009-4, W011-2 |
+| `scripts/ai/publish.sh` | `<mode> <issue> <size> <out-dir> <repo-dir>` in số PR; env ghi ở đầu file | 6, 7, 8 `base_moved`, 9 `ai_disabled` | W009-4, W011-2 |
 | `scripts/ai/verify.sh` | `<mode> <issue> <patch> <repo>` in `pass`, `fail_code` hoặc `fail_infra` | — | W009-5, W010-2 |
 
 ## 8. Chạy model an toàn

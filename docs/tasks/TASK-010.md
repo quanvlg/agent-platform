@@ -112,6 +112,14 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
 - Rollback: tắt nhánh build trong `agent.yml`; `ai:plan` vẫn dùng được.
 
 ## Handoff
+- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+- Báo cáo W010-2 (2026-12-22, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review):
+  - Đã đổi: `scripts/ai/verify.sh` (cả `build` và `plan` của W009-5 bước 3), `tests/ai/verify.bats`
+  - Test đỏ trước khi sửa: mọi test khi chưa có script; sau đó "build py: đúng lệnh của job py", vì `__pycache__` làm script báo nhầm là test bị sửa. Lỗi này lộ khi chạy thật; test chỉ đỏ trên Linux, vì Python của Apple ghi cache ở chỗ khác
+  - Đã chạy: 26 test trên macOS (một ca chỉ dành cho Linux) và Linux; chạy thật với uv, ruff, pyright, pytest trên bản sao `py-sample`: patch đúng → `pass`, lỗi cú pháp → `fail_code`; `bash scripts/check.sh` và ShellCheck 0.11.0 (kết quả trong tin báo Supervisor)
+  - Chưa chạy: npm và Vitest thật; runner ubuntu-24.04
+  - Hợp đồng cho W010-3: chỉ tin kết quả khi script thoát 0, và lấy dòng cuối của stdout. Chạy `check_patch.sh` trước `verify.sh`, vì `verify.sh` không kiểm patch có chạm SPEC hay test hay không. Mỗi lệnh tối đa 180 giây (`VERIFY_TIMEOUT`), cần khớp với timeout của job
+  - Giới hạn: code của AI chạy cùng user với script. Script bỏ biến của Actions, dừng mọi con cháu và kiểm dấu SPEC cùng test, nhưng không chặn được code dùng `sudo` không mật khẩu của runner, sửa `node_modules`, hoặc tự viết báo cáo JUnit từ trong tiến trình test. Chốt cuối vẫn là CI chạy lại trên PR và Owner review
 - Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 - Báo cáo W010-1 (2026-12-22, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review):
   - Đã đổi: `scripts/ai/prepare_build.sh`, `tests/ai/prepare_build.bats`, `ai/prompts/worker.md`, CONTRACTS §7

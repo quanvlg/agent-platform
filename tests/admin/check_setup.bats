@@ -36,11 +36,11 @@ setup() {
   put repos_o_r_environments_ai-publish_secrets \
     '{"total_count":2,"secrets":[{"name":"APP_CLIENT_ID"},{"name":"APP_PRIVATE_KEY"}]}'
   put repos_o_r_environments_ai-agent_secrets \
-    '{"total_count":3,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"}]}'
+    '{"total_count":5,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"},
+      {"name":"OMNIROUTE_HEALTH_URL"},{"name":"OMNIROUTE_BASE_URL"}]}'
   put repos_o_r_actions_secrets '{"total_count":0,"secrets":[]}'
-  put repos_o_r_actions_variables '{"total_count":3,"variables":[
-    {"name":"AI_ENABLED","value":"true"},{"name":"OMNIROUTE_HEALTH_URL","value":"http://noi-bo.invalid:9"},
-    {"name":"OMNIROUTE_BASE_URL","value":"http://noi-bo.invalid:9/v1"}]}'
+  put repos_o_r_actions_variables '{"total_count":2,"variables":[
+    {"name":"AI_ENABLED","value":"true"},{"name":"KHAC","value":"http://noi-bo.invalid:9"}]}'
   put repos_o_r_git_ref_heads_ledger '{"ref":"refs/heads/ledger"}'
   put repos_o_r_rules_branches_main '[{"type":"pull_request"},{"type":"required_status_checks"},
     {"type":"non_fast_forward"},{"type":"deletion"}]'
@@ -88,16 +88,32 @@ only_fail() {
 
 @test "thiếu key OmniRoute của CI" {
   put repos_o_r_environments_ai-agent_secrets \
-    '{"total_count":2,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"}]}'
+    '{"total_count":4,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},
+      {"name":"OMNIROUTE_HEALTH_URL"},{"name":"OMNIROUTE_BASE_URL"}]}'
   check
   only_fail "secret environment:.*ai-agent thiếu OMNIROUTE_CI_KEY"
 }
 
-@test "thiếu biến OMNIROUTE_BASE_URL" {
-  put repos_o_r_actions_variables '{"total_count":2,"variables":[
-    {"name":"AI_ENABLED","value":"true"},{"name":"OMNIROUTE_HEALTH_URL","value":"http://noi-bo.invalid:9"}]}'
+@test "thiếu secret địa chỉ OmniRoute" {
+  put repos_o_r_environments_ai-agent_secrets \
+    '{"total_count":3,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"}]}'
   check
-  only_fail "biến: thiếu OMNIROUTE_BASE_URL"
+  only_fail "secret environment:.*ai-agent thiếu OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL"
+}
+
+@test "địa chỉ OmniRoute còn là biến repo hoặc secret cấp repo: phải xoá, không in giá trị" {
+  for n in OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL; do
+    setup
+    put repos_o_r_actions_variables '{"total_count":2,"variables":[
+      {"name":"AI_ENABLED","value":"true"},{"name":"'"$n"'","value":"http://noi-bo.invalid:9"}]}'
+    check
+    only_fail "biến:.*phải xoá $n" || return 1
+    [[ "$output" != *noi-bo* ]] || return 1
+    setup
+    put repos_o_r_actions_secrets '{"total_count":1,"secrets":[{"name":"'"$n"'"}]}'
+    check
+    only_fail "secret cấp repo:.*$n" || return 1
+  done
 }
 
 @test "environment mở cho mọi nhánh" {
@@ -144,9 +160,9 @@ only_fail() {
 }
 
 @test "thiếu biến" {
-  put repos_o_r_actions_variables '{"total_count":1,"variables":[{"name":"AI_ENABLED","value":"true"}]}'
+  put repos_o_r_actions_variables '{"total_count":1,"variables":[{"name":"KHAC","value":"x"}]}'
   check
-  only_fail "biến:.*OMNIROUTE_HEALTH_URL"
+  only_fail "biến:.*thiếu AI_ENABLED"
 }
 
 @test "thiếu nhánh ledger" {

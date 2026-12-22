@@ -170,3 +170,30 @@ setup() {
   [ "$status" -ne 0 ]
   grep -q "OWNER" "$FAKE_GH_STATE/comments/7"
 }
+
+@test "lỗi API khi đọc quyền: gate lỗi, không khoá, không chạy" {
+  export FAKE_GH_FAIL="GET repos/o/r/collaborators/owner/permission=500"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of proceed)" != "true" ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:plan
+}
+
+@test "SENDER sai định dạng: bỏ qua, không gọi API" {
+  for sender in '' 'a/b' 'a b' '../x' 'x[bot]y' $'a\nb'; do
+    : > "$GITHUB_OUTPUT"
+    SENDER="$sender" run "$AI/gate.sh"
+    [ "$status" -eq 0 ]
+    [ "$(output_of proceed)" = "false" ]
+    [ ! -s "$FAKE_GH_STATE/calls" ]
+  done
+}
+
+@test "lỗi mạng (không có mã HTTP): vẫn in log" {
+  # label_add ai:running gọi api trần, nên set -e còn hiệu lực bên trong api().
+  export FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=net"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  grep -qF "error connecting" <<<"$output"
+}

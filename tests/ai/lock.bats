@@ -157,3 +157,12 @@ meta() { jq -nc "{run_id:\"111\", issue:7, mode:\"plan\", started_at:500, ttl:30
   [ ! -e pwned ]
   [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
 }
+
+@test "inspect gặp 500: thoát 1, không phải 4" {
+  seed_lock 999 3 500 3000
+  for at in "GET repos/o/r/git/ref/locks/ai" "GET repos/o/r/git/commits/clock"; do
+    export FAKE_GH_FAIL="$at=500"
+    run "$AI/lock.sh" inspect
+    [ "$status" -eq 1 ]
+  done
+}

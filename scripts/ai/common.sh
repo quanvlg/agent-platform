@@ -22,7 +22,8 @@ api() {
     echo 200 > "$API_STATUS_FILE"
   else
     local code
-    code="$(grep -oE 'HTTP [0-9]{3}' "$err" | tail -1 | cut -d' ' -f2)"
+    # Lỗi mạng không có mã HTTP: grep thoát 1, không được để set -e dừng trước khi in log.
+    code="$(grep -oE 'HTTP [0-9]{3}' "$err" | tail -1 | cut -d' ' -f2 || true)"
     echo "${code:-000}" > "$API_STATUS_FILE"
     [[ "$code" == 404 ]] || cat "$err" >&2
   fi

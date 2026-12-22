@@ -144,3 +144,22 @@ untouched() {
   untouched
   grep -qF "Không nhả được khoá" <<<"$output"
 }
+
+@test "gắn nhãn kết quả lỗi: giữ ai:running và nhãn cũ để janitor dọn" {
+  printf 'ai:running\nai:failed\n' > "$FAKE_GH_STATE/labels/7"
+  export RESULT=success FAKE_GH_FAIL="POST repos/o/r/issues/7/labels=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:running
+  has_label 7 ai:failed
+}
+
+@test "nhả khoá trước khi đụng nhãn" {
+  export RESULT=success
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  release="$(grep -n '^DELETE repos/o/r/git/refs/locks/ai$' "$FAKE_GH_STATE/calls" | cut -d: -f1)"
+  label="$(grep -nE '^(POST|DELETE) repos/o/r/issues/7/labels' "$FAKE_GH_STATE/calls" | head -n 1 | cut -d: -f1)"
+  [ "$release" -lt "$label" ]
+}

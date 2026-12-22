@@ -153,6 +153,7 @@ commit="$(g rev-parse HEAD)"
 # read_acs của bộ chấm, nên người duyệt thấy đúng các AC được tính. Nội dung nằm trong code span:
 # không mention, không "closes #", không HTML.
 # shellcheck disable=SC2016  # mã Python, không phải biến shell
+# shellcheck disable=SC2016  # dấu ` là chữ thật trong code Python
 table='
 import re, runpy, sys, unicodedata
 

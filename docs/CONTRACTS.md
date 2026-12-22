@@ -150,7 +150,7 @@ Quy ước chung: `0` thành công, `1` lỗi không lường trước, `2` gọ
 | `scripts/ai/prepare_build.sh` | env `ISSUE_NUMBER`, `REPO_DIR` (checkout tại `base_sha`), `OUT`; vòng hai thêm `FEEDBACK_DIFF`, `FEEDBACK_LOG`; ghi `$OUT/prompt.md` | 13 `spec_invalid` | W010-1 |
 | `scripts/ai/run_model.sh` | `<role> <round> <prompt-file> <workdir> <out-dir>` | 10 `quota` · 11 `timeout` · 12 `model_error` | W009-1 |
 | `scripts/ai/check_patch.sh` | `<mode> <issue> <size> <patch> <repo>` | 7 `patch_forbidden` | W009-3 |
-| `scripts/ai/publish.sh` | `<mode> <issue> <size> <out-dir> <repo-dir>` in số PR; env ghi ở đầu file | 6, 7, 8 `base_moved`, 9 `ai_disabled` | W009-4, W011-2 |
+| `scripts/ai/publish.sh` | `<mode> <issue> <size> <out-dir> <repo-dir>` in số PR; env ghi ở đầu file | 6, 7, 8 `base_moved`, 9 `ai_disabled`, 13 `spec_invalid` | W009-4, W011-2 |
 | `scripts/ai/verify.sh` | `<mode> <issue> <patch> <repo>` in `pass`, `fail_code` hoặc `fail_infra` | — | W009-5, W010-2 |
 
 ## 8. Chạy model an toàn

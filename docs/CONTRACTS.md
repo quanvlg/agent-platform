@@ -17,7 +17,7 @@ Các gói được làm song song nên phải theo đúng trang này. Cần đ�
 ## 2. SPEC và test chấp nhận
 
 - Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*.
-- Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`.
+- Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`. Trong mục đó, dòng có checkbox hoặc bắt đầu bằng `AC<số>` mà sai mẫu này thì SPEC không đạt.
 - **Tên test bắt đầu bằng mã AC.** Vitest: `test('AC1: mô tả', ...)`. pytest: `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.
 - **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu sau (Đã thử với Vitest 5.1.1 và pytest, 2026-12-22):
 
@@ -85,6 +85,8 @@ Quyết định:
 | `done` | Mỗi AC có ít nhất một test; tất cả là `pass` |
 
 File XML thiếu, không đọc được hoặc không có test nào thì không đạt.
+
+`acceptance.sh` nạp bộ chấm và mọi SPEC vào bộ nhớ trước khi chạy test đầu tiên, nên test sửa các file đó không đổi được kết quả. **Giới hạn:** báo cáo JUnit do tiến trình test ghi và test chạy cùng user, nên test cố ý vẫn giả được báo cáo, cả ở `verify` lẫn CI. Người duyệt phải đọc file test.
 
 ## 4. Dữ liệu chuyển giữa các job
 

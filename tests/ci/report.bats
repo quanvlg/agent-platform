@@ -251,3 +251,50 @@ lacks() { if grep -qF -- "$1" <<<"$output"; then return 1; fi; }
   run python3 "$SCRIPT" only-spec.md
   [ "$status" -eq 2 ]
 }
+
+# ── dòng gần giống AC trong mục Acceptance criteria ──
+
+@test "dòng có checkbox hoặc bắt đầu bằng AC mà sai mẫu: báo số dòng" {
+  local line
+  for line in '  - [ ] **AC7**: thụt đầu dòng' '* [ ] **AC8**: dấu sao' '- [ ] AC9: không đậm' \
+    '- **AC2**: không có checkbox' 'AC2: chữ thường' '**AC2** đậm' '### AC2' '1. [x] AC2' '- [ ] việc khác' \
+    '-  [ ] **AC2**: thừa dấu cách' '- [] **AC2**: thiếu dấu cách' '- [ ] **ac2**: chữ thường' '> - [ ] **AC2**: trích' \
+    '- [ ] ** AC2**: lệch'; do
+    printf -- '---\nstatus: approved\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: a\n%s\n\n## Khác\n' "$line" > "$T/spec.md"
+    junit a.xml "$(tc 'AC1: a' "$ASSERT")"
+    report "$T/a.xml"
+    rejected '^SPEC dòng 8: ' || { echo "lọt: $line / $output"; return 1; }
+  done
+}
+
+@test "văn xuôi, liên kết, dòng nối và mục khác không bị coi là AC sai mẫu" {
+  printf -- '---\nstatus: approved\n---\n## Failure and edge cases\n- [ ]\n- [ ] (AC1)\nAC1 ở mục khác\n\n## Acceptance criteria\nMỗi tiêu chí như AC1 cần test.\n\n- [ ] **AC1**: a\n  Then xong, xem AC1.\n- [x](http://x)\n- ghi chú [x]\n- ACID không phải AC\n\n## AC → test\n| AC1 | AC1: a |\n- [ ] khác\n' > "$T/spec.md"
+  junit a.xml "$(tc 'AC1: a' "$ASSERT")"
+  report "$T/a.xml"
+  ok
+}
+
+@test "dòng sai mẫu trong SPEC không chèn được lệnh Actions" {
+  printf -- '---\nstatus: approved\n---\n## Acceptance criteria\n- [ ] **AC1**: a\n- [ ] ::error::x\n' > "$T/spec.md"
+  junit a.xml "$(tc 'AC1: a' "$ASSERT")"
+  report "$T/a.xml"
+  rejected '^SPEC dòng 6: '
+  lacks '::error::'
+}
+
+@test "SPEC là '-' thì đọc từ stdin" {
+  spec approved 1
+  junit a.xml "$(tc 'AC1: a' "$ASSERT")"
+  run bash -c 'python3 "$1" - "$2" < "$3"' _ "$SCRIPT" "$T/a.xml" "$T/spec.md"
+  ok
+}
+
+@test "mẫu SPEC trong bootstrap và py-sample không có dòng sai mẫu" {
+  local f
+  for f in "$BATS_TEST_DIRNAME"/../../bootstrap/product/spec/_TEMPLATE.md "$BATS_TEST_DIRNAME"/../fixtures/py-sample/spec/*.md; do
+    cp "$f" "$T/spec.md"
+    junit a.xml "$(tc 'AC1: a' "$ASSERT")"
+    report "$T/a.xml"
+    lacks 'SPEC dòng'
+  done
+}

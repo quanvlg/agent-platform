@@ -516,7 +516,7 @@ build_forbids() {
 }
 
 @test "build: tên gần giống mục cấm vẫn được" {
-  build_good; put src/ai/model.ts; put src/spec/parse.ts; mkpatch
+  build_good; put src/ai/model.ts; put src/spec/parse.ts; put src/scripts/run.ts; mkpatch
   accepted
   build_good; put docs/package.json.md; put src/tsconfig.ts; mkpatch
   accepted
@@ -537,8 +537,8 @@ build_forbids() {
     CLAUDE.local.md AGENTS.override.md
 }
 
-@test "build cấm: scripts/ai và ai ở gốc" {
-  build_forbids scripts/ai/x.sh ai/models.json
+@test "build cấm: scripts và ai ở gốc" {
+  build_forbids scripts/ai/x.sh scripts/db-migrate.ts ai/models.json
 }
 
 @test "build cấm: khai báo thư viện, lockfile, script cài đặt" {

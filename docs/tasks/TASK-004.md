@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-004 |
-| Status | In Progress |
+| Status | Done |
 | Milestone | M0 |
 | Risk | Low |
 | Owner | Human: Quan Dao Minh / AI role: Planner |
@@ -15,7 +15,7 @@
 | AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / Medium |
 | Verification environment | Bash trên macOS |
 | Reviewer | Owner |
-| Issue / PR | [#3](https://github.com/quanvlg/agent-platform/pull/3) |
+| Issue / PR | [#3](https://github.com/quanvlg/agent-platform/pull/3), [#5](https://github.com/quanvlg/agent-platform/pull/5) |
 
 ## Goal
 Loại bỏ mâu thuẫn trong kế hoạch và xác định bằng chứng cần có trước khi chạy model thật.
@@ -43,9 +43,11 @@ Nguy cơ nhầm yêu cầu thiết kế với tính năng đã triển khai. Gi�
 
 ## Handoff
 - Cập nhật `docs/DESIGN_v2.md`, `docs/PROJECT.md`, `README.md`, `PROGRESS.md` và task này. Giữ đường dẫn thiết kế để các tham chiếu cũ vẫn dùng được.
-- AC1 đạt ở Luồng làm việc. AC2 đạt ở Khoá và vòng đời task, Cổng chất lượng và Vận hành và chi phí. AC3 đạt ở Thứ tự triển khai và bảng milestone.
+- AC1 đạt ở Luồng làm việc. AC2 đạt ở Khoá và vòng đời task, Cổng chất lượng và Vận hành và token. AC3 đạt ở Thứ tự triển khai và bảng milestone.
 - macOS, 16/12/2026. Kiểm tra tiến độ đạt 4 task, diff và liên kết nội bộ đạt. Đã rà phạm vi, chỉ thay tài liệu.
 - Không chạy lại test runtime hay CI vì thay đổi chỉ gồm Markdown. Chưa có môi trường GitHub để kiểm chứng M1–M2.
 - 2026-12-22, Claude Code: thêm ADR-006 và ADR-007, sửa DESIGN_v2, DOMAIN, TEST_STRATEGY, DELIVERY_PLAN và trang review cho khớp; thêm `docs/RUNBOOK.md`. Chỉ đổi tài liệu.
 - 2026-12-22, công cụ và tinh gọn: thêm skill `check`, `scripts/check.sh`, `docs/RECOMMENDED.md`; tắt ba plugin nặng trong `.claude/settings.json`; bỏ `docs/SETUP_GUIDE.md` (trùng README) và `templates/TEST_PLAN.md` (trùng mục Verification của task). Script có thử ca lỗi gieo sẵn: báo FAIL và thoát mã 1.
-- Còn R-01 đến R-06. Owner duyệt cỡ task, ngưỡng thử và ngân sách. Tiếp theo thực hiện TASK-002 trên repo thử. Chưa mở PR.
+- Tests run + results: 2026-12-22, macOS. `bash scripts/check.sh` đạt (tiến độ, khoảng trắng, 56 test Bats); liên kết nội bộ không hỏng; Mermaid trong DELIVERY_PLAN và ARCHITECTURE đọc được. Lint chạy trong CI.
+- 2026-12-22, review do Claude Code (`claude-opus-5-6`) làm. Không độc lập hoàn toàn vì cùng phiên đã sửa một phần tài liệu; Owner duyệt cuối. Phát hiện và đã sửa: thiếu quy định nơi chạy test của Boss (nay chỉ ở `verify`), ADR-003 và ADR-004 còn ghi chờ duyệt, số liệu cũ.
+- Owner duyệt ADR-003, ADR-004, ADR-007 và chuyển Done ngày 2026-12-22. Ngưỡng của đợt thử 10 issue sẽ duyệt trước khi bắt đầu TASK-012. Tiếp theo: TASK-002.

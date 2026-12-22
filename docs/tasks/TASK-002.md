@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-002 |
-| Status | Blocked |
+| Status | Ready |
 | Milestone | M1 |
 | Risk | Medium |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
@@ -70,7 +70,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 ## Handoff
 
-**Điều kiện tiếp tục** · M0 được duyệt, Owner chọn repo thử, chốt R-01 và cấu hình GitHub theo README GĐ1.
+**Điều kiện tiếp tục** · Đã đủ: M0 Done, repo thử và R-01 đã chốt, dùng npm. Bước đổi sang npm làm được ngay; bước ruleset cần Owner.
 
 - 2026-12-17: PR #1 ban đầu đỏ vì zizmor online không truy cập được `__GH_OWNER__` trong file mẫu. Sửa bằng cách sinh mẫu rồi quét, ghim zizmor 1.33.1. Ba bước setup trong `product-ci.yml` bỏ qua rule `self-repository` vì cú pháp `$/` chưa kiểm chứng. `ci-gate` của PR #1 và #2 xanh.
 - 2026-12-17, bypass (R-01): tách ruleset sản phẩm thành `ruleset.json` (PR và CI, không ai bypass) và `ruleset-review.json` (lượt duyệt, admin bypass qua PR). `apply_ruleset.sh` áp cả hai. Thêm `tests/admin/ruleset.bats`, 6 test: 2 đỏ trước khi sửa, sau đó 6/6 đạt với `gh` giả. Chưa áp lên GitHub. Khi thử AC2, dùng PR do App mở hoặc xác nhận GitHub yêu cầu bấm bypass.
@@ -82,5 +82,5 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 - Bug hunt: không bắt buộc (Medium, khuyến nghị); chưa chạy.
 - Assumptions / [TBD] còn mở: tên check của reusable job là `ci / ci-gate` (ruleset dựa vào tên này); actionlint trong CI chạy qua Docker.
 - Remaining risks: phiên bản trong `.tool-versions` mẫu (node 26.14.0, pnpm 12.26.0, python 3.14.10, uv 0.13.13) lấy từ registry ngày 2026-12-08; repo sản phẩm thật có thể cần khác.
-- Next action: Owner làm "Cài đặt" GĐ1 trong `README.md`.
-- Human decision required: R-01 (ruleset).
+- Next action: agent nhận task và làm bước 1 trong DELIVERY_PLAN §8 (đổi mẫu sang npm).
+- Human decision required: không còn. R-01 đã chốt ngày 2026-12-17.

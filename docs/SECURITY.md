@@ -23,7 +23,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 
 - Data types: mã nguồn, issue, log CI, sổ cái chi phí. Tất cả đều công khai vì repo public. Không xử lý dữ liệu cá nhân.
 - Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao).
-- Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận ở TASK-001. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
+- Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận trước TASK-009. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
 
 ## Threat register
 

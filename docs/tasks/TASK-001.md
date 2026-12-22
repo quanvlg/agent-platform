@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-001 |
-| Status | In Progress |
+| Status | Done |
 | Milestone | M0 |
 | Risk | Low |
 | Owner | Human: Quan Dao Minh / AI role: Planner |
@@ -37,7 +37,7 @@ Biến repo mẫu thành repo của một dự án cụ thể: chốt scope, sta
 
 ## Acceptance criteria
 - [x] `docs/PROJECT.md` có Identity, Scope In/Out và MVP. Owner xác nhận `quanvlg` ngày 2026-12-16.
-- [x] `docs/ARCHITECTURE.md`: có stack, ADR-001 được Owner duyệt. (ADR-001 được duyệt ngày 2026-12-08 theo bảng Architecture decisions. Riêng ADR-003 phần chi tiết và ADR-004 chờ Owner duyệt.)
+- [x] `docs/ARCHITECTURE.md`: có stack, ADR-001 được Owner duyệt. (ADR-001 được duyệt ngày 2026-12-08 theo bảng Architecture decisions. ADR-003 phần chi tiết và ADR-004 được duyệt ngày 2026-12-22.)
 - [x] `docs/SECURITY.md`: đã điền Scope and classification.
 - [x] `CLAUDE.md` §2: lệnh nào áp dụng thì đã điền và đã xác minh; lệnh nào không áp dụng thì ghi `N/A`.
 - [x] `.github/workflows/ci.yml`: job `quality` chạy lệnh thật, không còn placeholder.
@@ -64,6 +64,10 @@ Biến repo mẫu thành repo của một dự án cụ thể: chốt scope, sta
 - Rollback: revert PR.
 
 ## Handoff
+
+### Đóng task ngày 2026-12-22
+
+Owner duyệt ADR-003, ADR-004 và chuyển task sang Done. Còn mở, đều chờ Owner: URL kiểm tra OmniRoute (cần cho TASK-003), điều khoản dùng model và dữ liệu cá nhân (`docs/SECURITY.md`, cần trước TASK-009).
 
 ### Rà tiến độ và môi trường ngày 2026-12-17
 

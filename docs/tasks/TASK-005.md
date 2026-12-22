@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-005 |
-| Status | In Progress |
+| Status | Done |
 | Milestone | M0 |
 | Risk | Low |
 | Owner | Human: Quan Dao Minh / AI role: Implementer |
@@ -42,4 +42,5 @@ Trang phản ánh thời điểm rà soát. Kiểm tra ngày và SHA khi cập n
 - macOS, Node 26.13.0. Kiểm tra script bằng Node với DOM giả lập đạt 18/18 lựa chọn, đủ 8 mốc. HTTP local trả 200. `bash scripts/check-progress.sh` đạt 5 task. `git diff --check` đạt.
 - 2026-12-17, Chrome headless trên macOS: 9 nút ở hai chế độ đạt 18/18, không có lỗi console, không tải tài nguyên ngoài, không tràn ngang ở bề rộng 390px. Bản in A4 4 trang đủ nội dung, 5 mục duyệt đều mở. Trang 2 và 3 còn khoảng trắng lớn, chỉ ảnh hưởng thẩm mỹ.
 - Ngày 2026-12-16 chưa kiểm trực quan vì không kết nối được dịch vụ điều khiển trình duyệt. Không chạy lại CI của platform vì chỉ bổ sung tài liệu tĩnh.
-- Owner xem trang local và rà quyết định tại mục Cần duyệt. Không có thao tác ghi hay phê duyệt trên trang.
+- Tests run + results: 2026-12-22, Chromium headless trên macOS: 18/18 lựa chọn đúng, không tràn ngang ở 1280px và 500px, không tải tài nguyên ngoài, bản in 4 trang đủ nội dung. Chưa thử lại ở 390px.
+- Owner duyệt và chuyển Done ngày 2026-12-22, đồng ý xoá trang vì lặp lại tài liệu thiết kế. Bản cuối của `docs/review/index.html` ở commit `edb9c3c`.

@@ -4,7 +4,7 @@
 
 **Mục tiêu MVP** là đưa một issue nhỏ đến PR được Owner duyệt với ít thời gian xử lý thủ công hơn. Mỗi repo sản phẩm chỉ chạy một tác vụ AI tại một thời điểm. Owner duyệt cả SPEC lẫn PR code.
 
-**Hiện trạng** tại `6ae8db8` có mã M1 và M2. [Workflow](../.github/workflows/agent.yml#L134-L174) tạo patch rỗng và chưa mở PR. M1 và M2 còn thiếu bằng chứng trên GitHub. Xem [bảng tiến độ](../PROGRESS.md) và [kiến trúc hiện tại](ARCHITECTURE.md).
+**Hiện trạng** tại `edb9c3c` có mã M1 và M2. [Workflow](../.github/workflows/agent.yml#L134-L174) tạo patch rỗng và chưa mở PR. M1 và M2 còn thiếu bằng chứng trên GitHub. Xem [bảng tiến độ](../PROGRESS.md) và [kiến trúc hiện tại](ARCHITECTURE.md).
 
 Các phần dưới là yêu cầu triển khai. Mọi thay đổi rủi ro cao vẫn cần SPEC, kế hoạch test, Owner duyệt và review độc lập theo [QUALITY_GATES](../QUALITY_GATES.md).
 
@@ -28,7 +28,7 @@ Orca và LangGraph được để sau, kèm tín hiệu đo được cho biết 
 | 5 | Ba vùng tin cậy: `agent` / `verify` / `publish`, mỗi vùng một máy ảo | Code của agent không bao giờ chạy trên máy có key hoặc có quyền ghi |
 | 6 | Claude không có shell. Cấu hình Claude lấy từ `main` và nằm ngoài workspace. Không đọc `.claude/`, `.mcp.json` hay hook của project | Hook trong workspace chính là một đường lấy shell |
 | 7 | Runner `ubuntu-24.04` cố định; composite action `setup` dùng chung; file `.tool-versions` | Agent, verify và CI chạy cùng môi trường |
-| 8 | App dùng Contents, Pull requests và Issues theo job. Quyền Actions đọc cho janitor chờ Owner duyệt (TASK-003). `publish` kiểm danh sách đường dẫn được phép sửa. CODEOWNERS bảo vệ các đường dẫn nhạy cảm | Quyền App chỉ chặn được `.github/workflows/`; phần còn lại phải chặn bằng allowlist và review |
+| 8 | App dùng Contents, Pull requests và Issues theo job. Janitor có thêm quyền đọc Actions (ADR-003). `publish` kiểm danh sách đường dẫn được phép sửa. CODEOWNERS bảo vệ các đường dẫn nhạy cảm | Quyền App chỉ chặn được `.github/workflows/`; phần còn lại phải chặn bằng allowlist và review |
 | 9 | Action bên thứ ba pin theo SHA, Dependabot cập nhật. `permissions: {}` ở top-level. zizmor kiểm workflow | Tránh tag bị trỏ sang code khác, tránh template injection |
 | 10 | SPEC là cổng do người duyệt. Test chấp nhận được khoá khi build. MVP kiểm độ phủ dòng thay đổi. Mutation thuộc M6 | Chặn test tự xác nhận, là lỗi chất lượng phổ biến nhất của code do AI viết |
 | 11 | Không đặt trần tiền: OmniRoute miễn phí, gói thuê bao của model đã có giới hạn. Mỗi task giới hạn số vòng và thời gian, đo token từng lần gọi. Có công tắc tắt `AI_ENABLED`. Đối soát mọi run đã lấy khoá với sổ cái | Tiết kiệm token và có số liệu để ra quyết định |
@@ -49,7 +49,7 @@ Chọn model theo vai tại một nơi khi tích hợp M3. Ghi model thực tế
 ## Luồng làm việc
 
 1. **Gate** kiểm tra quyền, tác giả, nhãn và công tắc. Chốt nội dung issue theo sự kiện, hash, SHA gốc của sản phẩm và SHA platform. Chỉ bắt đầu xử lý khi đã lấy khoá.
-2. **Plan** tạo SPEC và test cho đúng issue. Mỗi AC có ID test, đường dẫn và kết quả mong đợi. Script kiểm test: đủ test cho từng AC, đỏ đúng lý do trên mã gốc. Đạt mới mở PR SPEC để Owner duyệt bảng AC; Owner chỉ cần đọc mã test khi task thuộc quy trình High. Không đạt thì kết thúc run, không gọi thêm model. Chỉ bản đã merge vào `main` mới được dùng để build.
+2. **Plan** tạo SPEC và test cho đúng issue. Mỗi AC có ID test, đường dẫn và kết quả mong đợi. Test do Boss viết là code do model sinh ra, nên chỉ chạy ở job `verify`, không chạy ở `agent` hay `publish`. Tại đó script kiểm: đủ test cho từng AC, đỏ đúng lý do trên mã gốc. Đạt mới mở PR SPEC để Owner duyệt bảng AC; Owner chỉ cần đọc mã test khi task thuộc quy trình High. Không đạt thì kết thúc run, không gọi thêm model. Chỉ bản đã merge vào `main` mới được dùng để build.
 3. **Build** nhận SPEC `approved` đúng issue và đúng kích thước. Worker chỉ sửa code và test bổ sung. Tối đa hai vòng agent → verify. Chỉ thử lại lỗi có thể sửa bằng code. Lỗi hạ tầng hoặc hết lượt của gói thuê bao kết thúc run.
 4. **Verify** áp patch lên SHA đã chốt. Kiểm tra test của SPEC đích theo kỳ vọng `done` trên bản tạm, giữ nguyên kỳ vọng các SPEC khác. Chạy lint, typecheck và test. Ghi nhận SHA gốc và nội dung patch đã qua kiểm tra.
 5. **Publish** đối chiếu lại SHA, patch và phạm vi. Nếu nhánh gốc đã đổi, dừng để kiểm lại. Chỉ logic cố định của platform được đổi đúng trường `status` của SPEC đích từ `approved` sang `done` trong PR code. So sánh phần còn lại với bản đã duyệt, kể cả test. CI chạy lại trên PR. Trạng thái trên `main` chỉ đổi khi Owner merge.
@@ -73,7 +73,7 @@ Mỗi thay đổi phải phục vụ AC hoặc test hồi quy cụ thể. Review
 | Job | Có gì | Không có gì | Chạy code của agent? |
 | --- | --- | --- | --- |
 | `agent` | Key OmniRoute, tailnet, repo checkout với `persist-credentials: false` | Token ghi GitHub, shell cho Claude | Không |
-| `verify` | Repo + patch, deps cài từ lockfile | Secret, tailnet, quyền ghi (`contents: read`) | Có |
+| `verify` | Repo + patch, deps cài từ lockfile | Secret, tailnet, quyền ghi (`contents: read`) | Có, gồm cả test của Boss |
 | `publish` | App token | Code của agent dưới dạng thực thi | Không; patch chỉ là dữ liệu |
 
 ### Chạy Claude an toàn
@@ -188,7 +188,7 @@ Mẫu số bằng 0 hoặc thiếu mốc so sánh thì ghi chưa đủ dữ li�
 
 1. **M1 · Nền.** Chọn repo sản phẩm thử. Chạy 5 PR, kiểm ruleset, chốt cách Owner gửi sửa đổi (R-01) và kiểm CI platform trên main theo [TASK-002](tasks/TASK-002.md).
 2. **M2 · Vận hành.** Chạy 8 kịch bản, xác minh 3 giả định trên GitHub, review độc lập và bug hunt theo [TASK-003](tasks/TASK-003.md). Lưu URL run, kết quả và lỗi còn mở.
-3. **M2.5 · Trước tích hợp model.** Chứng minh hợp đồng test trên TypeScript và Python, chạy thử chuyển trạng thái bằng patch mẫu, phục hồi khi chạy lại, đối soát sổ cái và ghi token. Dừng nếu còn lỗi chặn. Duyệt chi tiết ADR-003 và ADR-004 trước khi áp dụng.
+3. **M2.5 · Trước tích hợp model.** Chứng minh hợp đồng test trên TypeScript và Python, chạy thử chuyển trạng thái bằng patch mẫu, phục hồi khi chạy lại, đối soát sổ cái và ghi token. Dừng nếu còn lỗi chặn. ADR-003 và ADR-004 đã được duyệt ngày 22/12/2026.
 4. **M3 · Plan.** Kiểm cách ly trước khi cấp quyền cần thiết theo quy trình. Owner duyệt 3–5 SPEC thật có bằng chứng cho từng AC. Thử tình huống đầu vào không hợp lệ trước khi mở PR thật.
 5. **M4 · Build S.** Chạy tối đa hai vòng, chưa bật `run_checks`. Qua các kịch bản MVP bên dưới, đánh giá 10 issue và ghi quyết định tiếp tục, sửa hoặc dừng.
 6. **M5 · Phản hồi nhanh, tuỳ chọn.** Nếu xanh vòng đầu ≥ 60%, ghi bằng chứng và quyết định bỏ qua của Owner. Nếu thấp hơn, phân loại nguyên nhân. Chỉ thử `run_checks` khi lỗi có thể được phát hiện sớm và đã kiểm cách ly. So sánh trên cùng bộ việc, chỉ giữ khi cải thiện mà không tăng token mỗi PR. Nếu không phù hợp, ghi lý do và quyết định Owner.

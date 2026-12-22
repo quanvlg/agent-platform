@@ -2,9 +2,9 @@
 
 ## Status
 
-- Status: Draft. Mã GĐ1–GĐ2 nằm trong PR #1 và #2 của platform, `ci-gate` của hai PR xanh ngày 2026-12-17. Workflow dùng chung **chưa chạy trên repo sản phẩm**.
-- Kiểm tra local ngày 2026-12-16 đạt ShellCheck và 50/50 test Bats. Lần kiểm tra ngày 2026-12-13 gồm shellcheck, actionlint 1.7.12, zizmor 1.16.3, bats 1.13.0 với `gh` giả (`tests/ai/fixtures/gh`). Hành vi thật của GitHub API chưa kiểm.
-- Repository baseline: GĐ1 tại `01ff4f0`, GĐ2 tại `6ae8db8`.
+- Status: Draft. Mã GĐ1–GĐ2 đã vào `main` của platform (PR #1, #2, #5) và `ci-gate` xanh. Workflow dùng chung **chưa chạy trên repo sản phẩm**.
+- Kiểm tra ngày 2026-12-22: 56/56 test Bats đạt với `gh` giả (`tests/ai/fixtures/gh`). ShellCheck, actionlint và zizmor chạy trong CI. Hành vi thật của GitHub API chưa kiểm.
+- Repository baseline: `edb9c3c`.
 
 Mục nào chưa kiểm trên GitHub thì ghi rõ `Assumption`.
 
@@ -98,11 +98,11 @@ sequenceDiagram
 |---|---|---|---|---|
 | ADR-001 | Script bằng bash + `gh` + `jq`, test bằng bats với `gh` giả | Python, JS action | Không cần cài thêm gì trên runner; logic chủ yếu là gọi API | 2026-12-08, Owner (duyệt phương án) |
 | ADR-002 | Repo `agent-platform` riêng; repo sản phẩm gọi reusable workflow pin theo SHA, và đối chiếu SHA qua OIDC `job_workflow_sha` | Đặt mọi thứ trong repo sản phẩm | Agent không thể sửa script hay cấu hình của chính nó; một platform dùng được cho nhiều repo | 2026-12-08, Owner |
-| ADR-003 | Khoá là ref `refs/locks/ai`; metadata nằm trong message của một commit không có parent | `concurrency:` của Actions; ref trỏ thẳng tới blob | `concurrency:` âm thầm huỷ run đang chờ. Không chắc API cho ref trỏ tới blob, còn commit thì chắc chắn được | 2026-12-08 Owner duyệt khoá bằng ref; chi tiết commit: 2026-12-13, chờ Owner duyệt |
-| ADR-004 | Test chấp nhận được kiểm theo `status:` của SPEC (`approved` phải đỏ, `done` phải xanh) | Bỏ qua test chấp nhận ở PR spec | PR spec mang test đỏ mà vẫn phải qua được `ci-gate`; và chặn test xanh sẵn (không kiểm được gì) | 2026-12-13, chờ Owner duyệt |
+| ADR-003 | Khoá là ref `refs/locks/ai`; metadata nằm trong message của một commit không có parent | `concurrency:` của Actions; ref trỏ thẳng tới blob | `concurrency:` âm thầm huỷ run đang chờ. Không chắc API cho ref trỏ tới blob, còn commit thì chắc chắn được | 2026-12-08 Owner duyệt khoá bằng ref; chi tiết commit và quyền đọc Actions của janitor: 2026-12-22, Owner |
+| ADR-004 | Test chấp nhận được kiểm theo `status:` của SPEC (`approved` phải đỏ, `done` phải xanh) | Bỏ qua test chấp nhận ở PR spec | PR spec mang test đỏ mà vẫn phải qua được `ci-gate`; và chặn test xanh sẵn (không kiểm được gì) | 2026-12-22, Owner |
 | ADR-005 | Secret nằm trong environment của repo sản phẩm; job reusable khai báo `environment:` để đọc, caller không truyền secret | `secrets: inherit`; truyền từng secret | Mỗi vùng tin cậy chỉ thấy secret của mình; job `verify` không có environment nên không có secret | 2026-12-08, Owner |
 | ADR-006 | Giữ v2.1 trên GitHub Actions làm kiến trúc duy nhất | Daemon Worker trên máy Mac, tách user giữ khoá và user chạy code (nhánh local `archive/mac-worker-design`) | v2.1 đã có mã và test. Mỗi vùng tin cậy là một máy ảo riêng, nên cách ly mạnh hơn hai user trên cùng máy và không cần `sudo`, daemon hay máy luôn bật. Đổi lại: phụ thuộc GitHub Actions và phải nối OmniRoute qua tailnet | 2026-12-22, Owner giao chọn bản tốt hơn |
-| ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner duyệt hướng; việc tắt critic là cách áp dụng, chờ Owner xác nhận |
+| ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner, gồm việc tắt critic |
 
 Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có sẵn trong v2.1: CI chỉ chạy test còn phạm vi patch kiểm ở `publish`; kết quả CI đọc từ check bắt buộc; bước cài dependency và giới hạn thời gian mỗi job. Hai quyết định không còn áp dụng: spec dạng JSON (v2.1 dùng `spec/<id>.md` có `status:`) và `typescript` để kiểm kiểu (platform viết bằng Bash).
 

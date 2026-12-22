@@ -170,3 +170,33 @@ GH
   [ "$status" -eq 0 ]
   [ "$(cat "$F")" = '{"run_id":"9001"}' ]
 }
+
+@test "file theo .ts của dòng, thiếu .ts thì theo now" {
+  run "$AI/ledger.sh" '{"run_id":"a","ts":1793491200}'   # 2026-11-01
+  [ "$status" -eq 0 ]
+  [ -f "$FAKE_GH_STATE/files/ledger/ledger/2026-11.jsonl" ]
+  [ ! -f "$F" ]
+  run "$AI/ledger.sh" '{"run_id":"b"}'
+  [ "$status" -eq 0 ]
+  [ -f "$F" ]
+}
+
+@test ".ts không phải số nguyên: thoát 2, không gọi API" {
+  for ts in '"1796083200"' 1.5 null -1 1e20 '{}'; do
+    run "$AI/ledger.sh" "{\"run_id\":\"a\",\"ts\":$ts}"
+    [ "$status" -eq 2 ]
+  done
+  [ ! -f "$FAKE_GH_STATE/calls" ]
+}
+
+@test "sổ cũ khoảng 300 KB: ghi thêm được, giữ nguyên dòng cũ" {
+  mkdir -p "$(dirname "$F")"
+  awk 'BEGIN { p = sprintf("%280s", ""); gsub(/ /, "x", p); for (i = 1; i <= 1000; i++) printf "{\"run_id\":\"old%d\",\"p\":\"%s\"}\n", i, p }' > "$F"
+  [ "$(wc -c < "$F")" -gt 290000 ]
+  cp "$F" "$BATS_TEST_TMPDIR/before"
+  run "$AI/ledger.sh" '{"run_id":"new"}'
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$F" | tr -d ' ')" = 1001 ]
+  head -n 1000 "$F" | cmp - "$BATS_TEST_TMPDIR/before"
+  [ "$(tail -n 1 "$F")" = '{"run_id":"new"}' ]
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Bước cuối của agent.yml (chạy với if: always()): nhả khoá, gắn nhãn kết quả, ghi sổ cái.
-# Nhả khoá trước tiên, để lỗi ở các bước sau không làm kẹt hàng đợi.
+# Nhả khoá trước tiên, để lỗi ở các bước sau không làm kẹt hàng đợi. Chỉ đổi nhãn khi
+# khoá là của RUN_ID; nếu không thì thoát 1.
 # Thoát 0 nếu khoá và nhãn đều xử lý xong; 1 nếu có bước lỗi; 2 nếu RESULT không hợp lệ.
 # Lỗi ghi sổ cái chỉ cảnh báo, không làm hỏng task.
 #
@@ -19,16 +20,33 @@ esac
 
 errors=0
 duration=null
-info="$("$AI_DIR/lock.sh" inspect)" || info=""
-if [[ -n "$info" && "$(jq -r .run_id <<<"$info")" == "$RUN_ID" ]]; then
-  duration=$(( $(now) - $(jq -r .started_at <<<"$info") ))
-fi
-
-if ! "$AI_DIR/lock.sh" release "$RUN_ID"; then
-  echo "::error::Không nhả được khoá; janitor sẽ dọn khi quá hạn" >&2
+owned=""
+locked_rc=0
+info="$("$AI_DIR/lock.sh" inspect)" || locked_rc=$?
+if (( locked_rc == 0 )); then
+  if [[ "$(jq -r .run_id <<<"$info")" == "$RUN_ID" ]]; then
+    owned=1
+    duration=$(( $(now) - $(jq -r .started_at <<<"$info") ))
+  fi
+elif (( locked_rc != 4 )); then
+  echo "::error::Không đọc được khoá (lock.sh inspect thoát $locked_rc)" >&2
   errors=$((errors + 1))
 fi
 
+# Không đọc được khoá không có nghĩa là không có khoá: vẫn thử nhả. release chỉ xoá
+# khoá của RUN_ID và in "released" khi đã xoá.
+if [[ -n "$owned" ]] || (( locked_rc != 0 && locked_rc != 4 )); then
+  if released="$("$AI_DIR/lock.sh" release "$RUN_ID")"; then
+    [[ "$released" != released ]] || owned=1
+  else
+    echo "::error::Không nhả được khoá; janitor sẽ dọn" >&2
+    errors=$((errors + 1))
+  fi
+fi
+
+# Chỉ đổi nhãn và comment khi khoá là của run này. Run khác (hoặc "Re-run failed jobs")
+# không được ghi đè trạng thái của task đang chạy.
+update_issue() {
 rc=0
 label_remove "$ISSUE_NUMBER" ai:running || rc=$?
 if (( rc != 0 && rc != 4 )); then errors=$((errors + 1)); fi
@@ -47,6 +65,14 @@ if [[ "$final" == ai:failed ]]; then
     "$MODE" "${REASON:-không rõ}" "$RUN_URL")" || errors=$((errors + 1))
 else
   comment "$ISSUE_NUMBER" "AI đã xong ($MODE). Run: $RUN_URL" || errors=$((errors + 1))
+fi
+}
+
+if [[ -n "$owned" ]]; then
+  update_issue
+else
+  echo "::error::Run $RUN_ID không giữ khoá, không đổi nhãn issue #$ISSUE_NUMBER. Muốn chạy lại thì gắn lại nhãn." >&2
+  errors=$((errors + 1))
 fi
 
 line="$(jq -nc \

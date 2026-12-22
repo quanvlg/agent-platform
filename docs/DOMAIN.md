@@ -40,9 +40,10 @@ Không tự suy ra database schema từ bảng khái niệm này.
 | BR-002 | `AI_ENABLED` phải là `true` | — | Khác `true`: bỏ qua, không khoá | gate.bats "AI_ENABLED" |
 | BR-003 | Người gắn nhãn phải có quyền write, maintain hoặc admin | — | Quyền read/none: bỏ qua, không comment | gate.bats "quyền read" |
 | BR-004 | Chỉ nhận issue do OWNER viết | Qua BR-001..003 | Từ chối kèm comment, gỡ nhãn | gate.bats "không do OWNER" |
-| BR-005 | Mỗi lúc chỉ một task giữ khoá | — | Task thứ hai: comment "đang bận", gỡ nhãn kích hoạt | lock.bats, gate.bats "đang bận" |
+| BR-005 | Mỗi lúc chỉ một task giữ khoá | — | Task thứ hai: comment "đang bận", gỡ nhãn kích hoạt. 422 mà không đọc được khoá là lỗi, không phải bận; lỗi khác nhưng khoá mang run_id của mình là đã lấy | lock.bats, gate.bats "đang bận" |
 | BR-006 | Chỉ run giữ khoá được nhả khoá | — | Run khác: thoát 5, không xoá | lock.bats "release bởi run khác" |
 | BR-007 | Khoá đã lấy thì luôn được nhả: `finalize` nhả trước khi làm việc khác | `locked=true` | Nhãn hay sổ cái lỗi vẫn không giữ khoá | finalize.bats "gắn nhãn lỗi" |
+| BR-012 | Chỉ run giữ khoá được đổi nhãn kết quả; job không được chạy lại lẻ | "Re-run failed jobs" giữ output cũ của gate | agent, verify, publish dừng đỏ khi `run_attempt` khác attempt của gate; `finalize` không giữ khoá thì không đụng nhãn, thoát 1 | workflow.bats, finalize.bats "không có khoá" |
 | BR-008 | Janitor chỉ dọn khoá của run đã kết thúc hoặc không còn | Run `completed` hoặc API trả 404 | Xoá ref, issue → `ai:failed`. Quá `started_at + ttl` mà run còn chạy hoặc không hỏi được: giữ khoá, báo `::error::`, thoát 1 | janitor.bats |
 | BR-009 | Body issue được chốt hash lúc gắn nhãn | Qua gate | Output `body_sha256`; các bước sau chỉ dùng bản này | gate.bats "đường chính" |
 | BR-010 | Lỗi sổ cái không làm hỏng task | — | Chỉ cảnh báo | finalize.bats "sổ cái lỗi" |
@@ -69,14 +70,15 @@ Nhãn của issue (`ai:*`):
 |---|---|---|---|---|
 | TTL khoá | hai vòng agent + verify: 5 + 2 × (15 + 10) + 5 + 5 = 65 phút, + 10 phút dư | giây (4500) | — | Đổi timeout job thì phải đổi `LOCK_TTL_SECONDS` trong `agent.yml` |
 | Quá hạn | `now > started_at + ttl` | giây epoch | — | Đúng bằng hạn thì chưa quá hạn |
-| duration_s | `now − started_at` lúc finalize | giây | — | `null` nếu khoá không thuộc run này |
+| duration_s | `now − started_at` lúc finalize | giây | — | `null` nếu khoá không thuộc run này hoặc không đọc được |
 
 ## Edge cases
 
 - Missing/invalid input: tên người gắn nhãn sai định dạng thì bỏ qua; `RESULT` lạ thì finalize thoát 2 mà không động vào gì.
 - Duplicate request: gắn hai nhãn gần nhau thì một run lấy khoá, run kia báo bận.
 - Concurrent updates: sổ cái thử lại khi gặp 409. Janitor đọc danh sách `ai:running` *trước* khi đọc khoá, và chỉ gắn `ai:failed` nếu chính nó gỡ được `ai:running`.
-- Invalid state transition: `finalize` gặp khoá của run khác thì không xoá, thoát 1.
+- Metadata khoá sai kiểu: `lock.sh inspect` thoát 1 và không in gì; khoá kẹt tới khi Owner xoá tay `refs/locks/ai`.
+- Invalid state transition: `finalize` không giữ khoá (khoá của run khác hoặc không có khoá) thì không xoá, không đổi nhãn, thoát 1. Muốn chạy lại thì gắn lại nhãn.
 - External dependency unavailable: OmniRoute không phản hồi trong 10 giây thì job agent lỗi, finalize gắn `ai:failed` và nhả khoá.
 - Partial completion/recovery: gate lỗi sau khi đã khoá thì vẫn ghi `locked=true`, finalize nhả khoá; nếu không, janitor dọn sau khi run kết thúc.
 

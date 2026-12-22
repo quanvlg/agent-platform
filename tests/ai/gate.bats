@@ -5,7 +5,7 @@ load helper
 
 setup() {
   setup_fake_github
-  export NOW=1000 RUN_ID=111 LOCK_TTL_SECONDS=3000
+  export NOW=1000 RUN_ID=111 RUN_ATTEMPT=1 LOCK_TTL_SECONDS=3000
   export AI_ENABLED=true LABEL=ai:plan SENDER=owner ISSUE_NUMBER=7
   export ISSUE_AUTHOR_ASSOCIATION=OWNER ISSUE_BODY="hello"
   export GITHUB_OUTPUT="$BATS_TEST_TMPDIR/out"
@@ -20,6 +20,7 @@ setup() {
   [ "$(output_of proceed)" = "true" ]
   [ "$(output_of locked)" = "true" ]
   [ "$(output_of mode)" = "plan" ]
+  [ "$(output_of attempt)" = "1" ]
   # sha256 của chuỗi "hello"
   [ "$(output_of body_sha256)" = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" ]
   [ "$(lock_field run_id)" = "111" ]

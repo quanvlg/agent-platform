@@ -44,9 +44,11 @@ CI chỉ chấp nhận test đỏ do assertion dự kiến, và mỗi AC trong S
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W006-1 | Bộ đọc báo cáo JUnit | Vừa | TASK-003, TASK-014 | Xong |
-| W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Xong |
-| W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Xong |
+| W006-1 | Bộ đọc báo cáo JUnit | Vừa | TASK-003, TASK-014 | Xong · #15 (main) |
+| W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Xong · #17, #27 (main). Bản chống sửa bộ chấm #46 mới ở testing |
+| W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Xong · #19 (main) |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W006-1 và W006-3 làm song song được, và song song với TASK-007.
 
@@ -98,12 +100,12 @@ W006-1 và W006-3 làm song song được, và song song với TASK-007.
 - Rollback: repo sản phẩm trả SHA platform về bản trước.
 
 ## Handoff
-- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+- Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 
 - Báo cáo W006-1 đến W006-3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review): PR #15, #17, #19.
   - `tests/ci` 50/50. Vitest 5.1.1 thật: 4 ca `approved`/`done` × xanh/đỏ đúng; import hỏng và AC thiếu test đều trượt.
   - Quyết định: không tính test nằm trong `describe`; khi `done` không chặn test thừa đã pass.
-  - Chưa chạy: PR thử trên repo thử (chờ W002-5).
+  - PR thử trên repo thử: đã chạy sau W002-5, xem bảng đối chiếu AC bên dưới.
   - Giới hạn: code test chạy cùng user với công cụ nên có thể cố ý ghi đè báo cáo. Owner vẫn phải đọc test khi duyệt SPEC.
 - Báo cáo sửa sau review, chống sửa bộ chấm (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
   - Đã đổi: `scripts/ci/acceptance.sh`, `scripts/ci/acceptance_report.py`, `scripts/ai/verify.sh`, `scripts/ai/publish.sh` (câu nhắc ở thân PR `plan`), test tương ứng, CONTRACTS §2 và §3.
@@ -112,3 +114,26 @@ W006-1 và W006-3 làm song song được, và song song với TASK-007.
   - Với pytest thật: test tự sửa rồi khôi phục bộ chấm trước đây `pass`, nay `fail_code`.
   - **Giới hạn còn lại, đã tái hiện:** test ghi đè file JUnit lúc pytest thoát vẫn làm `verify.sh` in `pass`. Chặn hẳn cần chạy test bằng user khác hoặc chấm ở job khác. Người duyệt phải đọc file test.
   - Chưa chạy: Vitest thật, GitHub Actions, actionlint, zizmor.
+
+### Đối chiếu AC (2026-12-23, chờ Supervisor quyết định)
+
+Chạy lại trên macOS tại `testing` (`4c1a1a1`): `acceptance.bats` 26/26, `report.bats` 33/33. CI Linux tại cùng commit xanh: [run](https://github.com/quanvlg/agent-platform/actions/runs/51114238028).
+
+| AC | Phần | Bằng chứng | Kết luận |
+|---|---|---|---|
+| AC1 | AC thiếu test bị chặn | `report.bats:88`, `:101`; `acceptance.bats:133` | Đạt trong Bats |
+| AC1 | Test skip bị chặn | `report.bats:52`, XML thật của cả hai công cụ | Đạt trong Bats |
+| AC1 | Lỗi import bị chặn | `report.bats:70`, XML thật của cả hai; `acceptance.bats:39`, `:124`. Vitest trên GitHub: PR thử [#27](https://github.com/quanvlg/test_multi_agents/pull/27) đỏ ở `ci / acceptance`, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51056446571) | Đạt; pytest chưa thử trên GitHub |
+| AC1 | Không có test nào bị chặn | `report.bats:79`, XML thật của cả hai; `acceptance.bats:71` | Đạt trong Bats |
+| AC1 | Chỉ assertion đỏ qua `approved` | `report.bats:40`, `:46`, `:62`, `:88`; `acceptance.bats:26`, `:32`. Vitest: PR thử [#26](https://github.com/quanvlg/test_multi_agents/pull/26) xanh, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51056436130). pytest: job `python-sample` xanh, [run](https://github.com/quanvlg/agent-platform/actions/runs/51114238028) | Đạt |
+| AC1 | Chỉ xanh hết qua `done` | `report.bats:34`, `:101`, `:107`; `acceptance.bats:46`, `:52`. pytest đỏ khi `done` bị chặn trên GitHub, nhưng với script trước #17: [run](https://github.com/quanvlg/agent-platform/actions/runs/51037505149) | Đạt trong Bats; script hiện tại chưa thử `done` trên GitHub |
+| AC2 | SPEC không có test bị chặn | `acceptance.bats:71`, `:97` | Đạt trong Bats |
+| AC2 | Test không có SPEC bị chặn | `acceptance.bats:58`; `report.bats:201` | Đạt trong Bats |
+| AC2 | Chưa có cả hai thì bỏ qua | `acceptance.bats:20`, `:104` | Đạt trong Bats |
+| AC3 | 10 test cũ | Đủ 10 test, giữ nguyên tên (`acceptance.bats:20` đến `:78`), đều đạt. Bản giả sinh XML và SPEC giả có thêm dòng AC1: commit riêng `9edafcc`, có giải thích. Ba phép so thông báo thêm `\|\| return 1`: commit riêng `e5302f7`, làm test chặt hơn | Đạt |
+
+Còn hở:
+
+- PR thử #26 và #27 ghim platform `4fd58c4`, trước #27 và #46 của repo này. Bản chống sửa bộ chấm (#46) chưa chạy với Vitest thật và chưa vào `main`.
+- Test cố ý vẫn giả được file JUnit (giới hạn đã ghi ở trên). Các AC không nêu trường hợp này; người duyệt phải đọc file test.
+- Không tìm thấy bằng chứng review độc lập riêng cho TASK-006, ngoài review của Supervisor ở từng PR và các phát hiện dẫn tới #46.

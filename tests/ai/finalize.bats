@@ -99,6 +99,7 @@ untouched() {
     export RESULT="${c%%:*}"
     new="$(cut -d: -f2,3 <<<"$c")" old="$(cut -d: -f4,5 <<<"$c")"
     printf 'ai:running\n%s\n' "$old" > "$FAKE_GH_STATE/labels/7"
+    seed_lock 111 7 1796083000 3000
     run "$AI/finalize.sh"
     [ "$status" -eq 0 ]
     has_label 7 "$new"

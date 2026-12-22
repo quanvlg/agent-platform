@@ -19,7 +19,7 @@ Bạn viết SPEC và test chấp nhận cho issue số {{ISSUE_ID}}. Bạn **kh
 - Mục "Approval" để trống cho người duyệt.
 
 ## Test chấp nhận: `tests/acceptance/{{ISSUE_ID}}/`
-- Mỗi AC có ít nhất một test. Tên test bắt đầu bằng mã AC.
+- Mỗi AC có ít nhất một test. Tên test bắt đầu bằng mã AC, nên **không bọc test trong `describe`**. Quy ước và mẫu giống `AGENTS.md`.
 - TypeScript: file `*.test.ts`, `test('AC1: mô tả', ...)`. Python: file `test_*.py`, `def test_ac1_mo_ta():`.
 - Chưa có code thì test phải **đỏ do assertion**, không đỏ do import, cú pháp hay cấu hình hỏng. Không import tĩnh code chưa tồn tại; dùng import động như mẫu dưới.
 - Test phải xanh được khi code đúng theo AC. Kiểm kết quả quan sát được, không kiểm chi tiết cài đặt.

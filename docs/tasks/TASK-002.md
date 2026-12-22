@@ -61,10 +61,10 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Sẵn sàng |
-| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Sẵn sàng |
-| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Chờ |
-| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Chờ |
+| W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Chờ review |
+| W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Chờ review |
+| W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Chờ review |
+| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Đang làm |
 | W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Chờ |
 | W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Chờ |
 
@@ -231,3 +231,14 @@ W002-1 và W002-2 làm song song được.
   - Đã chạy: `grep -rn pnpm .github scripts bootstrap` → không in gì. `LC_ALL=C npx --yes bats@1.13.0 tests/ci` → 10/10 pass. `bash scripts/check.sh` → progress, whitespace, bats-admin, bats-ai, bats-ci PASS; shellcheck, actionlint, zizmor SKIP (chưa cài công cụ). Script bước "Đọc .tool-versions" chạy tay trong thư mục tạm: chỉ Python → rc 0; có `package.json` thiếu lockfile → `::error::`, rc 1; đủ lockfile → rc 0. `npx --no -- vitest run` ở thư mục trống → rc 1, không tự tải.
   - Chưa chạy và lý do: shellcheck, actionlint, zizmor (chưa cài, CI sẽ chạy); action và workflow trên GitHub (chưa push, kiểm ở W002-5).
   - Điều bất thường hoặc cần quyết định: `docs/SECURITY.md` còn nhắc `pnpm install` (Owner sửa); `owner-review/1-mvp/03-cai-dat.md` dòng 3 còn ghi mẫu dùng pnpm, ngoài phạm vi gói.
+
+- Báo cáo W002-2 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review):
+  - Đã đổi: `.github/workflows/{agent,janitor}.yml`, `bootstrap/product/.github/workflows/{agent,janitor}.yml`, `tests/ci/secrets.bats`. Commit `023f816`.
+  - Test đỏ trước khi sửa: `mau truyen du secret ma workflow dung chung khai bao`.
+  - Đã chạy: `tests/ci` 11/11; actionlint 1.7.12 và zizmor 1.33.1 `--offline` trên `.github` không báo lỗi.
+  - Chưa chạy và lý do: hành vi thật trên GitHub (chưa push). Secret của environment có tới được job dùng chung hay không: kiểm ở W003-4.
+
+- Báo cáo W002-3 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review):
+  - Đã đổi: `.github/workflows/{product-ci,janitor}.yml`. `agent.yml` giữ cách so bằng OIDC. Commit `ba5f2cd`.
+  - Đã chạy: đoạn `run:` với JOB giả: khớp thoát 0, lệch thoát 1, thiếu `workflow_sha` thoát 1. `tests/ci` 11/11; actionlint 1.7.12 và zizmor 1.33.1 `--offline` trên `.github` không báo lỗi.
+  - Chưa chạy và lý do: giá trị thật của `job.workflow_sha` (kiểm ở W002-5).

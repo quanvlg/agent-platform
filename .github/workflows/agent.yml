@@ -254,7 +254,16 @@ jobs:
         run: |
           set -euo pipefail
           export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. "$@"; }
+          # git add đọc cấu hình trong .git của thư mục submodule, và cấu hình đó chạy được lệnh.
+          if [[ -n "$(find repo -iname .git)" ]]; then
+            echo "::error::Model tạo .git trong thư mục làm việc" >&2
+            echo "reason=patch_forbidden" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
+          g() { git -C repo --git-dir="$RUNNER_TEMP/base.git" --work-tree=. -c core.fsmonitor=false "$@"; }
+          # Bỏ -diff, binary của .gitattributes: git tự nhận file binary theo nội dung.
+          mkdir -p "$RUNNER_TEMP/base.git/info"
+          echo '* !diff' >"$RUNNER_TEMP/base.git/info/attributes"
           g add -A
           g diff --cached --binary "$BASE_SHA" >out/patch.diff
           if [[ ! -s out/patch.diff ]]; then
@@ -297,7 +306,8 @@ jobs:
       reason: >-
         ${{ steps.check.outputs.reason || steps.verify.outputs.reason ||
         ((steps.download.outcome == 'failure' || steps.platform.outcome == 'failure' ||
-        steps.repo.outcome == 'failure' || steps.setup.outcome == 'failure') && 'infra') || '' }}
+        steps.repo.outcome == 'failure' || steps.setup.outcome == 'failure' ||
+        steps.verify.outcome == 'failure') && 'infra') || '' }}
     steps:
       - name: Chặn chạy lại lẻ job
         env:
@@ -350,6 +360,7 @@ jobs:
       - name: Cài thư viện
         id: setup
         if: needs.gate.outputs.mode == 'plan'
+        timeout-minutes: 2
         uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
         with:
           working-directory: repo
@@ -360,6 +371,7 @@ jobs:
       - name: Chạy verify.sh
         id: verify
         if: needs.gate.outputs.mode == 'plan'
+        timeout-minutes: 7
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |

@@ -66,7 +66,7 @@ update_issue() {
 
   if [[ "$final" == ai:failed ]]; then
     comment "$ISSUE_NUMBER" "$(printf 'AI task thất bại (%s).\n\nLý do: %s\n\nRun: %s' \
-    "$MODE" "${REASON:-không rõ}" "$RUN_URL")" || errors=$((errors + 1))
+      "$MODE" "${REASON:-không rõ}" "$RUN_URL")" || errors=$((errors + 1))
   else
     comment "$ISSUE_NUMBER" "AI đã xong ($MODE). Run: $RUN_URL" || errors=$((errors + 1))
   fi

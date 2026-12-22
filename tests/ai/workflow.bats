@@ -982,3 +982,11 @@ LIST
     [[ "$output" == *"mã curl 6, HTTP 000"* ]] || { echo "$output"; return 1; }
   done
 }
+
+@test "Tailscale: chế độ quiet ở cả hai job agent, để debug logging không in tên máy và IP" {
+  [ "$(grep -c 'uses: tailscale/github-action@' "$WF")" = 2 ]
+  for j in agent_1 agent_2; do
+    job "$j" | awk '/uses: tailscale\/github-action@/ {on = 1; next} /^      - / {on = 0} on' \
+      | grep -qxF '          log-mode: quiet' || { echo "$j"; return 1; }
+  done
+}

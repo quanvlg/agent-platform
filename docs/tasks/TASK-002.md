@@ -64,7 +64,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 | W002-1 | Đổi mẫu CI từ pnpm sang npm | Dễ | — | Chờ review |
 | W002-2 | Truyền secret cho workflow dùng chung | Dễ | — | Chờ review |
 | W002-3 | Báo lỗi khi hai SHA platform lệch nhau | Vừa | W002-1, W002-2 | Chờ review |
-| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Đang làm |
+| W002-4 | Dự án mẫu Python trong CI platform | Vừa | W002-1 | Chờ review |
 | W002-5 | Đưa CI dùng chung vào repo thử | Vừa | W002-1 đến W002-4 | Chờ |
 | W002-6 | Áp ruleset và chạy 5 PR thử | Owner + Dễ | W002-5 | Chờ |
 
@@ -242,3 +242,9 @@ W002-1 và W002-2 làm song song được.
   - Đã đổi: `.github/workflows/{product-ci,janitor}.yml`. `agent.yml` giữ cách so bằng OIDC. Commit `ba5f2cd`.
   - Đã chạy: đoạn `run:` với JOB giả: khớp thoát 0, lệch thoát 1, thiếu `workflow_sha` thoát 1. `tests/ci` 11/11; actionlint 1.7.12 và zizmor 1.33.1 `--offline` trên `.github` không báo lỗi.
   - Chưa chạy và lý do: giá trị thật của `job.workflow_sha` (kiểm ở W002-5).
+
+- Báo cáo W002-4 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review):
+  - Đã đổi: `tests/fixtures/py-sample/`, `.github/workflows/ci.yml`. Commit `f3f35de` và một commit thêm `zizmor: ignore[self-repository]`.
+  - Quyết định: Owner duyệt dòng ignore ngày 2026-12-22. Cú pháp `$/` làm zizmor xanh nhưng actionlint 1.7.12 báo lỗi.
+  - Đã chạy: ruff, pyright, pytest đạt; `acceptance.sh` thoát 0 khi `approved`, thoát 1 khi `done`; actionlint và zizmor 1.33.1 `--offline` trên `.github` không báo lỗi. Máy dùng Python 3.14.9 và uv 0.13.12, thấp hơn bản ghim một bản vá.
+  - Chưa chạy và lý do: job trên GitHub và commit tạm `status: done` trên CI (chờ PR).

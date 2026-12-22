@@ -30,11 +30,11 @@ prepared() {
   [ "$status" -eq 0 ] && [ -s "$OUT/prompt.md" ]
 }
 
-# invalid <chuỗi>: thoát 1 với spec_invalid và lý do, không ghi prompt.
+# invalid <chuỗi>: thoát 13 với spec_invalid và lý do, không ghi prompt.
 invalid() {
   run "$S"
   echo "status=$status $output"
-  [ "$status" -eq 1 ] && [ ! -e "$OUT/prompt.md" ] && grep -q "spec_invalid: .*$1" <<<"$output"
+  [ "$status" -eq 13 ] && [ ! -e "$OUT/prompt.md" ] && grep -q "spec_invalid: .*$1" <<<"$output"
 }
 
 round2() { export FEEDBACK_DIFF="$D" FEEDBACK_LOG="$L"; }
@@ -81,6 +81,13 @@ spec_block() {
   prepared
   spec_block | cmp - "$BATS_TEST_TMPDIR/merged"
   [ "$(grep -c 'moi.test.ts' "$OUT/prompt.md")" = 0 ]
+}
+
+@test "worker.md có đúng một chỗ cho SPEC và danh sách test, script không tự chèn mục nào" {
+  tpl="$BATS_TEST_DIRNAME/../../ai/prompts/worker.md"
+  for key in SPEC TESTS FEEDBACK; do [ "$(grep -cx "{{$key}}" "$tpl")" = 1 ]; done
+  prepared
+  [ "$(grep '^## ' "$tpl")" = "$(grep '^## ' "$OUT/prompt.md")" ]
 }
 
 @test "không có SPEC: spec_invalid" {

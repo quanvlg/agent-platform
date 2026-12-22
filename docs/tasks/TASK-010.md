@@ -114,10 +114,10 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
 ## Handoff
 - Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 - Báo cáo W010-1 (2026-12-22, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review):
-  - Đã đổi: `scripts/ai/prepare_build.sh`, `tests/ai/prepare_build.bats`
-  - Test đỏ trước khi sửa: 17/17 khi chưa có script
-  - Đã chạy: 17/17 test; `bash scripts/check.sh` và ShellCheck 0.11.0 (kết quả trong tin báo Supervisor)
+  - Đã đổi: `scripts/ai/prepare_build.sh`, `tests/ai/prepare_build.bats`, `ai/prompts/worker.md`, CONTRACTS §7
+  - Test đỏ trước khi sửa: 17/17 khi chưa có script; thêm 8 test đỏ khi đổi mã 13 và mẫu prompt
+  - Đã chạy: 18/18 test; `bash scripts/check.sh` và ShellCheck 0.11.0 (kết quả trong tin báo Supervisor)
   - Chưa chạy: chưa gọi model thật với prompt này
   - Env cho W010-3: `ISSUE_NUMBER`, `REPO_DIR`, `OUT`; vòng hai thêm `FEEDBACK_DIFF` và `FEEDBACK_LOG` (đường dẫn file, phải có cả hai)
-  - Diễn giải: SPEC và danh sách test đọc từ commit `HEAD`, không từ file đang sửa. `worker.md` không có chỗ cho SPEC và nằm ngoài danh sách được sửa, nên script chèn mục SPEC ngay trước "## Log lỗi vòng trước"; không tìm thấy đúng một mục đó thì báo lỗi. Dấu bọc SPEC chứa hash của SPEC. Diff và log mỗi phần giữ 200 dòng cuối, thêm trần 20.000 ký tự
-  - Cần để ý ở W010-3: `spec_invalid` thoát 1 như mọi lỗi khác, chỉ phân biệt được bằng dòng `::error::spec_invalid:`, vì CONTRACTS §7 chưa có mã riêng
+  - Diễn giải: SPEC và danh sách test đọc từ commit `HEAD`, không từ file đang sửa. Theo review: `worker.md` có mục SPEC với chỗ trống `{{SPEC_TAG}}`, `{{SPEC}}`, `{{TESTS}}`, script chỉ thay một lượt. Dấu bọc SPEC chứa hash của SPEC. Diff và log mỗi phần giữ 200 dòng cuối, thêm trần 20.000 ký tự
+  - Theo review: `spec_invalid` thoát mã riêng 13, đã ghi vào CONTRACTS §7

@@ -146,6 +146,8 @@ Quy ước chung: `0` thành công, `1` lỗi không lường trước, `2` gọ
 | `scripts/ai/pr.sh` | `ensure <mode> <issue> <branch> <patch_sha256> <base_sha> <title> <body-file>` in số PR; env `PR_AUTHOR` là login của bot App | 6 có PR mở khác nội dung hoặc khác tác giả | W007-4 |
 | `scripts/ai/usage.sh` | `<role> <round> <claude.json>` in dòng JSONL | — | W008-1 |
 | `scripts/ai/reconcile.sh` | `<YYYY-MM>` in run thiếu dòng sổ cái | 3 có dòng thiếu | W008-3 |
+| `scripts/ai/prepare_plan.sh` | env `ISSUE_NUMBER`, `ISSUE_TITLE`, `ISSUE_BODY`, `EXPECTED_SHA256`, `OUT`; ghi `$OUT/prompt.md` | — | W009-2 |
+| `scripts/ai/prepare_build.sh` | env `ISSUE_NUMBER`, `REPO_DIR` (checkout tại `base_sha`), `OUT`; vòng hai thêm `FEEDBACK_DIFF`, `FEEDBACK_LOG`; ghi `$OUT/prompt.md` | 13 `spec_invalid` | W010-1 |
 | `scripts/ai/run_model.sh` | `<role> <round> <prompt-file> <workdir> <out-dir>` | 10 `quota` · 11 `timeout` · 12 `model_error` | W009-1 |
 | `scripts/ai/check_patch.sh` | `<mode> <issue> <size> <patch> <repo>` | 7 `patch_forbidden` | W009-3 |
 | `scripts/ai/publish.sh` | đọc env, xem gói | 6, 7, 8 `base_moved`, 9 `ai_disabled` | W009-4, W011-2 |

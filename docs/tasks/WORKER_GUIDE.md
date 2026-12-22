@@ -17,10 +17,10 @@ Thuật ngữ khác: [DOMAIN](../DOMAIN.md#glossary). Định dạng file và m�
 ## 2. Nhận việc
 
 1. Người điều phối giao cho bạn **một** gói. Không tự chọn thêm.
-2. Kiểm mọi gói ở dòng "Cần xong trước" đã `Xong` và đã merge vào `main`. Chưa xong thì dừng và báo.
-3. Tạo nhánh từ `main` mới nhất, đúng tên ghi trong gói:
+2. Kiểm mọi gói ở dòng "Cần xong trước" đã `Xong` và đã merge vào `testing`. Chưa xong thì dừng và báo.
+3. Tạo nhánh từ `testing` mới nhất, đúng tên ghi trong gói:
    ```sh
-   git switch main && git pull --ff-only && git switch -c <tên-nhánh>
+   git switch testing && git pull --ff-only && git switch -c <tên-nhánh>
    ```
    Nếu nhiều worker dùng chung một máy, mỗi người dùng một bản clone hoặc worktree riêng.
 4. Đọc các file ở dòng "Đọc trước". Số dòng trong gói tính tại commit `c0612c6`; nếu đã lệch thì tìm theo nội dung.
@@ -40,7 +40,7 @@ Thuật ngữ khác: [DOMAIN](../DOMAIN.md#glossary). Định dạng file và m�
 ## 4. Nộp việc
 
 1. Điền phần **Báo cáo** của gói trong file task, theo mẫu dưới.
-2. Mở PR vào `main`, tên có mã gói. Không merge.
+2. Mở PR vào `testing`, tên có mã gói. Không merge.
 3. Báo người điều phối. Họ đổi trạng thái gói; worker không sửa bảng trạng thái hay `PROGRESS.md`, để tránh xung đột.
 
 ```markdown
@@ -65,7 +65,7 @@ Báo gồm ba ý: đang làm bước nào, thấy gì (chép nguyên lỗi, bỏ
 
 - Xoá, bỏ qua hoặc nới test để CI xanh. Test cũ sai thật thì báo; gói nào cho phép đổi test cũ sẽ ghi rõ.
 - Ghi mật khẩu, khoá hay địa chỉ nội bộ vào file, log, issue hoặc PR. Repo là công khai.
-- Merge, force-push, xoá nhánh của người khác, sửa thẳng `main`.
+- Merge, force-push, xoá nhánh của người khác, sửa thẳng `main` hay `testing`.
 - Nói đã chạy khi chưa chạy.
 - Đặt `${{ github.event.* }}` trong `run:`. Luôn đưa qua `env:`.
 

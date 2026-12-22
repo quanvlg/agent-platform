@@ -82,4 +82,4 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 - Assumptions / [TBD] còn mở: 3 giả định ở `docs/ARCHITECTURE.md` "Open questions"; GitHub App cần thêm quyền **Actions: read** cho janitor (chưa có trong phương án ban đầu); `OMNIROUTE_HEALTH_URL` (Owner).
 - Remaining risks: release và janitor đọc rồi mới xoá, không nguyên tử. Khoảng hở chấp nhận được vì chỉ run giữ khoá và janitor (với khoá quá hạn) được xoá; xem đầu `lock.sh`. Janitor có thể đặt nhầm `ai:failed` nếu finalize nhả khoá đúng lúc janitor đang đọc (cửa sổ vài giây, mỗi 15 phút).
 - Next action: Owner làm "Cài đặt" GĐ1 và GĐ2; chạy 8 kịch bản; `/review-task TASK-003`.
-- Human decision required: duyệt quyền Actions: read cho App; duyệt ADR-003 (metadata khoá nằm trong commit).
+- Human decision required: không còn. Owner duyệt ADR-003 và quyền Actions: read ngày 2026-12-22.

@@ -29,7 +29,7 @@ Chưa có Issue nào được tạo; cột cuối là tiêu đề đề xuất.
 | TASK-002 | FR-01 / AC-01 | CI mẫu chuyển từ pnpm sang npm, repo thử dùng CI chung, ruleset hai repo, 5 PR thử | M1 / Medium | Xác minh CI sản phẩm |
 | TASK-003 | FR-02 / AC-02 | Chạy mô phỏng với App và tailnet thật | M2 / High | Xác minh khoá và vận hành |
 | TASK-004 | Hỗ trợ M0 | Thiết kế v2.1, ADR-006, ADR-007 | M0 / Low | Rà thiết kế v2.1 |
-| TASK-005 | Hỗ trợ M0 | Trang tĩnh phân biệt M2 và MVP | M0 / Low | Trang review kiến trúc |
+| TASK-005 | Hỗ trợ M0 | Trang tĩnh phân biệt M2 và MVP; đã xoá sau khi duyệt | M0 / Low | Trang review kiến trúc |
 | TASK-006 | FR-03 / AC-03 | Đọc kết quả từng test; chặn AC thiếu test, skip, lỗi import, không tìm thấy test | M2.5 / Medium | Kiểm test theo từng AC |
 | TASK-007 | FR-04 / AC-04 | Khoá, nhãn, đối chiếu PR khi thử lại | M2.5 / High | Phục hồi run và PR |
 | TASK-008 | FR-05 / AC-05 | Token từng lần gọi, sổ cái, retry với model giả | M2.5 / High | Đo token và đối soát |
@@ -42,23 +42,22 @@ Chưa có Issue nào được tạo; cột cuối là tiêu đề đề xuất.
 
 ```mermaid
 flowchart LR
-  M0[TASK-001, 004, 005<br/>M0, chờ Owner duyệt] --> T2[TASK-002<br/>M1] --> T3[TASK-003<br/>M2]
+  M0[TASK-001, 004, 005<br/>M0, xong] --> T2[TASK-002<br/>M1] --> T3[TASK-003<br/>M2]
   T3 --> T6[TASK-006<br/>M2.5] --> T7[TASK-007<br/>M2.5] --> T8[TASK-008<br/>M2.5]
   T8 --> T9[TASK-009<br/>M3] --> T10[TASK-010<br/>M4] --> T11[TASK-011<br/>M4] --> T12[TASK-012<br/>M4]
 ```
 
-Làm lần lượt theo số task. TASK-001, 004 và 005 đã làm xong phần việc, chỉ còn Owner duyệt chung một lần, nên không chen vào giữa. Giữ nguyên ID vì nhánh, commit và PR đang dùng.
+Làm lần lượt theo số task. TASK-001, 004 và 005 đã Done ngày 22/12/2026. Giữ nguyên ID vì nhánh, commit và PR đang dùng.
 
 **Việc của Owner, theo thứ tự cần đến**
 
 | # | Việc | Mở khoá cho |
 |---|---|---|
-| 1 | Review và merge PR từ `docs/TASK-004-token-saving`. PR này đã gồm PR #3 và #4 | TASK-002 |
-| 2 | Áp ruleset cho `agent-platform` (README "Cài đặt" GĐ1 bước 2) | TASK-002 |
-| 3 | Tạo GitHub App, hai environment, Tailscale OAuth và URL kiểm tra OmniRoute (README GĐ1 bước 5, GĐ2) | TASK-003 |
-| 4 | Duyệt kế hoạch của từng task High trước khi sửa code | TASK-003, TASK-007 đến TASK-011 |
+| 1 | Áp ruleset cho `agent-platform` (README "Cài đặt" GĐ1 bước 2) | TASK-002 |
+| 2 | Tạo GitHub App, hai environment, Tailscale OAuth và URL kiểm tra OmniRoute (README GĐ1 bước 5, GĐ2) | TASK-003 |
+| 3 | Duyệt kế hoạch của từng task High trước khi sửa code | TASK-003, TASK-007 đến TASK-011 |
 
-**Quy tắc chọn việc:** chọn task Ready có số nhỏ nhất và mọi tiền nhiệm Done. Mỗi lúc chỉ làm một task vì các task dùng chung repo thử và SHA platform. Hiện chưa có task Ready.
+**Quy tắc chọn việc:** chọn task Ready có số nhỏ nhất và mọi tiền nhiệm Done. Mỗi lúc chỉ làm một task vì các task dùng chung repo thử và SHA platform. TASK-002 đang Ready.
 
 ## 4. Available Resources
 
@@ -89,11 +88,11 @@ Làm lần lượt theo số task. TASK-001, 004 và 005 đã làm xong phần v
 
 | Task | Kind | Wave | Priority | Depends | Parallel | Máy / OS | Agent | AI | Model ID | Reasoning | Lý do / dự phòng |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| TASK-001 | File | 1 | P0 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | gpt-6.2-sol | Medium | Chỉ còn chờ Owner duyệt |
+| TASK-001 | File | 1 | P0 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | gpt-6.2-sol | Medium | Done |
 | TASK-002 | File | 2 | P0 | TASK-001, TASK-004 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | Medium | Owner thao tác quyền GitHub |
 | TASK-003 | File | 3 | P0 | TASK-002 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | High | Cần App và tailnet thật |
-| TASK-004 | File | 1 | P0 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | gpt-6.2-sol | Medium | Chỉ còn chờ Owner duyệt; phần 22/12 do Claude Code làm |
-| TASK-005 | File | 1 | P1 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | gpt-6.2-sol | Medium | Không chặn task khác |
+| TASK-004 | File | 1 | P0 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | gpt-6.2-sol | Medium | Done; phần 22/12 do Claude Code làm |
+| TASK-005 | File | 1 | P1 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | gpt-6.2-sol | Medium | Done |
 | TASK-006 | File | 4 | P0 | TASK-003 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | Medium | Có thể kiểm phần lớn trên máy |
 | TASK-007 | File | 5 | P0 | TASK-006 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | High | Cần repo thử độc quyền |
 | TASK-008 | File | 6 | P0 | TASK-007 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | High | Dùng model giả, không dùng key thật |
@@ -123,7 +122,7 @@ Test với `gh` giả không chứng minh được hành vi thật của GitHub.
 
 ## 8. Dispatch Prompts
 
-Chưa có task Ready. Chỉ giao khi tiền nhiệm đã Done và task đã chuyển Ready. Mọi prompt đều kèm phần chung:
+TASK-002 đang Ready. Chỉ giao khi tiền nhiệm đã Done và task đã chuyển Ready. Mọi prompt đều kèm phần chung:
 
 > Đọc CLAUDE.md, AGENTS.md, file task và DELIVERY_PLAN §6–7. Chỉ sửa trong phạm vi ghi. Task High: trình kế hoạch và chờ Owner duyệt trước khi sửa. Chạy lệnh ở CLAUDE §2. Điền Handoff và cập nhật đúng dòng của task trong PROGRESS. Dừng và báo Owner khi thiếu quyền, kết quả trái kỳ vọng hoặc cần sửa ngoài phạm vi. Không merge, không nới test.
 

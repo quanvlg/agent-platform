@@ -118,6 +118,7 @@ body_of() { jq -r .body "$FAKE_GH_STATE/pulls/$1.json"; }
   body_of 501 | grep -qx sau
 }
 
+# shellcheck disable=SC2016  # dấu ` là chữ thật
 @test "dòng chỉ nhắc tới ai-patch được giữ, dòng cuối vẫn là marker thật" {
   printf '| AC1 | `x ai-patch: y` |\n| AC2 | `%s` |\n' "$MARK" > "$BODY"
   ensure

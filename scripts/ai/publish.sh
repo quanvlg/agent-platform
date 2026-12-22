@@ -225,7 +225,7 @@ round="$(jq -r '.round // empty' "$out/meta.json" 2>/dev/null || true)"
 {
   printf 'Issue: #%s\n' "$issue"
   if [[ "$mode" == build ]]; then
-    printf 'SPEC: %s/%s/blob/%s/%s\n\nCác AC đạt trong job agent, CI của PR này chạy lại:\n' \
+    printf 'SPEC: %s/%s/blob/%s/%s\n\nCác AC đạt trong job verify, CI của PR này chạy lại:\n' \
       "$server" "$REPO" "$commit" "$spec"
   fi
   cat "$tmp/table"

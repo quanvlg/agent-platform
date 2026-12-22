@@ -333,6 +333,7 @@ B1=ai/build-42-777-1
   [[ "$body" == *"Issue: #42"* && "$body" == *"/o/r/blob/$(git -C "$REMOTE" rev-parse "$B1")/spec/42.md"* ]] || return 1
   [[ "$body" != *"Test do AI viết"* ]] || return 1
   [[ "$body" == *'| AC1 | `Trả về 200` |'* && "$body" == *'| AC2 | `Ghi log` |'* ]] || return 1
+  [[ "$body" == *"Các AC đạt trong job verify, CI của PR này chạy lại:"* ]] || return 1
   [[ "$body" == *"Số vòng: 2"* && "$body" == *"/o/r/actions/runs/777"* ]] || return 1
   [ "$(grep -ciE 'close|fix|resolve' <<<"$body")" = 0 ]
 }

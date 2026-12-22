@@ -138,3 +138,8 @@ Sau đó review độc lập và bug hunt.
   - Phạm vi: `report.sh`. Phần `publish`, `publish.sh`, `pr.sh` giao phiên khác săn
   - Đã xác nhận: 1, đã sửa. `finalize` chết ở attempt 1 rồi được chạy lại lẻ thì sổ cái chỉ có dòng attempt 2 với 0 token; báo cáo coi là đủ số liệu. Nay ghi thiếu một dòng
   - Còn hở: attempt chạy lại mà thất bại thì không phân biệt được 0 token thật với dòng attempt trước bị mất. Chạy `reconcile.sh` trước khi lập báo cáo
+- Bug hunt thủ công W011-3, phần `publish` trong `agent.yml`, `publish.sh`, `pr.sh`, `reconcile.sh` (2026-12-23, tại `f6a83a4`, phiên khác làm; người săn đã viết `check_patch.sh` và review `publish.sh` ở TASK-009). Chưa chạy skill `bug-hunter`; Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23, Owner chưa xác nhận riêng:
+  - Đã xác nhận: thân PR ghi "Các AC đạt trong job agent", đúng ra là job `verify`; đã sửa. Lỗi giả kết quả `verify` (TASK-010, sửa ở nhánh riêng) cũng làm hở vế đầu của AC1
+  - Kiểm offline: SHA lệch, AI tắt, `main` đổi và 9 kiểu patch cấm đều không có nhánh, không có PR; SPEC khớp từng byte trừ giá trị `status` với 6 kiểu `.gitattributes`
+  - Bị bác bỏ: thân PR quá dài; `reconcile.sh` làm ghi trùng khi danh sách run lặp giữa hai trang
+  - Chưa kiểm: GitHub thật, sáu ca của gói này

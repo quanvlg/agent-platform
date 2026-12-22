@@ -159,8 +159,9 @@ meta() { jq -nc "{run_id:\"111\", issue:7, mode:\"plan\", started_at:500, ttl:30
 }
 
 @test "lỗi mạng (không có mã HTTP): vẫn in log, thoát 1" {
-  export FAKE_GH_FAIL="GET repos/o/r/git/ref/locks/ai=net"
-  run "$AI/lock.sh" inspect
+  # acquire gọi api ngoài mệnh đề if, nên set -e còn hiệu lực bên trong api().
+  export FAKE_GH_FAIL="GET repos/o/r/git/ref/heads/main=net"
+  run "$AI/lock.sh" acquire 111 7 plan 3000
   [ "$status" -eq 1 ]
   grep -qF "error connecting" <<<"$output"
 }

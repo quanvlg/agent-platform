@@ -127,6 +127,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   run "$SCRIPT"
   [ "$status" -eq 1 ]
   [[ "$output" == *"(error) không được phép"* ]] || return 1
+  [[ "$output" == *"1: test chấp nhận lỗi import hoặc cấu hình"* ]] || return 1
 }
 
 @test "AC2 không có test thì trượt" {
@@ -135,6 +136,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   run "$SCRIPT"
   [ "$status" -eq 1 ]
   [[ "$output" == *"3: AC2: không có test"* ]] || return 1
+  [[ "$output" != *"lỗi import hoặc cấu hình"* ]] || return 1
 }
 
 @test "công cụ không tạo XML thì trượt, dù rc 0 hay 1" {

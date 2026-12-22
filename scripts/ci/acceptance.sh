@@ -26,6 +26,13 @@ spec_status() {
   ' "$1"
 }
 
+# vitest_has_error <spec> <junit.xml>: chỉ để chọn câu tóm tắt, không quyết định đạt hay không.
+vitest_has_error() {
+  local reasons
+  reasons="$(python3 -I "$REPORT" "$1" "$2" 2>&1 || true)"
+  grep -q '(error) không được phép khi approved$' <<<"$reasons"
+}
+
 shopt -s nullglob
 failures=()
 ids=""
@@ -146,6 +153,8 @@ for id in $ids; do
       failures+=("$id: SPEC chưa cài đặt nhưng test chấp nhận đã xanh (test không kiểm được gì)")
     elif [[ "$bad_error" == true ]]; then
       failures+=("$id: test chấp nhận lỗi thu thập/cấu hình, không phải đỏ do chưa có code")
+    elif (( n_ts > 0 )) && vitest_has_error "$spec" "$tmp/$id-vitest.xml"; then
+      failures+=("$id: test chấp nhận lỗi import hoặc cấu hình (hoặc exception khác), không phải đỏ do assertion")
     else
       failures+=("$id: test chấp nhận chưa đỏ đúng cách")
     fi

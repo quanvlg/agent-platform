@@ -131,5 +131,5 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - `usage.jsonl` là dữ liệu không tin cậy: tối đa 50 dòng, 64 KB, chỉ giữ các trường của CONTRACTS §5. Một dòng sai thì bỏ cả file, ghi `usage: []`, `tokens: null` và cảnh báo, không in nội dung.
   - Artifact được tải theo ID và chỉ khi gate chạy ở attempt này. Tải theo tên thì "Re-run failed jobs" sẽ lấy lại artifact cũ và tính token hai lần.
   - Agent lỗi giữa chừng vẫn upload usage. Mã lý do của agent chỉ dùng khi chính job `agent` là `failure`.
-  - Giới hạn: `finalize` chết ở attempt 1 rồi chạy lại lẻ thì dòng attempt 2 có `tokens: null`; số token của attempt 1 chỉ còn trong artifact (giữ 3 ngày).
+  - Giới hạn: `finalize` chết ở attempt 1 rồi chạy lại lẻ thì dòng attempt 2 có `rounds` 0 và `tokens` 0 (từ W010-3; trước đó là `tokens: null`), `result` vẫn có thể là `success`. Dòng của attempt 1 bị thiếu, chỉ lộ ra khi chạy `reconcile.sh`; số token của nó chỉ còn trong artifact (giữ 3 ngày).
   - Chưa chạy: bước 5 và 6; hành vi thật của artifact, output khi job lỗi và `continue-on-error` trên GitHub.

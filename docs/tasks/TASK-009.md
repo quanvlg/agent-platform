@@ -174,3 +174,18 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Ngày commit lấy từ commit base, nên cùng patch và base luôn ra cùng SHA. Nếu đã đẩy nhánh mà tạo PR lỗi, lần chạy sau tìm nhánh theo SHA này và dùng tiếp.
   - Khoảng hở: `main` có thể đổi sau khi kiểm `base_sha` và trước khi đẩy. Khi đó PR mở trên base cũ; `main` không bị ghi. Kiểm trước khi merge dựa vào CI, người duyệt và luật bắt nhánh cập nhật nếu repo có bật. Lần chạy sau thoát 8 và PR cũ vẫn mở.
   - Chưa chạy với GitHub thật: đẩy bằng token App qua `http.extraheader` phải thử ở W009-5.
+- Báo cáo W009-5, phần offline (2026-12-22, phiên Claude Code; chờ Supervisor review):
+  - Đã đổi: `.github/workflows/agent.yml`, `bootstrap/product/.github/workflows/agent.yml`, `tests/ai/workflow.bats`, `docs/CONTRACTS.md` §4 và §6. `ai:build` vẫn đi nhánh giả.
+  - Test đỏ trước khi sửa: 22/24 trong `workflow.bats`; sau khi nối thì xanh, thêm 2 test (sai hash, nối bằng script thật với `claude` giả). 17 đột biến trên workflow đều bị bắt.
+  - Claude Code ghim 2.1.355 theo CONTRACTS §5, tải thẳng gói `claude-code-linux-x64` từ npm và đối chiếu sha512; không chạy `npm install`.
+  - Chưa chạy: workflow trên GitHub, model thật, `claude` trên Linux.
+  - Diễn giải:
+    - `agent`, `verify`, `publish` có `contents: read` để checkout được repo riêng tư (DESIGN cho `verify` quyền này).
+    - `.git` của repo sản phẩm được cất ra ngoài thư mục làm việc trước khi gọi model, để model không sửa được cấu hình git mà bước tạo patch dùng.
+    - `size` ở chế độ `plan` luôn là `S`. Model không đổi gì là `model_error`. Tailnet, preflight, checkout, tải artifact, cài đặt lỗi là `infra`.
+    - `prepare_plan.sh` thoát 1 (issue rỗng, quá dài, đổi nội dung) không có mã phù hợp ở §6, nên `reason` trống.
+    - `verify.sh` thoát khác 0 hoặc in giá trị lạ được coi là `fail_infra`.
+  - Thời gian: tổng timeout giữ nguyên nên TTL 4500 giây vẫn vừa đủ. Job `agent` còn khoảng 170 giây ngoài model. `verify.sh plan` tối đa khoảng 6 phút trong job 10 phút; chế độ `build` có thể vượt 10 phút, phải tính lại khi nối.
+  - Rủi ro mở: action `setup` bật cache npm và uv, và lưu cache ở cuối job `verify`, sau khi code của AI đã chạy. Code đó có thể sửa cache mà CI dùng lại. Cần quyết định trước khi chạy với issue thật.
+  - Owner cần có: biến repo `OMNIROUTE_BASE_URL`, secret `OMNIROUTE_CI_KEY` trong environment `ai-agent`, quyền Pull requests ghi cho App. `check_setup.sh` và README chưa nhắc hai tên đầu.
+  - Phải thử trên GitHub: `vars.AI_ENABLED` trong reusable workflow và khi đổi giữa run; output của job lỗi có tới `finalize` không; tải artifact theo ID; bước dọn của checkout khi `.git` đã dời; `claude` chạy trên ubuntu-24.04 và qua OmniRoute; hình dạng lỗi hết lượt; đẩy nhánh và tạo PR bằng token App; `app-slug[bot]` khớp tác giả PR; repo sản phẩm riêng tư; thời gian thật của `agent` và `verify`; bước quá giờ có ra `infra` không; "Re-run all jobs" với artifact trùng tên.

@@ -12,14 +12,15 @@ setup() {
   L="$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl"
 }
 
-@test "success: nhả khoá, ai:done, không comment, ghi sổ cái" {
+@test "success: nhả khoá, ai:done, comment ghi chế độ, ghi sổ cái" {
   export RESULT=success
   run "$AI/finalize.sh"
   [ "$status" -eq 0 ]
   [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
   has_label 7 ai:done
   lacks_label 7 ai:running
-  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+  grep -qF "AI đã xong (plan). Run: $RUN_URL" "$FAKE_GH_STATE/comments/7"
+  [ "$(grep -c '^---$' "$FAKE_GH_STATE/comments/7")" = "1" ]
   [ "$(jq -r .result "$L")" = "success" ]
   [ "$(jq -r .task "$L")" = "7" ]
   [ "$(jq -r .mode "$L")" = "plan" ]
@@ -74,4 +75,36 @@ setup() {
   run "$AI/finalize.sh"
   [ "$status" -eq 2 ]
   [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+}
+
+@test "comment khi thành công lỗi: khoá đã nhả, nhãn đúng, vẫn ghi sổ cái, thoát 1" {
+  export RESULT=success FAKE_GH_FAIL="POST repos/o/r/issues/7/comments=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+  lacks_label 7 ai:running
+  [ "$(jq -r .result "$L")" = "success" ]
+}
+
+@test "gắn kết quả mới thì gỡ kết quả còn lại" {
+  for c in success:ai:done:ai:failed failure:ai:failed:ai:done; do
+    export RESULT="${c%%:*}"
+    new="$(cut -d: -f2,3 <<<"$c")" old="$(cut -d: -f4,5 <<<"$c")"
+    printf 'ai:running\n%s\n' "$old" > "$FAKE_GH_STATE/labels/7"
+    run "$AI/finalize.sh"
+    [ "$status" -eq 0 ]
+    has_label 7 "$new"
+    lacks_label 7 "$old"
+  done
+}
+
+@test "lỗi khi gỡ kết quả còn lại: khoá đã nhả, báo lỗi, thoát 1" {
+  printf 'ai:running\nai:failed\n' > "$FAKE_GH_STATE/labels/7"
+  export RESULT=success FAKE_GH_FAIL="DELETE repos/o/r/issues/7/labels/ai:failed=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+  grep -qF "::error::Không gỡ được nhãn ai:failed" <<<"$output"
 }

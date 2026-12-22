@@ -75,6 +75,7 @@ Báo gồm ba ý: đang làm bước nào, thấy gì (chép nguyên lỗi, bỏ
 |---|---|
 | macOS dùng Bash 3.2 | Không dùng `mapfile`, `declare -A`, `${x,,}`, `**` |
 | Trong Bats, dòng `! lệnh` không làm test đỏ | Dùng hàm như `lacks_label`, hoặc `run` rồi so `$status` |
+| Với Bash 3.2, `[[ … ]]` sai ở giữa thân test Bats không làm test đỏ (CI dùng Bash 5 nên đỏ) | Thêm `\|\| return 1` sau `[[`, hoặc dùng `[ … ]`, `grep -q`, hàm |
 | `gh` giả thoát 99 | Script gọi endpoint chưa mô phỏng. Thêm vào `fixtures/gh` nếu gói cho phép |
 | `set -e` không dừng khi lệnh nằm trong `if` hoặc `\|\|` | Bắt mã thoát: `rc=0; lệnh \|\| rc=$?` |
 | Action thiếu SHA | Ghim đủ 40 ký tự, kèm chú thích phiên bản |

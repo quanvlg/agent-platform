@@ -19,6 +19,49 @@ Python:
 
 Test chấp nhận: `tests/acceptance/<id>/**/*.test.ts` (vitest) và `tests/acceptance/<id>/**/test_*.py` (pytest).
 
+## Test chấp nhận và SPEC
+- `spec/` chỉ chứa `<số>.md` và `_TEMPLATE.md`. SPEC và test chấp nhận của nó phải nằm trong **cùng một PR**.
+- Tên test bắt đầu bằng mã AC: Vitest `test('AC1: mô tả', ...)`, pytest `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.
+- Không bọc test chấp nhận trong `describe`, vì tên test phải bắt đầu bằng mã AC.
+- **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu import động:
+
+```ts
+import { expect, test } from 'vitest';
+
+const load = async (path: string): Promise<Record<string, unknown>> => {
+  try {
+    return (await import(path)) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+};
+
+test('AC1: bỏ dấu tiếng Việt', async () => {
+  const m = await load('../../../src/slug.ts');
+  expect(m['slugify'], 'chưa có slugify').toBeTypeOf('function');
+  const slugify = m['slugify'] as (text: string) => string;
+  expect(slugify('Xin chào')).toBe('xin-chao');
+});
+```
+
+```python
+import importlib
+from types import ModuleType
+
+
+def load(name: str) -> ModuleType | None:
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError:
+        return None
+
+
+def test_ac1_bo_dau() -> None:
+    m = load("slug")
+    assert m is not None, "chưa có module slug"
+    assert m.slugify("Xin chào") == "xin-chao"
+```
+
 ## Cổng chất lượng
 - Độ phủ trên dòng thay đổi ≥ 85%. Viết unit test cho mọi nhánh mới.
 - Test chấp nhận của SPEC `status: done` phải xanh.

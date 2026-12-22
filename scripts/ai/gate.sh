@@ -44,7 +44,7 @@ esac
 
 if [[ "${ISSUE_AUTHOR_ASSOCIATION:-}" != "OWNER" ]]; then
   comment "$ISSUE_NUMBER" "AI chỉ nhận issue do chủ repo (OWNER) viết. Đã gỡ nhãn \`$LABEL\`."
-  label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 ))
+  label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 )) || exit 1
   skip "issue không do OWNER viết"
 fi
 
@@ -59,7 +59,7 @@ case "$rc" in
   0) out locked true ;;
   3)
     comment "$ISSUE_NUMBER" "AI đang bận với task khác. Đã gỡ nhãn \`$LABEL\`; gắn lại sau khi task kia xong."
-    label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 ))
+    label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 )) || exit 1
     skip "đang có task khác giữ khoá"
     ;;
   *)
@@ -69,6 +69,11 @@ case "$rc" in
     ;;
 esac
 
-label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 ))
+# "|| exit 1" ở mọi chỗ này: bash 3.2 không dừng theo set -e khi (( )) sai.
+label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 )) || exit 1
+# Issue chỉ mang một nhãn trạng thái: gỡ kết quả của lần chạy trước.
+for old in ai:done ai:failed; do
+  label_remove "$ISSUE_NUMBER" "$old" || (( $? == 4 )) || exit 1
+done
 label_add "$ISSUE_NUMBER" ai:running
 out proceed true

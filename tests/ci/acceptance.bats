@@ -81,3 +81,118 @@ make_case() {
   run "$SCRIPT"
   [ "$status" -eq 0 ]
 }
+
+# spec <id> <status> <số AC...>
+spec() {
+  local id=$1 st=$2 n
+  shift 2
+  {
+    printf -- '---\nid: "%s"\nstatus: %s\n---\n\n## Acceptance criteria\n\n' "$id" "$st"
+    for n in "$@"; do printf -- '- [ ] **AC%s**: t\n' "$n"; done
+  } > "spec/$id.md"
+}
+xml() { printf '<testsuites><testsuite><testcase name="%s">%s</testcase></testsuite></testsuites>' "$2" "${3:-}" > "$1"; }
+ASSERT='<failure message="x" type="AssertionError"/>'
+
+@test "có spec nhưng không có thư mục test thì trượt" {
+  spec 7 approved 1
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"7: không có file test"* ]]
+}
+
+@test "_TEMPLATE.md và .gitkeep được bỏ qua, hai bên rỗng thì đạt" {
+  : > spec/_TEMPLATE.md
+  : > spec/.gitkeep
+  : > tests/acceptance/.gitkeep
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+}
+
+@test "tên không phải số là lỗi, không chạy gì và không chèn được lệnh" {
+  export ARGS_LOG="$PWD/args"
+  mkdir -p "tests/acceptance/abc" && touch tests/acceptance/abc/test_a.py
+  : > "spec/$(printf 'x\n::error::y').md"
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"abc"*"không hợp lệ"* ]]
+  [ ! -e "$ARGS_LOG" ]
+  run grep -c '^::error::y' <<<"$output"
+  [ "$output" = 0 ]
+}
+
+@test "import hỏng ở Vitest (XML thật) thì trượt" {
+  make_case 1 approved ts 1
+  cp "$BATS_TEST_DIRNAME/fixtures/junit/vitest-import.xml" tests/acceptance/1/.ts.xml
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"(error) không được phép"* ]]
+}
+
+@test "AC2 không có test thì trượt" {
+  make_case 3 approved py 1
+  spec 3 approved 1 2
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"3: AC2: không có test"* ]]
+}
+
+@test "công cụ không tạo XML thì trượt, dù rc 0 hay 1" {
+  for rc in 0 1; do
+    make_case 4 approved py "$rc"
+    touch tests/acceptance/4/.noxml
+    run "$SCRIPT"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"4: pytest không tạo báo cáo"* ]]
+  done
+}
+
+@test "SPEC có cả TS và Python: gộp hai XML" {
+  make_case 6 approved ts 1
+  touch tests/acceptance/6/test_a.py
+  spec 6 approved 1 2
+  xml tests/acceptance/6/.ts.xml 'AC1: a' "$ASSERT"
+  xml tests/acceptance/6/.py.xml 'test_ac2_b' "$ASSERT"
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+}
+
+@test "vitest chỉ nhận đúng thư mục của id: dấu / cuối và loại tests/acceptance lồng" {
+  export ARGS_LOG="$PWD/args"
+  make_case 1 done ts 0
+  make_case 10 done ts 0
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  grep -q -- '--exclude=\*\*/\*/tests/acceptance/\*\* tests/acceptance/1/ ' "$ARGS_LOG"
+  grep -q -- ' tests/acceptance/10/ ' "$ARGS_LOG"
+}
+
+@test "output của công cụ nằm trong stop-commands với token ngẫu nhiên" {
+  make_case 2 done py 0
+  printf '::error::giả\n##[error]giả\nkhông xuống dòng' > tests/acceptance/2/.out
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  token=$(sed -n 's/^::stop-commands:://p' <<<"$output")
+  [ "${#token}" -ge 32 ]
+  inside=$(awk -v a="::stop-commands::$token" -v b="::$token::" '$0==a{on=1;next} $0==b{on=0} on' <<<"$output")
+  [[ "$inside" == *"::error::giả"* && "$inside" == *"không xuống dòng"* ]]
+  grep -qx "::$token::" <<<"$output"
+  run "$SCRIPT"
+  [[ "$output" != *"$token"* ]]
+}
+
+@test "thư mục XML tạm được xoá khi thoát" {
+  export ARGS_LOG="$PWD/args"
+  make_case 2 done py 0
+  run "$SCRIPT"
+  out=$(sed -n 's/.*--junitxml=//p' "$ARGS_LOG")
+  [ -n "$out" ]
+  [ ! -e "$(dirname "$out")" ]
+}
+
+@test "chạy được từ thư mục khác với script (gọi report theo đường dẫn script)" {
+  make_case 9 done py 0
+  run /bin/bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"mọi id đúng kỳ vọng"* ]]
+}

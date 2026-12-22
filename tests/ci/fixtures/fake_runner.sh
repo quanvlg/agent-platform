@@ -2,6 +2,7 @@
 # Runner giả cho test. Đọc trong <dir>: .rc (mã thoát, mặc định 0), .xml (báo cáo cho sẵn),
 # .noxml (không tạo báo cáo), .out (in ra stdout). Không có .xml thì sinh theo .rc:
 # 0 = AC1 pass, 1 = AC1 đỏ kiểu assert, khác = lỗi thu thập.
+[[ -n "${ARGS_LOG:-}" ]] && printf "%s\n" "$*" >>"$ARGS_LOG"
 dir="" out="" kind=py
 for arg in "$@"; do
   case "$arg" in

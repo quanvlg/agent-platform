@@ -413,7 +413,7 @@ prepared_repo() {
   [ "$(cat called)" = 'plan 7 S out/patch.diff repo' ]
 }
 
-@test "verify: chỉ nhận dòng cuối trong danh sách cho phép, khi script thoát 0" {
+@test "verify: kết quả lấy từ mã thoát, không từ stdout" {
   cd "$BATS_TEST_TMPDIR"
   export ISSUE_NUMBER=7
   # <thân script>|<mã thoát của bước>|<result>|<reason>
@@ -425,13 +425,13 @@ prepared_repo() {
     [ "$(got reason)" = "$reason" ]
   done <<'LIST'
 echo pass|0|pass|
-echo fail_code; echo pass|0|pass|
-echo pass; echo fail_code|1|fail_code|spec_invalid
-echo fail_infra|1|fail_infra|infra
+echo fail_code; exit 0|0|pass|
+echo pass; exit 14|1|fail_code|spec_invalid
+echo fail_infra; exit 15|1|fail_infra|infra
 echo pass; exit 1|1|fail_infra|infra
-echo pass; echo passed|1|fail_infra|infra
-true|1|fail_infra|infra
-echo "reason=x" >>"$GITHUB_OUTPUT"; echo "result=pass" >>"$GITHUB_OUTPUT"; echo fail_code|1|fail_code|spec_invalid
+echo pass; exit 13|1|fail_infra|infra
+exit 2|1|fail_infra|infra
+echo "reason=x" >>"$GITHUB_OUTPUT"; echo "result=pass" >>"$GITHUB_OUTPUT"; exit 14|1|fail_code|spec_invalid
 LIST
 }
 
@@ -560,12 +560,12 @@ SH
   cd "$BATS_TEST_TMPDIR"
   export ISSUE_NUMBER=7 MODE=build
   for j in verify_1 verify_2; do
-    stub verify.sh 'echo "$*" >called; echo fail_code'
+    stub verify.sh 'echo "$*" >called; exit 14'
     run_step "$j" 'Chạy verify.sh'
     [ "$status" -eq 0 ]
     [ "$(got result),$(got reason)" = 'fail_code,' ]
     [ "$(cat called)" = 'build 7 out/patch.diff repo' ]
-    stub verify.sh 'echo fail_infra'
+    stub verify.sh 'exit 15'
     run_step "$j" 'Chạy verify.sh'
     [ "$status" -eq 1 ]
     [ "$(got result),$(got reason)" = 'fail_infra,infra' ]
@@ -585,9 +585,9 @@ SH
 { head -c "$n" /dev/zero | tr "\0" "\n"; echo "echo result=pass >\"\$GITHUB_OUTPUT\"; echo BI_SUA; exit 0"; } >"$f"'
   for j in verify_1 verify_2; do
     for attack in "$heredoc" "$rewrite"; do
-      for c in 'fail_code|0|fail_code|' 'fail_infra|1|fail_infra|infra'; do
-        IFS='|' read -r say rc result reason <<<"$c"
-        stub verify.sh "$attack"$'\n'"echo $say"
+      for c in '14|0|fail_code|' '15|1|fail_infra|infra'; do
+        IFS='|' read -r code rc result reason <<<"$c"
+        stub verify.sh "$attack"$'\n'"exit $code"
         run_step "$j" 'Chạy verify.sh'
         [ "$(got result),$(got reason)" = "$result,$reason" ] || { cat "$GITHUB_OUTPUT"; echo "$output"; return 1; }
         [ "$status" -eq "$rc" ] || return 1
@@ -749,7 +749,7 @@ cp "$FEEDBACK_DIFF" diff-seen; cp "$FEEDBACK_LOG" log-seen; mkdir -p "$OUT"; ech
   mkdir platform
   cp -R "$root/scripts" "$root/ai" platform/
   stub verify.sh 'mkdir -p "$OUT"; echo "AC1 đỏ: mong 200 nhận 500" >"$OUT/verify.log"
-if grep -q "^+ba" "$3"; then echo pass; else echo fail_code; fi'
+if grep -q "^+ba" "$3"; then echo pass; else echo fail_code; exit 14; fi'
   git init -q origin
   mkdir -p origin/spec origin/src origin/tests/acceptance/7
   printf -- '---\nid: 7\nstatus: approved\nsize: S\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: x\n' >origin/spec/7.md

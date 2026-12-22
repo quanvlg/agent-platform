@@ -98,14 +98,16 @@ code_change() { echo b >> src/a.txt; }
 ts() { base ts; patch code_change; }
 py() { base py; patch code_change; }
 
-# result <kết quả>: stdout có đúng một dòng là kết quả đó và thoát 0.
+# code <kết quả>: mã thoát của kết quả đó (CONTRACTS §7).
+code() { case "$1" in pass) echo 0 ;; fail_code) echo 14 ;; fail_infra) echo 15 ;; esac; }
+# result <kết quả>: thoát đúng mã của kết quả đó, và stdout có đúng một dòng là tên của nó.
 result() {
   local rc=0
   "$VERIFY" "${MODE:-build}" 4 "$P" "$R" > "$C/stdout" 2> "$C/stderr" || rc=$?
   echo "rc=$rc stdout=$(cat "$C/stdout")"
   cat "$C/stderr"
   tail -n 20 "$OUT/verify.log" 2>/dev/null
-  [ "$rc" -eq 0 ] && [ "$(cat "$C/stdout")" = "$1" ]
+  [ "$rc" -eq "$(code "$1")" ] && [ "$(cat "$C/stdout")" = "$1" ]
 }
 # step <tên>: đọc stdin làm hành vi của bước.
 step() { cat > "$C/$1.sh"; }
@@ -401,7 +403,9 @@ new_spec() { spec_case 5 approved ts "$1"; }
   spec_case 4 done ts 0
   commit
   patch new_spec 0
-  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout"
+  rc=0
+  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout" || rc=$?
+  [ "$rc" -eq 14 ]
   [ "$(cat "$C/stdout")" = fail_code ]
 }
 
@@ -410,7 +414,9 @@ new_spec() { spec_case 5 approved ts "$1"; }
   spec_case 4 done ts 0
   commit
   patch code_change
-  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout"
+  rc=0
+  "$VERIFY" plan 5 "$P" "$R" > "$C/stdout" || rc=$?
+  [ "$rc" -eq 14 ]
   [ "$(cat "$C/stdout")" = fail_code ]
 }
 

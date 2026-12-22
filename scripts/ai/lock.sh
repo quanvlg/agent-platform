@@ -5,7 +5,7 @@
 #
 #   lock.sh acquire <run_id> <issue> <mode> <ttl_s>   0 đã lấy | 3 đang bận | 1 lỗi
 #   lock.sh inspect                                  in JSON {sha,run_id,issue,mode,started_at,ttl} | 4 không có khoá
-#   lock.sh release <run_id>                         0 đã nhả hoặc không có khoá | 5 khoá của run khác
+#   lock.sh release <run_id>                         0 đã nhả (in "released") hoặc không có khoá | 5 khoá của run khác
 #   lock.sh release-stale <sha>                      0 đã nhả hoặc không có khoá | 5 khoá đã đổi
 #
 # release và release-stale đọc rồi mới xoá, không nguyên tử. Chỉ run giữ khoá và janitor
@@ -61,7 +61,8 @@ delete_if() {
     echo "Khoá hiện tại không khớp, không xoá: $info" >&2
     return 5
   fi
-  api -X DELETE "repos/$REPO/git/refs/$LOCK_REF" >/dev/null
+  api -X DELETE "repos/$REPO/git/refs/$LOCK_REF" >/dev/null || return 1
+  echo released
 }
 
 case "${1:-}" in

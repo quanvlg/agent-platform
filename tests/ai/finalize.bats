@@ -116,3 +116,31 @@ untouched() {
   has_label 7 ai:done
   grep -qF "::error::Không gỡ được nhãn ai:failed" <<<"$output"
 }
+
+@test "không có khoá (chạy lại lẻ job): không đụng nhãn, thoát 1, vẫn ghi sổ cái" {
+  rm "$FAKE_GH_STATE/refs/locks_ai"
+  export RESULT=failure REASON="agent: failure"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  untouched
+  [ "$(jq -r .run_id "$L")" = 111 ]
+}
+
+@test "inspect lỗi một lần: vẫn nhả được khoá của mình, gắn nhãn, báo lỗi" {
+  export RESULT=success FAKE_GH_FAIL_ONCE="GET repos/o/r/git/ref/locks/ai=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+  lacks_label 7 ai:running
+  grep -qF "Không đọc được khoá" <<<"$output"
+}
+
+@test "inspect lỗi kéo dài: không coi là không có khoá, không đụng nhãn, thoát 1" {
+  export RESULT=success FAKE_GH_FAIL="GET repos/o/r/git/ref/locks/ai=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  untouched
+  grep -qF "Không nhả được khoá" <<<"$output"
+}

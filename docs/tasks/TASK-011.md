@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | TASK-011 |
-| Status | Not Started |
+| Status | In Progress |
 | Priority | P0 |
 | Dependencies | TASK-010 |
 | Wave / Parallel | 8 / No |
@@ -103,4 +103,12 @@ Sau đó review độc lập và bug hunt.
 - Rollback: tắt nhánh build; đóng PR; trả SHA platform về bản trước.
 
 ## Handoff
-- Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+- Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
+- Báo cáo W011-1 (2026-12-22, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review):
+  - Đã đổi: `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`
+  - Test đỏ trước khi sửa: 19 test tên bắt đầu bằng "build"; 49 test chế độ plan giữ nguyên và xanh. Test "chế độ build: chưa hỗ trợ" bị thay vì hành vi đó hết đúng
+  - Đã chạy: 68/68 test; `bash scripts/check.sh` và ShellCheck 0.11.0 (kết quả trong tin báo Supervisor)
+  - Kiểm thực tế: ba patch code của W014-3 (issue 901, 902, 903, bỏ thay đổi `spec/`) đều qua
+  - Cấm thêm so với gói: mọi thành phần đường dẫn bắt đầu bằng dấu chấm; `node_modules/`; `CLAUDE.local.md`, `AGENTS.override.md`; `npm-shrinkwrap.json`, lockfile của yarn, pnpm, bun, poetry, `pnpm-workspace.yaml`, `binding.gyp`, `uv.toml`, `requirements*.txt`, `setup.py`, `setup.cfg`; `vitest.workspace.*`, `vitest.setup.*`, `vite.config.*`, `postcss.config.*`, `prettier.config.*`, `jsconfig.json`, `pytest.ini`, `pytest.toml`, `tox.ini`, `ruff.toml`, `pyrightconfig.json`, `mypy.ini`; `sitecustomize.py`, `usercustomize.py`, `*.pth`
+  - Diễn giải: `spec/`, `tests/acceptance/`, `ai/`, `scripts/ai/` chỉ cấm ở gốc repo, để `src/ai/` vẫn sửa được; tên file cấm ở mọi thư mục. Đổi tên tính là xoá cộng thêm: 2 file và toàn bộ số dòng
+  - Còn hở: file mà cấu hình của từng repo trỏ tới với tên khác (ví dụ `setupFiles`), và script do `package.json` gọi (`tools/`, `scripts/`), không nhận ra được theo tên

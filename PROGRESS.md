@@ -45,7 +45,7 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | In Progress | — |
 | TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | In Progress | — |
 | TASK-010 | Build và verify cỡ S | M4 | High | Human + AI | Not Started | — |
-| TASK-011 | Publish PR code | M4 | High | Human + AI | Not Started | — |
+| TASK-011 | Publish PR code | M4 | High | Human + AI | In Progress | — |
 | TASK-012 | Đánh giá MVP bằng 10 issue | M4 | Medium | Human + AI | Not Started | — |
 | TASK-014 | Thử tay Boss và Worker | M2 | Medium | Human + AI | In Progress | #14 |
 | TASK-015 | Chọn phần Full đáng làm | M5 | Low | Human + AI | Not Started | — |

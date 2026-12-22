@@ -18,7 +18,6 @@ mode="$1" issue="$2" size="$3" patch="$4" repo="$5"
 [[ "$mode" == plan || "$mode" == build ]] || usage
 [[ "$issue" =~ ^[1-9][0-9]*$ ]] || usage
 [[ "$size" == S || "$size" == M ]] || usage
-[[ "$mode" == plan ]] || { echo "check_patch: chế độ build chưa hỗ trợ (W011-1)" >&2; exit 1; }
 
 # clean <chuỗi>: một dòng, không tạo được lệnh `::` hay `##[` của Actions.
 clean() {
@@ -77,6 +76,35 @@ run numstat "$tmp/forward" "${apply[@]}" --numstat -z "$tmp/patch"
 run "numstat -R" "$tmp/reverse" "${apply[@]}" -R --numstat -z "$tmp/patch"
 run summary "$tmp/summary" "${apply[@]}" --summary "$tmp/patch"
 
+# build_forbidden <đường dẫn>: 0 khi Worker không được chạm. Không phân biệt hoa thường.
+build_forbidden() {
+  local p
+  p="$(tr '[:upper:]' '[:lower:]' <<<"$1")"
+  # Vùng cấm tính từ gốc repo.
+  case "$p" in
+    spec | spec/* | tests/acceptance | tests/acceptance/* | ai | ai/* | scripts/ai | scripts/ai/*) return 0 ;;
+  esac
+  # Thành phần ẩn (.github, .claude, .npmrc, .gitattributes...) và thư viện chép tay, ở mọi thư mục.
+  case "/$p/" in
+    */.* | */node_modules/*) return 0 ;;
+  esac
+  case "${p##*/}" in
+    # Chỉ dẫn agent, chủ sở hữu
+    claude.md | claude.local.md | agents.md | agents.override.md | codeowners) return 0 ;;
+    # Khai báo thư viện, lockfile, script cài đặt
+    package.json | package-lock.json | npm-shrinkwrap.json | yarn.lock | pnpm-lock.yaml | \
+      pnpm-workspace.yaml | bun.lock | bun.lockb | binding.gyp | pyproject.toml | uv.lock | uv.toml | \
+      poetry.lock | requirements*.txt | setup.py | setup.cfg) return 0 ;;
+    # Cấu hình mà công cụ test, lint, typecheck tự nạp
+    vitest.config.* | vitest.workspace.* | vitest.setup.* | vite.config.* | postcss.config.* | \
+      eslint.config.* | prettier.config.* | tsconfig*.json | jsconfig.json | conftest.py | pytest.ini | \
+      pytest.toml | tox.ini | ruff.toml | pyrightconfig.json | mypy.ini) return 0 ;;
+    # Python tự chạy lúc khởi động
+    sitecustomize.py | usercustomize.py | *.pth) return 0 ;;
+  esac
+  return 1
+}
+
 # check_path <đường dẫn>
 check_path() {
   local p="$1"
@@ -84,6 +112,8 @@ check_path() {
     add "đường dẫn có ký tự không được phép: $p"
   elif [[ "$p" == /* || "/$p/" == */../* ]]; then
     add "đường dẫn tuyệt đối hoặc có ..: $p"
+  elif [[ "$mode" == build ]]; then
+    if build_forbidden "$p"; then add "chế độ build cấm sửa: $p"; fi
   elif [[ "$p" != "spec/$issue.md" && "$p" != "tests/acceptance/$issue/"?* ]]; then
     add "ngoài vùng cho phép của issue $issue: $p"
   elif [[ "$p" == tests/* ]] && [[ "/$p" == */.* || ! "${p##*/}" =~ ^(.*\.test\.ts|test_.*\.py)$ ]]; then
@@ -110,9 +140,11 @@ while IFS= read -r line; do
   esac
 done <"$tmp/summary"
 
-# Sửa SPEC đã merge nằm ngoài phạm vi TASK-009.
-run ls-tree "$tmp/entry" ls-tree HEAD -- "spec/$issue.md"
-[[ ! -s "$tmp/entry" ]] || add "spec/$issue.md đã có, chế độ plan không sửa SPEC đã merge"
+if [[ "$mode" == plan ]]; then
+  # Sửa SPEC đã merge nằm ngoài phạm vi TASK-009.
+  run ls-tree "$tmp/entry" ls-tree HEAD -- "spec/$issue.md"
+  [[ ! -s "$tmp/entry" ]] || add "spec/$issue.md đã có, chế độ plan không sửa SPEC đã merge"
+fi
 
 # Không đi xuyên qua symlink hay file có sẵn.
 for p in "${paths[@]}"; do
@@ -159,13 +191,26 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' p; do
 done <"$tmp/raw"
 (( changed )) || add "patch rỗng: không đổi gì"
 
+files=0 lines=0
 while IFS= read -r -d '' rec; do
-  [[ "$rec" != -$'\t'* ]] || add "file binary: ${rec##*$'\t'}"
+  if [[ "$rec" == -$'\t'* ]]; then
+    add "file binary: ${rec##*$'\t'}"
+    continue
+  fi
+  IFS=$'\t' read -r added deleted _ <<<"$rec"
+  files=$((files + 1)) lines=$((lines + added + deleted))
 done <"$tmp/stat"
 
-(( has_spec )) || add "thiếu spec/$issue.md"
-(( has_test )) || add "thiếu test trong tests/acceptance/$issue/"
-[[ "$size" == S ]] || add "chế độ plan chỉ nhận cỡ S, được duyệt: $size"
+[[ "$size" == S ]] || add "chế độ $mode chỉ nhận cỡ S, được duyệt: $size"
+if [[ "$mode" == plan ]]; then
+  (( has_spec )) || add "thiếu spec/$issue.md"
+  (( has_test )) || add "thiếu test trong tests/acceptance/$issue/"
+else
+  # publish đổi thêm dòng status của SPEC: 1 file, 2 dòng.
+  files=$((files + 1)) lines=$((lines + 2))
+  (( files <= 5 )) || add "vượt cỡ S: $files file (tối đa 5, đã tính SPEC)"
+  (( lines <= 150 )) || add "vượt cỡ S: $lines dòng thêm và xoá (tối đa 150, đã tính SPEC)"
+fi
 
 # Front-matter chỉ gồm đúng ba dòng id, status, size, mỗi khoá một lần. Chặt như vậy để
 # acceptance.sh và acceptance_report.py không thể đọc ra giá trị khác.
@@ -193,7 +238,7 @@ check_spec() {
   (( statuses == 1 )) || add "SPEC: cần đúng một dòng status: approved"
   (( sizes == 1 )) || add "SPEC: cần đúng một dòng size: S"
 }
-if (( has_spec )); then
+if [[ "$mode" == plan ]] && (( has_spec )); then
   run cat-file "$tmp/spec" cat-file blob ":spec/$issue.md"
   check_spec "$tmp/spec"
 fi

@@ -3,9 +3,9 @@
 # nên acquire là nguyên tử. Metadata của khoá (JSON) nằm trong message của một commit
 # không có parent mà ref trỏ tới; commit dùng lại tree của nhánh mặc định.
 #
-#   lock.sh acquire <run_id> <issue> <mode> <ttl_s>   0 đã lấy | 3 đang bận | 1 lỗi
+#   lock.sh acquire <run_id> <issue> <mode> <ttl_s>   0 đã lấy | 3 đang bận (đã đọc được khoá) | 1 lỗi
 #   lock.sh inspect                                  in JSON {sha,run_id,issue,mode,started_at,ttl} | 4 không có khoá
-#   lock.sh release <run_id>                         0 đã nhả hoặc không có khoá | 5 khoá của run khác
+#   lock.sh release <run_id>                         0 đã nhả (in "released") hoặc không có khoá | 5 khoá của run khác
 #   lock.sh release-stale <sha>                      0 đã nhả hoặc không có khoá | 5 khoá đã đổi
 #
 # release và release-stale đọc rồi mới xoá, không nguyên tử. Chỉ run giữ khoá và janitor
@@ -38,7 +38,19 @@ acquire() {
   if api -X POST "repos/$REPO/git/refs" -f ref="refs/$LOCK_REF" -f sha="$commit" >/dev/null; then
     return 0
   fi
-  [[ "$(api_status)" == 422 ]] && return 3
+  # 422 không chắc là "đang bận", và lỗi khác (vd 502) có thể đến sau khi ref đã tạo:
+  # đọc lại khoá rồi mới kết luận. Lỗi gốc đã được api in ra stderr.
+  local code info owner=""
+  code="$(api_status)"
+  if info="$(inspect)"; then
+    owner="$(jq -r .run_id <<<"$info")"
+  fi
+  if [[ "$code" == 422 ]]; then
+    [[ -n "$owner" ]] && return 3
+  elif [[ "$owner" == "$run_id" ]]; then
+    return 0
+  fi
+  echo "Không tạo được khoá (HTTP $code)" >&2
   return 1
 }
 
@@ -48,7 +60,21 @@ inspect() {
     [[ "$(api_status)" == 404 ]] && return 4
     return 1
   fi
-  api "repos/$REPO/git/commits/$sha" --jq .message | jq -c --arg sha "$sha" '{sha:$sha} + .'
+  local msg
+  msg="$(api "repos/$REPO/git/commits/$sha" --jq .message)" || return 1
+  # Metadata là dữ liệu không tin cậy: nơi gọi đưa nó vào $(( )), mà bash chạy lệnh nằm
+  # trong chuỗi ở đó. Chỉ trả ra đúng các trường đã kiểm kiểu.
+  if ! jq -ces --arg sha "$sha" '
+    def uint: type == "number" and (tostring | test("\\A[0-9]{1,12}\\z"));
+    if length == 1 and (.[0] | type == "object"
+        and (.run_id | type == "string" and test("\\A[0-9]+\\z"))
+        and (.issue | uint) and (.started_at | uint) and (.ttl | uint)
+        and (.mode == "plan" or .mode == "build"))
+    then .[0] | {sha: $sha, run_id, issue, mode, started_at, ttl}
+    else error("metadata") end' <<<"$msg" 2>/dev/null; then
+    echo "::error::Metadata khoá hỏng (commit $sha). Khoá kẹt tới khi Owner xoá tay: gh api -X DELETE repos/$REPO/git/refs/$LOCK_REF" >&2
+    return 1
+  fi
 }
 
 # delete_if <jq-filter>: xoá khoá nếu metadata thoả điều kiện; 5 nếu không.
@@ -61,7 +87,8 @@ delete_if() {
     echo "Khoá hiện tại không khớp, không xoá: $info" >&2
     return 5
   fi
-  api -X DELETE "repos/$REPO/git/refs/$LOCK_REF" >/dev/null
+  api -X DELETE "repos/$REPO/git/refs/$LOCK_REF" >/dev/null || return 1
+  echo released
 }
 
 case "${1:-}" in

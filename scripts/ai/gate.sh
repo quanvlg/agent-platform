@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Bước đầu của agent.yml: kiểm điều kiện, lấy khoá, đổi nhãn sang ai:running.
-# Ghi vào $GITHUB_OUTPUT: proceed, locked, mode, body_sha256.
+# Ghi vào $GITHUB_OUTPUT: attempt, proceed, locked, mode, body_sha256.
 # Thoát 0 khi đã quyết định chạy hoặc bỏ qua; khác 0 khi gặp lỗi không lường trước.
 # Khi đã lấy được khoá thì ghi locked=true ngay, để job finalize nhả khoá kể cả khi các bước sau lỗi.
 #
 # Env: REPO, AI_ENABLED, LABEL, SENDER, ISSUE_NUMBER, ISSUE_AUTHOR_ASSOCIATION, ISSUE_BODY,
-#      RUN_ID, LOCK_TTL_SECONDS, GITHUB_OUTPUT. Tất cả lấy từ payload sự kiện qua `env:`,
+#      RUN_ID, RUN_ATTEMPT, LOCK_TTL_SECONDS, GITHUB_OUTPUT. Tất cả lấy từ payload sự kiện qua `env:`,
 #      không nội suy vào lệnh.
 set -euo pipefail
 # shellcheck source=scripts/ai/common.sh
 source "$(dirname "$0")/common.sh"
 
-: "${GITHUB_OUTPUT:?}" "${ISSUE_NUMBER:?}" "${RUN_ID:?}" "${LOCK_TTL_SECONDS:?}"
+: "${GITHUB_OUTPUT:?}" "${ISSUE_NUMBER:?}" "${RUN_ID:?}" "${RUN_ATTEMPT:?}" "${LOCK_TTL_SECONDS:?}"
 
 out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
 
@@ -26,6 +26,10 @@ skip() {
 sha256() {
   if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1
 }
+
+# Job sau so attempt này với attempt của chính nó: "Re-run failed jobs" giữ output cũ
+# của gate mà không giữ khoá.
+out attempt "$RUN_ATTEMPT"
 
 case "${LABEL:-}" in
   ai:plan) mode=plan ;;

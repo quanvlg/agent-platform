@@ -76,3 +76,13 @@ setup() {
   [ "$status" -eq 2 ]
   [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
 }
+
+@test "comment khi thành công lỗi: khoá đã nhả, nhãn đúng, vẫn ghi sổ cái, thoát 1" {
+  export RESULT=success FAKE_GH_FAIL="POST repos/o/r/issues/7/comments=500"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 1 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:done
+  lacks_label 7 ai:running
+  [ "$(jq -r .result "$L")" = "success" ]
+}

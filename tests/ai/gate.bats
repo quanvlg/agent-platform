@@ -104,3 +104,45 @@ setup() {
   [ "$status" -ne 0 ]
   [ "$(output_of locked)" = "false" ]
 }
+
+@test "lấy được khoá: gỡ nhãn kết quả cũ" {
+  for old in ai:failed ai:done; do
+    rm -f "$FAKE_GH_STATE/refs/locks_ai"
+    printf 'ai:plan\n%s\n' "$old" > "$FAKE_GH_STATE/labels/7"
+    run "$AI/gate.sh"
+    [ "$status" -eq 0 ]
+    has_label 7 ai:running
+    lacks_label 7 "$old"
+  done
+}
+
+@test "đang bận: nhãn kết quả cũ giữ nguyên" {
+  printf 'ai:plan\nai:failed\nai:done\n' > "$FAKE_GH_STATE/labels/7"
+  seed_lock 999 3 500 3000
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+  has_label 7 ai:done
+}
+
+@test "bị từ chối: nhãn kết quả cũ giữ nguyên" {
+  printf 'ai:plan\nai:failed\n' > "$FAKE_GH_STATE/labels/7"
+  export ISSUE_AUTHOR_ASSOCIATION=CONTRIBUTOR
+  run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  has_label 7 ai:failed
+}
+
+@test "lỗi API khi gỡ nhãn cũ: gate lỗi, locked=true, finalize vẫn nhả khoá" {
+  printf 'ai:plan\nai:done\n' > "$FAKE_GH_STATE/labels/7"
+  export FAKE_GH_FAIL="DELETE repos/o/r/issues/7/labels/ai:done=500"
+  run "$AI/gate.sh"
+  [ "$status" -ne 0 ]
+  [ "$(output_of locked)" = "true" ]
+  lacks_label 7 ai:running
+  unset FAKE_GH_FAIL
+  MODE=plan RESULT=failure RUN_URL=u run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:failed
+}

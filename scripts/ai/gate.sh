@@ -70,5 +70,9 @@ case "$rc" in
 esac
 
 label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 ))
+# Issue chỉ mang một nhãn trạng thái: gỡ kết quả của lần chạy trước.
+for old in ai:done ai:failed; do
+  label_remove "$ISSUE_NUMBER" "$old" || (( $? == 4 ))
+done
 label_add "$ISSUE_NUMBER" ai:running
 out proceed true

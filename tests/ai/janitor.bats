@@ -49,14 +49,18 @@ setup() {
   lacks_label 7 ai:failed
 }
 
-@test "quá TTL dù run còn chạy: nhả khoá" {
+@test "quá TTL mà run còn chạy: giữ khoá, thoát 1, issue vẫn ai:running" {
   seed_lock 111 7 1000 3000
   echo in_progress > "$FAKE_GH_STATE/runs/111"
+  echo 7 > "$FAKE_GH_STATE/open_issues"
   echo ai:running > "$FAKE_GH_STATE/labels/7"
   run "$AI/janitor.sh"
-  [ "$status" -eq 0 ]
-  [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
-  has_label 7 ai:failed
+  [ "$status" -eq 1 ]
+  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
+  has_label 7 ai:running
+  lacks_label 7 ai:failed
+  [ ! -f "$FAKE_GH_STATE/comments/7" ]
+  [[ "$output" == *"::error::"*"run 111"*"Owner huỷ run"* ]]
 }
 
 @test "issue kẹt ở ai:running mà không giữ khoá: -> ai:failed" {

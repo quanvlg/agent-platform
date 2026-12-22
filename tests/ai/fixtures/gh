@@ -15,7 +15,7 @@
 #   jobs/<run_id>_<n>               mỗi dòng "tên job|conclusion"
 # FAKE_GH_PAGE_SIZE giới hạn số run mỗi trang (mặc định theo per_page); FAKE_GH_TOTAL ghi đè total_count.
 #   calls                           nhật ký "METHOD endpoint" của mọi lời gọi
-# Tiêm lỗi: FAKE_GH_FAIL="METHOD endpoint=HTTP_CODE" (vd "POST repos/o/r/issues/7/labels=500");
+# Tiêm lỗi: FAKE_GH_FAIL="METHOD endpoint=HTTP_CODE" (CODE "net" là lỗi mạng, không có mã HTTP) (vd "POST repos/o/r/issues/7/labels=500");
 #   FAKE_GH_FAIL_ONCE cùng cú pháp nhưng chỉ lỗi một lần.
 # Endpoint ngoài danh sách -> thoát 99 để test lộ ra ngay.
 set -euo pipefail
@@ -60,6 +60,7 @@ field() { jq -r --arg k "$1" '.[$k] // empty' <<<"$fields_json"; }
 
 http_error() {
   local code="$1" msg
+  if [[ "$code" == net ]]; then echo "error connecting to api.github.com" >&2; exit 1; fi
   case "$code" in
     404) msg="Not Found" ;; 409) msg="Conflict" ;;
     422) msg="Reference already exists" ;; *) msg="Server Error" ;;

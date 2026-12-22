@@ -157,3 +157,10 @@ meta() { jq -nc "{run_id:\"111\", issue:7, mode:\"plan\", started_at:500, ttl:30
   [ ! -e pwned ]
   [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
 }
+
+@test "lỗi mạng (không có mã HTTP): vẫn in log, thoát 1" {
+  export FAKE_GH_FAIL="GET repos/o/r/git/ref/locks/ai=net"
+  run "$AI/lock.sh" inspect
+  [ "$status" -eq 1 ]
+  grep -qF "error connecting" <<<"$output"
+}

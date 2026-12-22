@@ -8,7 +8,7 @@ Nền tảng cho AI Software OS: reusable workflow, script và cấu hình agent
 
 Trước khi gọi model thật, cần đạt [M2.5](docs/DESIGN_v2.md#thứ-tự-triển-khai). Các yêu cầu v2.1 chưa được triển khai đầy đủ.
 
-**Bắt đầu tại [hướng dẫn thiết lập](docs/SETUP_GUIDE.md)** để chạy test local và chuẩn bị repo thử. Ở GĐ2, `ai:done` chỉ xác nhận luồng mô phỏng đã hoàn tất. Workflow chưa gọi model hay mở PR.
+**Bắt đầu:** chạy `bash scripts/check.sh` để kiểm tra trên máy, xem [công cụ khuyên dùng](docs/RECOMMENDED.md), rồi làm theo mục Cài đặt để chuẩn bị repo thử. Ở GĐ2, `ai:done` chỉ xác nhận luồng mô phỏng đã hoàn tất. Workflow chưa gọi model hay mở PR.
 
 Repo theo bộ quy tắc engineering-template: `CLAUDE.md` (hiến chương, lệnh), `AGENTS.md` (vai trò, Git), `QUALITY_GATES.md`, mỗi task một file `docs/tasks/TASK-NNN.md`.
 
@@ -28,8 +28,8 @@ Repo theo bộ quy tắc engineering-template: `CLAUDE.md` (hiến chương, l�
 | `tests/` | bats; `tests/ai/fixtures/gh` là `gh` giả cho test |
 | `CLAUDE.md`, `AGENTS.md`, `QUALITY_GATES.md`, `TECHNICAL_BASELINE.md` | Quy tắc làm việc cho người và agent |
 | `PROGRESS.md`, `docs/tasks/` | Tiến độ: mỗi task một dòng và một file |
-| `docs/` | `PROJECT`, `DELIVERY_PLAN`, `ARCHITECTURE`, `DOMAIN`, `SECURITY`, `TEST_STRATEGY`, `DESIGN_v2` |
-| `templates/` | Mẫu TASK, SPEC, TEST_PLAN, REVIEW |
+| `docs/` | `PROJECT`, `DELIVERY_PLAN`, `ARCHITECTURE`, `DOMAIN`, `SECURITY`, `TEST_STRATEGY`, `DESIGN_v2`, `RUNBOOK`, `RECOMMENDED` |
+| `templates/` | Mẫu TASK, SPEC, REVIEW |
 | `.claude/commands/` | `/start-task`, `/finish-task`, `/review-task`, `/status` |
 
 Lệnh lint/test: `CLAUDE.md` §2.
@@ -42,6 +42,7 @@ Các bước này cần quyền trên tài khoản GitHub và Tailscale, nên ag
 1. Tạo repo public `agent-platform`, thay `__GH_OWNER__` trong `CODEOWNERS`, rồi push. Bật secret scanning, push protection và CodeQL default setup.
 2. Khi `ci-gate` đã chạy xanh ít nhất một lần: `scripts/admin/apply_ruleset.sh <owner>/agent-platform platform`.
 3. Chép file sang repo sản phẩm: `scripts/admin/bootstrap_product.sh <owner> <sha-platform-trên-main> <đường-dẫn-repo-sản-phẩm>`. Repo sản phẩm cần có các script `format:check`, `lint`, `typecheck`, `test:coverage` trong `package.json`, và bật pyright strict.
+   Script giữ nguyên file đã có, nên đối chiếu từng file bị bỏ qua với `bootstrap/product/`. Trong mỗi workflow, SHA sau `@` ở `uses` phải trùng `platform_ref`.
 4. Khi `ci / ci-gate` đã chạy: `scripts/admin/apply_ruleset.sh <owner>/<sản-phẩm> product`.
 5. Tạo GitHub App với quyền: Contents RW, Pull requests RW, Issues RW, **Actions R**, Metadata R; **không** có Workflows. Cài App vào repo sản phẩm.
 
@@ -91,14 +92,3 @@ Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không
 - Human tạo hoặc duyệt task (G0), duyệt plan cho task High risk, review và merge PR.
 - AI làm theo `CLAUDE.md` §6 và ghi Handoff vào task file. Nhờ vậy phiên làm việc sau, hoặc agent khác, đọc là làm tiếp được.
 - `bash scripts/check-progress.sh` chạy ở local và trong CI để giữ `PROGRESS.md` khớp với các task file.
-
-## Công cụ tùy chọn
-
-**bug-hunter**: skill săn bug theo kiểu đối kháng (Hunter tìm → Skeptic bác bỏ → Referee quyết định). Bắt buộc dùng cho task High risk, khuyến nghị cho Medium. Quy tắc dùng: `docs/TEST_STRATEGY.md` §9.
-
-```bash
-npx skills add codexstar69/bug-hunter
-```
-
-- Đây là mã của bên thứ ba. Đọc `SKILL.md` của skill và pin version trước khi cài vào dự án.
-- Chỉ dùng phần báo cáo phát hiện. Không áp dụng branch auto-fix mà skill tạo ra.

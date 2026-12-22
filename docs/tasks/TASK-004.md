@@ -46,4 +46,6 @@ Nguy cơ nhầm yêu cầu thiết kế với tính năng đã triển khai. Gi�
 - AC1 đạt ở Luồng làm việc. AC2 đạt ở Khoá và vòng đời task, Cổng chất lượng và Vận hành và chi phí. AC3 đạt ở Thứ tự triển khai và bảng milestone.
 - macOS, 16/12/2026. Kiểm tra tiến độ đạt 4 task, diff và liên kết nội bộ đạt. Đã rà phạm vi, chỉ thay tài liệu.
 - Không chạy lại test runtime hay CI vì thay đổi chỉ gồm Markdown. Chưa có môi trường GitHub để kiểm chứng M1–M2.
+- 2026-12-22, Claude Code: thêm ADR-006 và ADR-007, sửa DESIGN_v2, DOMAIN, TEST_STRATEGY, DELIVERY_PLAN và trang review cho khớp; thêm `docs/RUNBOOK.md`. Chỉ đổi tài liệu.
+- 2026-12-22, công cụ và tinh gọn: thêm skill `check`, `scripts/check.sh`, `docs/RECOMMENDED.md`; tắt ba plugin nặng trong `.claude/settings.json`; bỏ `docs/SETUP_GUIDE.md` (trùng README) và `templates/TEST_PLAN.md` (trùng mục Verification của task). Script có thử ca lỗi gieo sẵn: báo FAIL và thoát mã 1.
 - Còn R-01 đến R-06. Owner duyệt cỡ task, ngưỡng thử và ngân sách. Tiếp theo thực hiện TASK-002 trên repo thử. Chưa mở PR.

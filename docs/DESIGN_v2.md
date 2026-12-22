@@ -40,7 +40,7 @@ Orca và LangGraph được để sau, kèm tín hiệu đo được cho biết 
 | Vai | Công cụ | Model | Vì sao |
 | --- | --- | --- | --- |
 | Boss (lập SPEC) | Claude Code: chỉ đọc repo, chỉ ghi `spec/` và `tests/acceptance/` | Mạnh nhất | SPEC sai thì mọi bước sau đều sai. Boss viết bảng AC → test và test chấp nhận, chia nhỏ mọi task lớn hơn `size:M` |
-| Spec critic | Script gọi OmniRoute | Model của hãng khác | Tìm chỗ mơ hồ, AC không kiểm chứng được, thiếu edge case trước khi bạn duyệt. Rẻ, và bắt lỗi ở chỗ đắt nhất |
+| Spec critic (mặc định tắt, ADR-007) | Script gọi OmniRoute | Model của hãng khác | Tìm chỗ mơ hồ, AC không kiểm chứng được, thiếu edge case trước khi bạn duyệt. Bật khi Owner phải trả lại hơn 30% SPEC trong đợt thử |
 | Worker (viết code và test bổ sung) | Claude Code, không shell, chỉ cân nhắc `run_checks` ở M5 | Tầm trung cho `size:S`, mạnh cho `size:M`; chỉ nâng model ở lượt 2 khi lỗi cần suy luận thêm | Chạy nhiều lượt nhất nên chọn model theo độ khó. Không được sửa test đã khoá |
 | Reviewer diff | Script gọi OmniRoute, kiểm từng AC song song, xuất JSON | Model của hãng khác | Góc nhìn khác, chỉ tư vấn, không chặn merge |
 
@@ -49,7 +49,7 @@ Chọn model theo vai tại một nơi khi tích hợp M3. Ghi model thực tế
 ## Luồng làm việc
 
 1. **Gate** kiểm tra quyền, tác giả, nhãn và công tắc. Chốt nội dung issue theo sự kiện, hash, SHA gốc của sản phẩm và SHA platform. Chỉ bắt đầu xử lý khi đã lấy khoá.
-2. **Plan** tạo SPEC và test cho đúng issue. Mỗi AC có ID test, đường dẫn và kết quả mong đợi. Critic ghi nhận điểm mơ hồ. Kiểm thử trên mã gốc rồi mở PR SPEC để Owner duyệt. Chỉ bản đã merge vào `main` mới được dùng để build.
+2. **Plan** tạo SPEC và test cho đúng issue. Mỗi AC có ID test, đường dẫn và kết quả mong đợi. Script kiểm test: đủ test cho từng AC, đỏ đúng lý do trên mã gốc. Đạt mới mở PR SPEC để Owner duyệt bảng AC; Owner chỉ cần đọc mã test khi task thuộc quy trình High. Không đạt thì kết thúc run, không gọi thêm model. Chỉ bản đã merge vào `main` mới được dùng để build.
 3. **Build** nhận SPEC `approved` đúng issue và đúng kích thước. Worker chỉ sửa code và test bổ sung. Tối đa hai vòng agent → verify. Chỉ thử lại lỗi có thể sửa bằng code. Lỗi hạ tầng hoặc hết lượt của gói thuê bao kết thúc run.
 4. **Verify** áp patch lên SHA đã chốt. Kiểm tra test của SPEC đích theo kỳ vọng `done` trên bản tạm, giữ nguyên kỳ vọng các SPEC khác. Chạy lint, typecheck và test. Ghi nhận SHA gốc và nội dung patch đã qua kiểm tra.
 5. **Publish** đối chiếu lại SHA, patch và phạm vi. Nếu nhánh gốc đã đổi, dừng để kiểm lại. Chỉ logic cố định của platform được đổi đúng trường `status` của SPEC đích từ `approved` sang `done` trong PR code. So sánh phần còn lại với bản đã duyệt, kể cả test. CI chạy lại trên PR. Trạng thái trên `main` chỉ đổi khi Owner merge.
@@ -157,6 +157,7 @@ Không đặt trần tiền (Owner quyết định ngày 17/12/2026). Kiểm tra
 
 Cách tiết kiệm token, áp dụng khi tích hợp model ở M3 và M4:
 
+- Đường chính mỗi issue có 2 phiên model: Boss viết SPEC kèm test, Worker viết code. Vòng build thứ hai thêm 1 phiên. Critic và reviewer mặc định tắt trong MVP (ADR-007).
 - Chọn model nhỏ nhất đủ cho vai và cỡ task. Chỉ nâng model ở vòng hai.
 - Chỉ đưa SPEC, test và file liên quan vào ngữ cảnh. Không đưa cả repo hay lịch sử các run cũ.
 - Vòng hai chỉ gửi lỗi đã cắt gọn và diff hiện tại.

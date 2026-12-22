@@ -12,8 +12,8 @@
 | Dependencies | TASK-001, TASK-004 |
 | Wave / Parallel | 2 / No |
 | Execution environment | Máy hiện tại / macOS |
-| Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / Medium |
+| Agent | Claude Code hoặc Codex |
+| AI / Model / Reasoning | TBD / Theo §5 / Medium |
 | Verification environment | macOS và GitHub Actions ubuntu-24.04 |
 | Reviewer | Reviewer độc lập và Owner |
 
@@ -31,6 +31,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 - [x] `scripts/ci/acceptance.sh`: test chấp nhận theo `status:` của SPEC.
 - [x] CI của repo này (`ci.yml`): docs, shellcheck, actionlint, bats, zizmor.
 - [x] Template repo sản phẩm, ruleset, script bootstrap/áp ruleset.
+- [ ] CI mẫu dùng npm thay pnpm (Owner chốt ngày 2026-12-22): action setup, `product-ci.yml`, `acceptance.sh` và `bootstrap/product/`.
 - [ ] Owner tạo repo, áp ruleset, tạo GitHub App (`README.md` "Cài đặt" GĐ1).
 
 ### Out of scope
@@ -41,7 +42,7 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 Đối chiếu FR-01 / AC-01 trong [PROJECT](../PROJECT.md) và [ma trận kiểm thử](../TEST_STRATEGY.md#3-test-design).
 
-- [ ] AC1: Trên repo sản phẩm thử, 5 PR thử trong `README.md` "Kiểm chứng trên GitHub" GĐ1 cho kết quả `ci / ci-gate` đúng như bảng.
+- [ ] AC1 (AC-01): Trên repo sản phẩm thử, 5 PR thử trong `README.md` "Kiểm chứng trên GitHub" GĐ1 cho kết quả `ci / ci-gate` đúng như bảng.
 - [ ] AC2: Ruleset chặn merge khi `ci-gate` đỏ hoặc thiếu lượt duyệt của code owner.
 - [ ] AC3: `ci-gate` của repo platform xanh trên `main`.
 - [x] AC4: `acceptance.sh` đúng với 10 kịch bản trong `tests/ci/acceptance.bats`.
@@ -73,7 +74,8 @@ Dựng cổng chất lượng bắt buộc trước khi có agent: repo sản ph
 
 - 2026-12-17: PR #1 ban đầu đỏ vì zizmor online không truy cập được `__GH_OWNER__` trong file mẫu. Sửa bằng cách sinh mẫu rồi quét, ghim zizmor 1.33.1. Ba bước setup trong `product-ci.yml` bỏ qua rule `self-repository` vì cú pháp `$/` chưa kiểm chứng. `ci-gate` của PR #1 và #2 xanh.
 - 2026-12-17, bypass (R-01): tách ruleset sản phẩm thành `ruleset.json` (PR và CI, không ai bypass) và `ruleset-review.json` (lượt duyệt, admin bypass qua PR). `apply_ruleset.sh` áp cả hai. Thêm `tests/admin/ruleset.bats`, 6 test: 2 đỏ trước khi sửa, sau đó 6/6 đạt với `gh` giả. Chưa áp lên GitHub. Khi thử AC2, dùng PR do App mở hoặc xác nhận GitHub yêu cầu bấm bypass.
-- Repo thử `quanvlg/test_multi_agents` (public) cần: pnpm, `.tool-versions`, `test:coverage`, một gói Python nhỏ và workflow gọi CI dùng chung đặt tên `platform-ci.yml`.
+- Repo thử `quanvlg/test_multi_agents` (public) cần: `.tool-versions`, `test:coverage`, một gói Python nhỏ và workflow gọi CI dùng chung đặt tên `platform-ci.yml`.
+- 2026-12-22: repo thử dùng npm (`package-lock.json`), Node 26, đã có CI riêng `ci` (đang đỏ trên `main` tại `6aa03e5`) và `owner-ci-verifier` (job `e2-verify`, xanh). Đã áp ruleset tạm `main-protection` với `e2-verify`, đọc lại qua API thấy đủ 4 rule, chưa thử push. Owner chốt dùng npm.
 - Changed files: xem "Relevant files". Đợt chuẩn hoá ngày 2026-12-13: đổi `ci-org.yml` → `product-ci.yml`; gộp `self-ci.yml` vào `ci.yml`; `acceptance.sh` dùng `find` thay `globstar` (chạy được với bash 3.2); thêm `cooldown` cho Dependabot (zizmor báo); shellcheck không quét file `.bats` nữa (bản cũ quét nên sẽ lỗi).
 - Tests run + results: macOS, 2026-12-13. `bats tests/ci` 10/10 pass; shellcheck pass; actionlint 1.7.12 pass (cả workflow trong `bootstrap/`); zizmor 1.16.3 `--offline`: 0 finding.
 - Not tested + reason: mọi thứ trên GitHub (repo chưa push). Đã gieo lỗi để thử: chưa làm cho `product-ci.yml`, vì không chạy local được.

@@ -12,8 +12,8 @@
 | Dependencies | TASK-002 |
 | Wave / Parallel | 3 / No |
 | Execution environment | Máy hiện tại / macOS |
-| Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / High |
+| Agent | Claude Code hoặc Codex |
+| AI / Model / Reasoning | TBD / Theo §5 / High |
 | Verification environment | macOS và GitHub Actions ubuntu-24.04 |
 | Reviewer | Reviewer độc lập và Owner |
 
@@ -45,7 +45,7 @@ Có đủ khung vận hành trước khi gọi model: giao task bằng nhãn, m�
 Đối chiếu FR-02 / AC-02 trong [PROJECT](../PROJECT.md) và [ma trận kiểm thử](../TEST_STRATEGY.md#3-test-design).
 
 - [x] AC1: 40 test trong `tests/ai/` pass, phủ BR-001..BR-010 của `docs/DOMAIN.md`.
-- [ ] AC2: Trên repo sản phẩm thử, 8 kịch bản GĐ2 trong `README.md` "Kiểm chứng trên GitHub" cho đúng kết quả mong đợi.
+- [ ] AC2 (AC-02): Trên repo sản phẩm thử, 8 kịch bản GĐ2 trong `README.md` "Kiểm chứng trên GitHub" cho đúng kết quả mong đợi.
 - [ ] AC3: Đã kiểm 3 giả định ở `docs/ARCHITECTURE.md` "Open questions" (ref ngoài `heads/`, secret environment trong reusable workflow, output khi step lỗi); kết quả ghi vào ARCHITECTURE.
 - [ ] AC4: Review độc lập và bug hunt cho task High risk (`QUALITY_GATES.md` §2), kết quả ghi trong Handoff.
 

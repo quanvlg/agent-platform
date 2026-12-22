@@ -5,11 +5,11 @@
 | ID | TASK-007 |
 | Status | Not Started |
 | Priority | P0 |
-| Dependencies | TASK-003 |
-| Wave / Parallel | 4 / No |
+| Dependencies | TASK-006 |
+| Wave / Parallel | 5 / No |
 | Execution environment | Máy hiện tại / macOS |
-| Agent | Codex |
-| AI / Model / Reasoning | ChatGPT / gpt-6.2-sol / High |
+| Agent | Claude Code hoặc Codex |
+| AI / Model / Reasoning | TBD / Theo §5 / High |
 | Verification environment | GitHub Actions ubuntu-24.04 |
 | Reviewer | Reviewer độc lập và Owner |
 | Milestone | M2.5 |
@@ -23,7 +23,7 @@
 ## Context / evidence
 - AC: AC-04 trong [PROJECT](../PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21).
 - Scope và bằng chứng: [DELIVERY_PLAN](../DELIVERY_PLAN.md#2-feature-breakdown), [TEST_STRATEGY](../TEST_STRATEGY.md#3-test-design), [DESIGN_v2](../DESIGN_v2.md).
-- Tiền nhiệm: TASK-003. Chưa Ready khi tiền nhiệm chưa Done.
+- Tiền nhiệm: TASK-006. Chưa Ready khi tiền nhiệm chưa Done.
 
 ## Scope
 ### In scope

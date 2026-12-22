@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Quy tắc làm việc trong `agent-platform`, repo chứa workflow GitHub Actions dùng chung, script Bash và mẫu khởi tạo repo sản phẩm. Xem [hướng dẫn thiết lập](docs/SETUP_GUIDE.md) để chuẩn bị môi trường.
+Quy tắc làm việc trong `agent-platform`, repo chứa workflow GitHub Actions dùng chung, script Bash và mẫu khởi tạo repo sản phẩm. Xem [phần Cài đặt trong README](README.md#cài-đặt-thủ-công-owner-làm) để chuẩn bị môi trường.
 
 > GĐ1–GĐ2 đã có mã. Các job agent, verify và publish còn mô phỏng (`.github/workflows/agent.yml:134-170`). Mục nào ghi `[TBD]` thì phải xác minh từ repo thật hoặc hỏi Human Owner. Không tự điền.
 
@@ -31,6 +31,7 @@ Khi các nguồn cấp dưới mâu thuẫn nhau, hoặc mâu thuẫn với yêu
 | Build | N/A |
 | Smoke / E2E | Như Integration tests |
 | Kiểm tra tiến độ | `bash scripts/check-progress.sh` |
+| Kiểm tra gộp, chỉ in lỗi | `bash scripts/check.sh` |
 
 Trong [CI platform](.github/workflows/ci.yml#L12-L71), job `docs` kiểm tra tiến độ. Job `quality` chạy ShellCheck, actionlint qua Docker và Bats. Job `zizmor` dùng `zizmor-action`. Lệnh `--offline` ở trên dành cho local. Check `ci-gate` tổng hợp cả ba job.
 
@@ -46,6 +47,8 @@ Trong [CI platform](.github/workflows/ci.yml#L12-L71), job `docs` kiểm tra ti�
 | Scope, MVP, ràng buộc | `docs/PROJECT.md` |
 | Kiến trúc đã xác minh, ADR, rollback | `docs/ARCHITECTURE.md` |
 | Thuật ngữ, quy tắc nghiệp vụ, trạng thái | `docs/DOMAIN.md` |
+| Hướng dẫn thao tác: bảo vệ nhánh, gỡ Worker cũ | `docs/RUNBOOK.md` |
+| Skill, plugin khuyên dùng | `docs/RECOMMENDED.md` |
 | Theo dõi tiến độ, vòng đời task | `PROGRESS.md`, `docs/tasks/README.md` |
 
 ## 4. Zero fabrication

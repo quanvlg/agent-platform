@@ -19,7 +19,7 @@ Owner giao việc lập trình cho AI qua issue GitHub. Nhãn trên issue vừa 
 | Khoá | Ref `refs/locks/ai` | Tạo ref trùng nhận 422, nên khoá là nguyên tử |
 | Vùng tin cậy | `agent` / `verify` / `publish`: mỗi vùng là một job trên máy ảo riêng, với quyền riêng | `DESIGN_v2.md` "Ba vùng tin cậy" |
 | Sổ cái | `ledger/YYYY-MM.jsonl` trên nhánh `ledger` | [finalize](../scripts/ai/finalize.sh) cố ghi một dòng cho run đã lấy khoá. Có thể thiếu dòng nếu ghi lỗi (BR-010) |
-| Boss / Worker / Spec critic / Reviewer | Các vai của model | `DESIGN_v2.md` "Phân vai model" (từ GĐ3) |
+| Boss / Worker / Spec critic / Reviewer | Các vai của model | `DESIGN_v2.md` "Phân vai model" (từ GĐ3). Spec critic mặc định tắt (ADR-007) |
 
 ## Core entities
 
@@ -91,7 +91,7 @@ Nhãn của issue (`ai:*`):
 | AC-03 | SPEC approved có test cho từng AC | Test lỗi import hoặc một AC thiếu test | CI chặn. Chỉ lỗi assertion dự kiến được chấp nhận trước build. Khi done mọi test phải xanh. |
 | AC-04 | Run cũ còn hoạt động hoặc đã mở PR | Quá TTL hoặc finalize lỗi và chạy lại | Xác nhận run cũ dừng trước khi cấp khoá. Tái sử dụng PR đúng SHA, phục hồi nhãn. |
 | AC-05 | Run đang gọi model | Gói thuê bao hết lượt, hết số vòng hoặc thiếu số liệu token | Dừng sạch và ghi lý do, không tự gọi lại. Thiếu token thì báo thiếu, không ghi 0. Đối soát mỗi lần chạy đúng một lần. |
-| AC-06 | Owner đã gắn ai:plan | Body issue thay đổi sau sự kiện | Boss dùng bản đã chốt, Critic rà lại. Chỉ SPEC merge trên main mới đủ điều kiện build. |
+| AC-06 | Owner đã gắn ai:plan | Body issue thay đổi sau sự kiện | Boss dùng bản đã chốt, script kiểm test của từng AC trước khi mở PR. Chỉ SPEC merge trên main mới đủ điều kiện build. |
 | AC-07 | Có SPEC approved cỡ S | Worker gửi patch | Từ chối sửa test khoá hoặc SHA lệch. Khi đạt, platform đổi trạng thái trên PR, giữ nguyên AC và chờ Owner merge. |
 | AC-08 | Đã chọn trước 10 issue | Có run lỗi, thiếu dữ liệu hoặc PR chưa đủ 14 ngày | Giữ run lỗi trong mẫu, báo phần chưa đo, chưa kết luận nếu thiếu bằng chứng. |
 

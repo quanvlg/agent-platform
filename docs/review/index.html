@@ -108,7 +108,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:14px;color
 <section id="flow"><h2>Từ issue đến PR được duyệt</h2><p>Quy trình mục tiêu của MVP. Owner quyết định ở cả hai lần merge.</p>
 <div class="panel flow">
 <div><h3>Giao việc</h3><p>Owner viết issue và gắn nhãn ai:plan. Gate kiểm quyền, chốt nội dung và lấy khoá.</p></div>
-<div><h3>Duyệt SPEC</h3><p>Boss viết SPEC và test cho từng tiêu chí. Critic rà lại. Owner duyệt sau khi thấy test thất bại đúng lý do.</p></div>
+<div><h3>Duyệt SPEC</h3><p>Boss viết SPEC và test cho từng tiêu chí. Script kiểm test thất bại đúng lý do rồi Owner duyệt bảng tiêu chí.</p></div>
 <div><h3>Kiểm tra code</h3><p>Với ai:build, Worker có tối đa hai vòng. Verify chạy riêng. Publish chỉ đổi trạng thái SPEC khi đạt.</p></div>
 <div><h3>Duyệt PR code</h3><p>Finalize nhả khoá ngay khi kết thúc run. Owner xem CI và diff rồi quyết định merge. Đối soát token sau đó.</p></div>
 </div></section>
@@ -132,7 +132,7 @@ const nodes = [
   {name:'Gate',icon:'M12 2L3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6',from:'Repo sản phẩm',
    label:'Kiểm quyền và lấy khoá',role:'Đối chiếu SHA qua OIDC, kiểm tra AI_ENABLED, quyền người gắn nhãn và tác giả issue. Chốt hash nội dung rồi lấy khoá.',plan:'Chốt thêm SHA gốc của sản phẩm. Chỉ báo bận sau khi xác nhận có khoá hiện hữu.',access:'ai-publish · GitHub App',risk:'Thử hai issue đồng thời. Chỉ một run được giữ khoá refs/locks/ai.',source:'scripts/ai/gate.sh'},
   {name:'Agent',icon:'M5 6h14q3 0 3 3v9q0 2-3 2H5q-3 0-3-2V9q0-3 3-3M12 2v4M8 11v3M16 11v3M9 17h6',from:'Gate',
-   label:'Tạo patch rỗng',future:'Viết SPEC hoặc code',role:'Kết nối Tailscale, kiểm tra OmniRoute rồi tạo patch rỗng và metadata mô phỏng. Chưa gọi model.',plan:'Boss lập SPEC, Critic rà tiêu chí. Khi build, Worker tạo patch từ SPEC đã duyệt. Tối đa hai vòng với Verify.',access:'ai-agent · tailnet, không có quyền ghi GitHub.',risk:'Không chạy code sinh ra trên máy giữ key model. Chỉ tích hợp sau M2.5.',source:'.github/workflows/agent.yml · 111–145'},
+   label:'Tạo patch rỗng',future:'Viết SPEC hoặc code',role:'Kết nối Tailscale, kiểm tra OmniRoute rồi tạo patch rỗng và metadata mô phỏng. Chưa gọi model.',plan:'Boss lập SPEC, script kiểm test từng tiêu chí. Khi build, Worker tạo patch từ SPEC đã duyệt. Tối đa hai vòng với Verify.',access:'ai-agent · tailnet, không có quyền ghi GitHub.',risk:'Không chạy code sinh ra trên máy giữ key model. Chỉ tích hợp sau M2.5.',source:'.github/workflows/agent.yml · 111–145'},
   {name:'Verify',icon:'M5 3h14v18H5ZM8 9l2 2 5-5M8 16h8',from:'Agent',
    label:'Kiểm patch rỗng',future:'Lint, typecheck và test',role:'Tải artifact agent-output và báo lỗi nếu patch có nội dung. M2 chưa chạy test trên code do AI sinh.',plan:'Áp patch lên đúng SHA. Kiểm tra tiêu chí của SPEC đích như trạng thái done trên bản tạm. Lỗi hạ tầng phải dừng.',access:'Máy riêng, không có secret, tailnet hay quyền ghi.',risk:'Không chấp nhận kết quả test thiếu hoặc lỗi import.',source:'.github/workflows/agent.yml · 146–162'},
   {name:'Publish',icon:'M6 8v8M18 16V8a3 3 0 0 0-3-3h-4m3-3-3 3 3 3M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',from:'Verify',

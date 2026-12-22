@@ -101,6 +101,10 @@ sequenceDiagram
 | ADR-003 | Khoá là ref `refs/locks/ai`; metadata nằm trong message của một commit không có parent | `concurrency:` của Actions; ref trỏ thẳng tới blob | `concurrency:` âm thầm huỷ run đang chờ. Không chắc API cho ref trỏ tới blob, còn commit thì chắc chắn được | 2026-12-08 Owner duyệt khoá bằng ref; chi tiết commit: 2026-12-13, chờ Owner duyệt |
 | ADR-004 | Test chấp nhận được kiểm theo `status:` của SPEC (`approved` phải đỏ, `done` phải xanh) | Bỏ qua test chấp nhận ở PR spec | PR spec mang test đỏ mà vẫn phải qua được `ci-gate`; và chặn test xanh sẵn (không kiểm được gì) | 2026-12-13, chờ Owner duyệt |
 | ADR-005 | Secret nằm trong environment của repo sản phẩm; job reusable khai báo `environment:` để đọc, caller không truyền secret | `secrets: inherit`; truyền từng secret | Mỗi vùng tin cậy chỉ thấy secret của mình; job `verify` không có environment nên không có secret | 2026-12-08, Owner |
+| ADR-006 | Giữ v2.1 trên GitHub Actions làm kiến trúc duy nhất | Daemon Worker trên máy Mac, tách user giữ khoá và user chạy code (nhánh local `archive/mac-worker-design`) | v2.1 đã có mã và test. Mỗi vùng tin cậy là một máy ảo riêng, nên cách ly mạnh hơn hai user trên cùng máy và không cần `sudo`, daemon hay máy luôn bật. Đổi lại: phụ thuộc GitHub Actions và phải nối OmniRoute qua tailnet | 2026-12-22, Owner giao chọn bản tốt hơn |
+| ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner duyệt hướng; việc tắt critic là cách áp dụng, chờ Owner xác nhận |
+
+Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có sẵn trong v2.1: CI chỉ chạy test còn phạm vi patch kiểm ở `publish`; kết quả CI đọc từ check bắt buộc; bước cài dependency và giới hạn thời gian mỗi job. Hai quyết định không còn áp dụng: spec dạng JSON (v2.1 dùng `spec/<id>.md` có `status:`) và `typescript` để kiểm kiểu (platform viết bằng Bash).
 
 ## Open questions
 

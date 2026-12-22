@@ -174,3 +174,9 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Ngày commit lấy từ commit base, nên cùng patch và base luôn ra cùng SHA. Nếu đã đẩy nhánh mà tạo PR lỗi, lần chạy sau tìm nhánh theo SHA này và dùng tiếp.
   - Khoảng hở: `main` có thể đổi sau khi kiểm `base_sha` và trước khi đẩy. Khi đó PR mở trên base cũ; `main` không bị ghi. Kiểm trước khi merge dựa vào CI, người duyệt và luật bắt nhánh cập nhật nếu repo có bật. Lần chạy sau thoát 8 và PR cũ vẫn mở.
   - Chưa chạy với GitHub thật: đẩy bằng token App qua `http.extraheader` phải thử ở W009-5.
+- Báo cáo sửa sau review, phần usage và khoá (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `scripts/ai/run_model.sh`, `scripts/ai/finalize.sh`, `tests/ai/{run_model,finalize}.bats`, `tests/ai/fixtures/claude-bin/claude`. `usage.sh` không cần sửa
+  - Test đỏ trước khi sửa: 6 test ở `run_model.bats`, 2 test ở `finalize.bats`. Test "JSON hỏng: không có dòng usage" đổi thành "một dòng usage null" theo yêu cầu mới
+  - `run_model.sh`: đã gọi claude mà không có JSON dùng được, kể cả khi job bị huỷ, thì ghi một dòng null; không có lệnh claude thì thoát 1 trước khi gọi (trước đây 12)
+  - Tên model: hai nơi cùng luật, nhận `:` và `[1m]`, từ chối URL và `host:cổng/đường-dẫn`. `host:cổng` không có đường dẫn không phân biệt được với `model:tag`, nên vẫn lọt
+  - `finalize.sh`: khoá hỏng thì chỉ in cách Owner xoá tay; khoá của run khác thì nói đúng như vậy; "janitor sẽ dọn" chỉ in khi khoá đọc được hoặc lỗi API

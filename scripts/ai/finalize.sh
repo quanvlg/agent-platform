@@ -33,25 +33,44 @@ errors=0
 duration=null
 owned=""
 locked_rc=0
-info="$("$AI_DIR/lock.sh" inspect)" || locked_rc=$?
+stuck=""    # khoá hỏng: lock.sh đã in cách Owner xoá tay, janitor không dọn được
+lock_err="$(mktemp)"
+trap 'rm -f "$API_STATUS_FILE" "$lock_err"' EXIT
+# lock <tham số>: gọi lock.sh, vẫn in stderr của nó và giữ lại trong $lock_err.
+lock() {
+  local rc=0
+  "$AI_DIR/lock.sh" "$@" 2>"$lock_err" || rc=$?
+  cat "$lock_err" >&2
+  return "$rc"
+}
+info="$(lock inspect)" || locked_rc=$?
 if (( locked_rc == 0 )); then
   if [[ "$(jq -r .run_id <<<"$info")" == "$RUN_ID" ]]; then
     owned=1
     duration=$(( $(now) - $(jq -r .started_at <<<"$info") ))
   fi
 elif (( locked_rc != 4 )); then
+  if grep -q 'Owner xoá tay' "$lock_err"; then stuck=1; fi
   echo "::error::Không đọc được khoá (lock.sh inspect thoát $locked_rc)" >&2
   errors=$((errors + 1))
 fi
 
-# Không đọc được khoá không có nghĩa là không có khoá: vẫn thử nhả. release chỉ xoá
+# Không đọc được khoá không có nghĩa là không có khoá: vẫn thử nhả, trừ khi khoá hỏng. release chỉ xoá
 # khoá của RUN_ID và in "released" khi đã xoá.
-if [[ -n "$owned" ]] || (( locked_rc != 0 && locked_rc != 4 )); then
-  if released="$("$AI_DIR/lock.sh" release "$RUN_ID")"; then
+release_rc=0
+if [[ -z "$stuck" ]] && { [[ -n "$owned" ]] || (( locked_rc != 0 && locked_rc != 4 )); }; then
+  released="$(lock release "$RUN_ID")" || release_rc=$?
+  if (( release_rc == 0 )); then
     [[ "$released" != released ]] || owned=1
   else
-    echo "::error::Không nhả được khoá; janitor sẽ dọn" >&2
     errors=$((errors + 1))
+    if (( release_rc == 5 )); then
+      echo "::error::Khoá là của run khác, không nhả" >&2
+    elif grep -q 'Owner xoá tay' "$lock_err"; then
+      stuck=1
+    else
+      echo "::error::Không nhả được khoá; janitor sẽ dọn" >&2
+    fi
   fi
 fi
 
@@ -85,11 +104,15 @@ update_issue() {
 
 if [[ -n "$owned" ]]; then
   update_issue
+elif [[ -n "$stuck" ]]; then
+  echo "::error::Không đổi nhãn issue #$ISSUE_NUMBER vì khoá hỏng. Xoá khoá xong mới gắn lại nhãn." >&2
+  errors=$((errors + 1))
 else
   echo "::error::Run $RUN_ID không giữ khoá, không đổi nhãn issue #$ISSUE_NUMBER. Muốn chạy lại thì gắn lại nhãn." >&2
   errors=$((errors + 1))
 fi
 
+# Luật tên model giống valid_model trong run_model.sh.
 # read_usage: in mảng usage. Sổ cái công khai và file đến từ job không tin cậy, nên chỉ
 # giữ các trường của CONTRACTS §5 đã kiểm kiểu; một dòng sai thì bỏ cả file (thoát 1),
 # vì tổng token thiếu dòng sẽ sai mà không ai biết.
@@ -104,7 +127,8 @@ read_usage() {
     | if length <= 50 and all(.[];
         type == "object" and (.role == "boss" or .role == "worker")
         and (.round | type == "number" and . >= 1 and . <= 100 and . == floor)
-        and (.model | . == null or (type == "string" and test("\\A[A-Za-z0-9._/\\[\\]-]{1,100}\\z")))
+        and (.model | . == null or (type == "string" and length <= 100
+          and test("\\A[A-Za-z0-9][A-Za-z0-9._/\\[\\]-]*(:[A-Za-z0-9._\\[\\]-]+)*\\z")))
         and ([.input, .output, .cache_write, .cache_read] | all(.[]; count))
         and (.result == "ok" or .result == "error"))
       then map({role, round, model, input, output, cache_write, cache_read, result})

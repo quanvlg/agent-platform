@@ -17,6 +17,8 @@ case "$(cat "$f/scenario" 2>/dev/null)" in
   exit3) result false; exit 3 ;;
   noflag) echo '{"type":"result"}' ;;
   badjson) echo '{"type":' ;;
+  empty) ;;
+  notobject) echo '[1]' ;;
   leak) echo "boom $ANTHROPIC_AUTH_TOKEN" >&2; echo "$ANTHROPIC_AUTH_TOKEN"; exit 1 ;;
   hang) result false; sleep 30 ;;
   # con cháu lờ TERM: phải bị dừng hẳn, cả khi hết giờ lẫn khi claude đã thoát.

@@ -4,7 +4,7 @@
 
 Owner giao việc lập trình cho AI qua issue GitHub. Nhãn trên issue vừa là lệnh, vừa là trạng thái. Mỗi lúc chỉ một task chạy, giữ bằng một khoá. Mọi kết quả của AI đi qua cổng người (duyệt SPEC, merge PR) và cổng máy (`ci-gate`).
 
-Ở GĐ2, [agent tạo patch rỗng](../.github/workflows/agent.yml#L134-L170). Nhãn `ai:done` chỉ báo kết quả chạy mô phỏng. Số issue của repo sản phẩm độc lập với mã `TASK-NNN` dùng để theo dõi phát triển platform.
+[Workflow](../.github/workflows/agent.yml) có hai chế độ: `ai:plan` để Boss viết SPEC và test, `ai:build` để Worker viết code, tối đa hai vòng. Nhãn `ai:done` nghĩa là đã có PR chờ Owner, chưa phải đã merge. Luồng này chưa chạy trên GitHub thật. Số issue của repo sản phẩm độc lập với mã `TASK-NNN` dùng để theo dõi phát triển platform.
 
 ## Glossary
 
@@ -28,7 +28,7 @@ Owner giao việc lập trình cho AI qua issue GitHub. Nhãn trên issue vừa 
 | Task (issue) | Việc giao cho AI | number, nhãn, author_association, body (hash lúc gắn nhãn) | 0..1 khoá; nhiều dòng sổ cái |
 | Khoá | Quyền chạy độc quyền | `run_id`, `issue`, `mode`, `started_at`, `ttl` | Thuộc đúng 1 run |
 | Run | Một lần chạy `agent.yml` | `run_id`, kết quả các job | Giữ 0..1 khoá |
-| Dòng sổ cái | Kết quả một run | `ts, task, mode, run_id, result, reason, duration_s, role, model, tokens, cost_usd, rounds, verify_result, merged, manual_edit, reverted` | Thuộc 1 task |
+| Dòng sổ cái | Kết quả một run | `ts, task, mode, run_id, attempt, result, reason, duration_s, role, model, tokens, cost_usd, rounds, verify_result, merged, manual_edit, reverted, usage` | Thuộc 1 task |
 
 Không tự suy ra database schema từ bảng khái niệm này.
 
@@ -58,8 +58,8 @@ Nhãn của issue (`ai:*`):
 | Task | (không nhãn) / `ai:done` / `ai:failed` | Owner gắn `ai:plan` hoặc `ai:build` | `ai:plan` / `ai:build` | Owner |
 | Task | `ai:plan` / `ai:build` | gate lấy được khoá | `ai:running` (gỡ nhãn kích hoạt, `ai:done`, `ai:failed`) | gate |
 | Task | `ai:plan` / `ai:build` | Đang bận, hoặc issue không do OWNER viết | (gỡ nhãn kích hoạt) | gate |
-| Task | `ai:running` | Mọi job thành công | `ai:done` (gỡ `ai:failed`) + comment chế độ và link run | finalize |
-| Task | `ai:running` | Có job lỗi hoặc bị huỷ | `ai:failed` (gỡ `ai:done`) + comment lý do | finalize |
+| Task | `ai:running` | Có vòng đạt và job `publish` đã mở hoặc tìm thấy PR | `ai:done` (gỡ `ai:failed`) + comment chế độ và link run | finalize |
+| Task | `ai:running` | Không vòng nào đạt, có job lỗi hoặc bị huỷ | `ai:failed` (gỡ `ai:done`) + comment lý do | finalize |
 | Task | `ai:running` | Run giữ khoá đã kết thúc hoặc không còn, hoặc issue không giữ khoá | `ai:failed` (gỡ `ai:done`) + comment | janitor |
 | Task | `ai:plan` / `ai:build` / (không nhãn) | Khoá mồ côi của issue bị dọn mà chưa có `ai:running` (gate chết giữa chừng) | `ai:failed` (gỡ nhãn kích hoạt, `ai:done`) + comment | janitor |
 | Khoá | không có | gate `acquire` | có (run_id của run) | gate |

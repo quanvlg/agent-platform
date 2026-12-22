@@ -4,7 +4,7 @@
 
 **Mục tiêu MVP** là đưa một issue nhỏ đến PR được Owner duyệt với ít thời gian xử lý thủ công hơn. Mỗi repo sản phẩm chỉ chạy một tác vụ AI tại một thời điểm. Owner duyệt cả SPEC lẫn PR code.
 
-**Hiện trạng** tại `edb9c3c` có mã M1 và M2. [Workflow](../.github/workflows/agent.yml#L134-L174) tạo patch rỗng và chưa mở PR. M1 và M2 còn thiếu bằng chứng trên GitHub. Xem [bảng tiến độ](../PROGRESS.md) và [kiến trúc hiện tại](ARCHITECTURE.md).
+**Hiện trạng** (23/12/2026): [workflow](../.github/workflows/agent.yml) đã nối `ai:plan` và `ai:build`, tối đa hai vòng, tới bước mở PR. Chưa luồng nào chạy trên GitHub thật, nên mọi mốc từ M1 còn thiếu bằng chứng. Xem [bảng tiến độ](../PROGRESS.md) và [kiến trúc hiện tại](ARCHITECTURE.md).
 
 Các phần dưới là yêu cầu triển khai. Mọi thay đổi rủi ro cao vẫn cần SPEC, kế hoạch test, Owner duyệt và review độc lập theo [QUALITY_GATES](../QUALITY_GATES.md).
 
@@ -108,7 +108,7 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 
 - **Lấy khoá:** tạo ref `refs/locks/ai` qua API, ghi kèm `run_id`, số issue và thời điểm. Khi gặp 422, chỉ báo bận nếu xác minh được khoá hiện hữu. Nếu không, dừng với lỗi tạo khoá. Không huỷ run khác.
 - **Nhãn:** khi bắt đầu thì gỡ `ai:plan`/`ai:build` và gắn `ai:running`. Kết thúc thì gỡ `ai:running` và gắn `ai:done` hoặc `ai:failed`. Gắn lại nhãn thì chạy lại.
-- **Thời hạn** bao trùm thời gian chờ tài nguyên và mọi vòng verify. M2 dùng 50 phút. Từ M2.5 dùng 75 phút để đủ hai vòng (TASK-007). Không tính thời gian Owner review.
+- **Thời hạn** bao trùm thời gian chờ tài nguyên và mọi vòng verify. M2 dùng 50 phút. Hiện dùng 115 phút (6900 giây) để đủ hai vòng: agent 15 phút, verify 30 phút mỗi vòng (TASK-010). Không tính thời gian Owner review.
 - **Phục hồi** yêu cầu xác nhận đúng run đang giữ khoá trước khi nhả. Run quá hạn còn hoạt động phải dừng và xác nhận đã kết thúc trước khi giao việc tiếp. Nếu không xác định được chủ khoá, chặn run mới và báo Owner. Kiểm thử cả trường hợp janitor và finalize cùng xử lý.
 - **Chạy lại** phải đối chiếu issue, chế độ, SHA và PR hiện có trước khi ghi. Nếu PR đã mở nhưng finalize lỗi, khôi phục liên kết và kết quả thay vì tạo PR thứ hai.
 - **Công tắc** chặn việc mới khi `AI_ENABLED` khác `true`. Kiểm lại trước khi gọi model và publish. CI, finalize và janitor vẫn hoạt động. Khi cần dừng khẩn cấp, Owner xử lý run đang chạy theo [SECURITY](SECURITY.md).

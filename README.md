@@ -4,11 +4,11 @@ Nền tảng cho AI Software OS: reusable workflow, script và cấu hình agent
 
 - [Lộ trình MVP và Full](docs/ROADMAP.md) · [Hướng dẫn cho worker](docs/tasks/WORKER_GUIDE.md) · [Kế hoạch v2.1](docs/DESIGN_v2.md) · Phạm vi: [`docs/PROJECT.md`](docs/PROJECT.md) · Kiến trúc: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - [Kế hoạch giao việc](docs/DELIVERY_PLAN.md) · [Tiêu chí MVP](docs/PROJECT.md#tiêu-chí-nghiệm-thu-mvp-v21)
-- Tiến độ: [`PROGRESS.md`](PROGRESS.md). Hiện tại: GĐ1 (Nền) và GĐ2 (Khoá và vận hành) đã có mã, **chưa chạy trên repo sản phẩm**.
+- Tiến độ: [`PROGRESS.md`](PROGRESS.md). Hiện tại: đã có mã cho CI, khoá, vận hành và cả hai luồng `ai:plan`, `ai:build` tới bước mở PR, **chưa chạy trên repo sản phẩm**.
 
 Trước khi gọi model thật, cần đạt [M2.5](docs/DESIGN_v2.md#thứ-tự-triển-khai). Các yêu cầu v2.1 chưa được triển khai đầy đủ.
 
-**Bắt đầu:** chạy `bash scripts/check.sh` để kiểm tra trên máy, xem [công cụ khuyên dùng](docs/RECOMMENDED.md), rồi làm theo mục Cài đặt để chuẩn bị repo thử. Ở GĐ2, `ai:done` chỉ xác nhận luồng mô phỏng đã hoàn tất. Workflow chưa gọi model hay mở PR.
+**Bắt đầu:** chạy `bash scripts/check.sh` để kiểm tra trên máy, xem [công cụ khuyên dùng](docs/RECOMMENDED.md), rồi làm theo mục Cài đặt để chuẩn bị repo thử. Workflow có gọi model thật và mở PR, nên trước khi đặt `AI_ENABLED=true` hãy đi theo [checklist thử trên GitHub](docs/RUNBOOK.md#3-thử-trên-github-thật).
 
 Repo theo bộ quy tắc engineering-template: `CLAUDE.md` (hiến chương, lệnh), `AGENTS.md` (vai trò, Git), `QUALITY_GATES.md`, mỗi task một file `docs/tasks/TASK-NNN.md`.
 
@@ -81,7 +81,7 @@ Chạy trên repo sản phẩm thử. Ghi kết quả vào Handoff của task t�
 | Gắn `ai:plan` cho issue do Owner viết | `ai:running` → `ai:done`; ref `refs/locks/ai` xuất hiện rồi mất; thêm một dòng ở `ledger/YYYY-MM.jsonl` |
 | Gắn hai nhãn `ai:plan` gần nhau | Một issue chạy; issue kia nhận comment "đang bận" và bị gỡ nhãn |
 | Cancel run đang chạy | finalize nhả khoá, issue sang `ai:failed` |
-| Cancel cả finalize (hoặc xoá run) | janitor dọn ở lần chạy sau khi đủ điều kiện (TTL 50 phút, lịch chạy mỗi 15 phút) |
+| Cancel cả finalize (hoặc xoá run) | janitor dọn ở lần chạy kế tiếp (lịch 15 phút một lần) khi thấy run đã kết thúc hoặc không còn. Run còn chạy quá TTL (115 phút) thì janitor giữ khoá và báo lỗi để Owner huỷ run |
 | `AI_ENABLED=false` | gate bỏ qua, không khoá |
 | Tài khoản phụ (quyền read) gắn nhãn | gate bỏ qua, không comment |
 | Sửa `OMNIROUTE_HEALTH_URL` thành địa chỉ sai | job agent lỗi sau khi lệnh kiểm tra kết nối thất bại (timeout của curl là 10 giây), khoá được nhả |

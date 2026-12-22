@@ -19,15 +19,13 @@ start() {
   { "$@" >"$tmp/$name.log" 2>&1; echo $? >"$tmp/$name.rc"; } &
 }
 
-# shellcheck disable=SC2329  # gọi gián tiếp qua start
-lint_shell() { git ls-files -z '*.sh' tests/ai/fixtures/gh | xargs -0 shellcheck -x --severity=style; }
-
 start progress bash bash scripts/check-progress.sh
 start whitespace git git diff --check HEAD
 for dir in tests/*/; do
   start "bats-$(basename "$dir")" npx env LC_ALL=C npx --yes bats@1.13.0 --recursive "$dir"
 done
-start shellcheck shellcheck lint_shell
+start shellcheck shellcheck bash -c \
+  "set -o pipefail; git ls-files -z '*.sh' tests/ai/fixtures/gh | xargs -0 shellcheck -x --severity=style"
 start actionlint actionlint actionlint .github/workflows/*.yml bootstrap/product/.github/workflows/*.yml
 start zizmor zizmor zizmor --offline .github bootstrap/product/.github
 wait

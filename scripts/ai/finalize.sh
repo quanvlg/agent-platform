@@ -47,25 +47,25 @@ fi
 # Chỉ đổi nhãn và comment khi khoá là của run này. Run khác (hoặc "Re-run failed jobs")
 # không được ghi đè trạng thái của task đang chạy.
 update_issue() {
-rc=0
-label_remove "$ISSUE_NUMBER" ai:running || rc=$?
-if (( rc != 0 && rc != 4 )); then errors=$((errors + 1)); fi
-label_add "$ISSUE_NUMBER" "$final" || errors=$((errors + 1))
-# Issue chỉ mang một nhãn trạng thái: gỡ kết quả còn lại.
-if [[ "$final" == ai:done ]]; then other=ai:failed; else other=ai:done; fi
-rc=0
-label_remove "$ISSUE_NUMBER" "$other" || rc=$?
-if (( rc != 0 && rc != 4 )); then
-  echo "::error::Không gỡ được nhãn $other của issue #$ISSUE_NUMBER" >&2
-  errors=$((errors + 1))
-fi
+  rc=0
+  label_remove "$ISSUE_NUMBER" ai:running || rc=$?
+  if (( rc != 0 && rc != 4 )); then errors=$((errors + 1)); fi
+  label_add "$ISSUE_NUMBER" "$final" || errors=$((errors + 1))
+  # Issue chỉ mang một nhãn trạng thái: gỡ kết quả còn lại.
+  if [[ "$final" == ai:done ]]; then other=ai:failed; else other=ai:done; fi
+  rc=0
+  label_remove "$ISSUE_NUMBER" "$other" || rc=$?
+  if (( rc != 0 && rc != 4 )); then
+    echo "::error::Không gỡ được nhãn $other của issue #$ISSUE_NUMBER" >&2
+    errors=$((errors + 1))
+  fi
 
-if [[ "$final" == ai:failed ]]; then
-  comment "$ISSUE_NUMBER" "$(printf 'AI task thất bại (%s).\n\nLý do: %s\n\nRun: %s' \
+  if [[ "$final" == ai:failed ]]; then
+    comment "$ISSUE_NUMBER" "$(printf 'AI task thất bại (%s).\n\nLý do: %s\n\nRun: %s' \
     "$MODE" "${REASON:-không rõ}" "$RUN_URL")" || errors=$((errors + 1))
-else
-  comment "$ISSUE_NUMBER" "AI đã xong ($MODE). Run: $RUN_URL" || errors=$((errors + 1))
-fi
+  else
+    comment "$ISSUE_NUMBER" "AI đã xong ($MODE). Run: $RUN_URL" || errors=$((errors + 1))
+  fi
 }
 
 if [[ -n "$owned" ]]; then

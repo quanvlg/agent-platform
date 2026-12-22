@@ -84,7 +84,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 
 | ID | Risk / Blocker | Impact | Mitigation / Next action | Owner |
 |---|---|---|---|---|
-| B-01 | `agent-platform` chưa có ruleset. Repo thử đã có ruleset tạm (`docs/RUNBOOK.md` §1), chưa chỉnh theo mẫu. Chưa xác minh GitHub App, environment, biến repo, nhánh `ledger` | TASK-002, TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 và GĐ2 | Owner |
+| B-01 | Ruleset đã áp cho cả hai repo (`docs/RUNBOOK.md` §1). Chưa xác minh GitHub App, environment, biến repo, nhánh `ledger` | TASK-003 không kiểm chứng được trên GitHub | Owner làm `README.md` "Cài đặt" GĐ1 bước 5 và GĐ2 | Owner |
 | R-01 | Ruleset repo sản phẩm bắt buộc code owner duyệt, nên PR do Owner tự mở không merge được | Owner không tự sửa tay được trên repo sản phẩm | Đã chốt ngày 2026-12-17: Owner được bypass lượt duyệt. Tách ruleset trong TASK-002, áp khi cài đặt GĐ1 | Owner |
 | R-02 | Ba giả định về hành vi GitHub chưa kiểm (`docs/ARCHITECTURE.md` "Open questions") | Khoá hoặc secret không hoạt động như thiết kế | Kiểm đầu tiên khi cài đặt GĐ2; có phương án dự phòng `LOCK_REF` | AI + Owner |
 | R-03 | TASK-003 (High) chưa có review độc lập và bug hunt | Lỗi logic khoá lọt qua | `/review-task TASK-003` + bug hunt trước khi đặt In Review | AI + Owner |

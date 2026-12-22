@@ -46,7 +46,7 @@ Trả lời sớm câu hỏi quan trọng nhất: AI viết SPEC và code có đ
 |---|---|---|---|---|
 | W014-1 | Xác nhận điều khoản sử dụng | Owner | — | Đang làm |
 | W014-2 | Viết prompt Boss và Worker | Khó | TASK-002 | Xong |
-| W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Chờ |
+| W014-3 | Chạy ba issue và ghi kết quả | Vừa | W014-1, W014-2 | Đang làm |
 | W014-4 | Quyết định | Owner | W014-3 | Chờ |
 
 ### W014-1 · Xác nhận điều khoản sử dụng
@@ -87,9 +87,9 @@ Owner đọc điều khoản hiện hành của từng gói model định dùng 
 
 | Issue | SPEC duyệt ngay? | Số vòng | Test đạt? | Dòng phải sửa tay | Phút Owner bỏ ra | Token Boss / Worker | Owner có merge không? |
 |---|---|---|---|---|---|---|---|
-| 1 | | | | | | | |
-| 2 | | | | | | | |
-| 3 | | | | | | | |
+| 1 (901, hàm mới) | Có | 1 | Có | 0 | | 127.560 / 90.864 | |
+| 2 (902, sửa lỗi) | Có | 1 | Có | 0 | | 153.214 / 96.142 | |
+| 3 (903, đổi hành vi) | Có | 1 | Có | 0 | | 107.072 / 88.554 | |
 
 **Dừng khi:** diff chạm file ngoài phạm vi; giữ nguyên hiện trạng và báo.
 
@@ -119,3 +119,12 @@ Owner đọc điều khoản hiện hành của từng gói model định dùng 
   - [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) (hiệu lực 2025-10-08) cấm truy cập tự động, trừ khi dùng API key hoặc được cho phép rõ.
   - [Claude Code, Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance): đăng nhập bằng gói thuê bao dành cho việc dùng thông thường của Claude Code và ứng dụng chính thức; hạn mức gói giả định một người dùng bình thường. Không được thu giữ hay làm trung gian cho phiên đăng nhập Claude.ai.
   - Kết luận tạm: thử tay trên máy Owner bằng Claude Code chính thức thì làm được. Chạy tự động qua OmniRoute bằng gói thuê bao Claude thì **không nên**; dùng API key. Chưa đọc điều khoản của OpenAI và OmniRoute.
+
+- W014-3 (2026-12-22, phiên Claude Code chạy, Supervisor chọn issue, duyệt SPEC và chấm theo uỷ quyền của Owner). Owner chưa đọc SPEC hay code; hai cột trống trong bảng chờ Owner điền.
+  - Boss `claude-opus-5-6`, Worker `claude-sonnet-5-6`, Claude Code chạy tay trên máy Owner, bỏ biến `ANTHROPIC_BASE_URL` để không qua proxy. Chỉ có nhánh local, không push.
+  - Boss: 8 test chấp nhận đều đỏ kiểu assertion. Worker: cả ba xanh ở vòng 1. Diff không chạm file cấm, không lần nào bị từ chối quyền.
+  - Phiên thực thi báo `npm run check`, `acceptance.sh` và diff-cover (100%) đạt. Supervisor chạy lại `npm run check` và test chấp nhận trong ba clone riêng: đạt. Chưa chạy lại diff-cover, chưa chạy test tích hợp.
+  - Token trong bảng là tổng bốn loại, phần lớn là đọc cache, gồm cả `claude-haiku-5-5` do Claude Code tự gọi. Token đầu ra của model chính, Boss / Worker: 8.455 / 3.134, 9.418 / 3.402, 7.132 / 2.705.
+  - Giá quy đổi theo API do Claude Code báo, cả Boss và Worker: 0,591, 0,606 và 0,490 USD. Thời gian model: 72 đến 95 giây mỗi issue.
+  - Giới hạn: ba issue nhỏ, đều là hàm thuần, đề bài do phiên thực thi viết. Chưa thử việc cần DB, mạng, nhiều module hay SPEC sai; chưa thử vòng 2.
+  - Việc phát sinh, chưa làm: `parseStrictJson` có thể tràn stack khi JSON lồng quá sâu (chưa kiểm chứng); `mergeWhenGreen` bỏ `paths` của config guard; repo thử thiếu `coverage/` trong `.gitignore` và thiếu `AGENTS.md` ở gốc.

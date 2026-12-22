@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# Chốt chặn patch của model trước khi thành PR (docs/DESIGN_v2.md "Kiểm patch ở publish").
+# Dùng: check_patch.sh <mode> <issue> <size> <patch> <repo>
+#   repo là gốc một bản checkout sạch tại base_sha.
+# Thoát 0 đạt | 7 patch_forbidden (mỗi lý do một dòng trên stderr) | 2 sai tham số | 1 lỗi khác.
+#
+# Patch là dữ liệu thù địch: không thực thi, không ghi vào repo. Danh sách thay đổi do git
+# cung cấp; nội dung sau patch đọc từ index tạm và kho object tạm.
+set -euo pipefail
+export LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+  GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
+
+usage() { echo "Dùng: check_patch.sh <plan|build> <issue> <S|M> <patch> <repo>" >&2; exit 2; }
+
+(( $# == 5 )) || usage
+mode="$1" issue="$2" size="$3" patch="$4" repo="$5"
+[[ "$mode" == plan || "$mode" == build ]] || usage
+[[ "$issue" =~ ^[1-9][0-9]*$ ]] || usage
+[[ "$size" == S || "$size" == M ]] || usage
+[[ "$mode" == plan ]] || { echo "check_patch: chế độ build chưa hỗ trợ (W011-1)" >&2; exit 1; }
+
+# clean <chuỗi>: một dòng, không tạo được lệnh `::` hay `##[` của Actions.
+clean() {
+  local s="${1//[[:cntrl:]]/?}"
+  s="${s//::/: :}"
+  printf '%s' "${s//\#\#\[/## [}"
+}
+
+reasons=()
+add() { reasons+=("$(clean "$1")"); }
+finish() {
+  if (( ${#reasons[@]} == 0 )); then
+    passed=1
+    exit 0
+  fi
+  printf 'patch_forbidden: %s\n' "${reasons[@]}" | awk '!seen[$0]++' >&2
+  exit 7
+}
+die() { add "$1"; finish; }
+
+tmp="$(mktemp -d)"
+# Bash 3.2 có thể thoát 0 khi script chết vì set -u và có trap EXIT: chỉ finish mới được thoát 0.
+passed=0
+# shellcheck disable=SC2329  # gọi qua trap
+cleanup() {
+  local rc=$?
+  chmod -R u+w "$tmp"
+  rm -r "$tmp"
+  (( rc != 0 || passed )) || rc=1
+  exit "$rc"
+}
+trap cleanup EXIT
+
+[[ -f "$patch" ]] || die "không có file patch"
+[[ -s "$patch" ]] || die "patch rỗng"
+cp "$patch" "$tmp/patch" || die "không đọc được patch"
+
+# git apply chạy trong thư mục con sẽ lặng lẽ bỏ qua file ngoài thư mục đó.
+root="$(cd "$repo" 2>/dev/null && pwd -P)" || die "không mở được repo"
+top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" || die "git rev-parse lỗi"
+[[ "$top" == "$root" ]] || die "repo phải là gốc của bản checkout"
+
+# run <tên bước> <file output> <lệnh git...>: git lỗi là từ chối.
+run() {
+  local step="$1" out="$2" line
+  shift 2
+  if ! git -C "$root" "$@" >"$out" 2>"$tmp/err"; then
+    while IFS= read -r line; do add "git: $line"; done <"$tmp/err"
+    die "git $step lỗi, patch không áp được hoặc không đọc được"
+  fi
+}
+
+apply=(apply --whitespace=nowarn)
+# Chiều xuôi cho tên đích, chiều ngược cho tên nguồn của rename/copy.
+run numstat "$tmp/forward" "${apply[@]}" --numstat -z "$tmp/patch"
+run "numstat -R" "$tmp/reverse" "${apply[@]}" -R --numstat -z "$tmp/patch"
+run summary "$tmp/summary" "${apply[@]}" --summary "$tmp/patch"
+
+# check_path <đường dẫn>
+check_path() {
+  local p="$1"
+  if [[ "$p" == *[[:cntrl:]]* || "$p" == *\"* || "$p" == *\\* ]]; then
+    add "đường dẫn có ký tự không được phép: $p"
+  elif [[ "$p" == /* || "/$p/" == */../* ]]; then
+    add "đường dẫn tuyệt đối hoặc có ..: $p"
+  elif [[ "$p" != "spec/$issue.md" && "$p" != "tests/acceptance/$issue/"?* ]]; then
+    add "ngoài vùng cho phép của issue $issue: $p"
+  fi
+}
+
+paths=()
+while IFS= read -r -d '' rec; do
+  rest="${rec#*$'\t'}"
+  [[ "$rec" != -$'\t'* ]] || add "file binary: ${rest#*$'\t'}"
+  paths+=("${rest#*$'\t'}")
+done < <(cat "$tmp/forward" "$tmp/reverse")
+(( ${#paths[@]} > 0 )) || die "patch rỗng: không có file nào"
+for p in "${paths[@]}"; do check_path "$p"; done
+
+while IFS= read -r line; do
+  case "$line" in
+    " create mode 120000 "* | " delete mode 120000 "*) add "symlink:$line" ;;
+    " create mode 160000 "* | " delete mode 160000 "*) add "submodule:$line" ;;
+    " create mode 100755 "*) add "tạo file thực thi:$line" ;;
+    " mode change "*) add "đổi quyền:$line" ;;
+  esac
+done <"$tmp/summary"
+
+# Không đi xuyên qua symlink hay file có sẵn.
+for p in "${paths[@]}"; do
+  prefix="" rest="$p"
+  while [[ "$rest" == */* ]]; do
+    prefix="${prefix:+$prefix/}${rest%%/*}"
+    rest="${rest#*/}"
+    run ls-tree "$tmp/entry" --literal-pathspecs ls-tree HEAD -- "$prefix"
+    entry="$(<"$tmp/entry")"
+    [[ -z "$entry" || "$entry" == "040000 tree "* ]] || add "ghi xuyên qua symlink hoặc file có sẵn: $p"
+  done
+done
+
+# Áp vào index tạm, object mới ghi vào kho tạm: repo không đổi.
+run "rev-parse objects" "$tmp/objdir" rev-parse --git-path objects
+objects="$(<"$tmp/objdir")"
+[[ "$objects" == /* ]] || objects="$root/$objects"
+mkdir "$tmp/objects"
+export GIT_INDEX_FILE="$tmp/index" GIT_OBJECT_DIRECTORY="$tmp/objects" \
+  GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects"
+run read-tree "$tmp/out" read-tree HEAD
+run "apply --cached" "$tmp/out" "${apply[@]}" --cached "$tmp/patch"
+
+diff=(diff-index --cached --no-renames --ignore-submodules=none -z)
+run "diff-index --raw" "$tmp/raw" "${diff[@]}" --raw HEAD
+run "diff-index --numstat" "$tmp/stat" "${diff[@]}" --numstat HEAD
+
+has_spec=0 has_test=0 changed=0
+while IFS= read -r -d '' meta && IFS= read -r -d '' p; do
+  changed=1
+  read -r old new _ _ status <<<"${meta#:}"
+  check_path "$p"
+  case "$old $new" in
+    *120000*) add "symlink: $p" ;;
+    *160000*) add "submodule: $p" ;;
+    "000000 100755") add "tạo file thực thi: $p" ;;
+    "000000 100644" | "100644 000000" | "100755 000000" | "100644 100644" | "100755 100755") ;;
+    *) add "đổi quyền hoặc loại file ($old -> $new): $p" ;;
+  esac
+  if [[ "$status" != D ]]; then
+    [[ "$p" != "spec/$issue.md" ]] || has_spec=1
+    [[ "$p" != "tests/acceptance/$issue/"?* ]] || has_test=1
+  fi
+done <"$tmp/raw"
+(( changed )) || add "patch rỗng: không đổi gì"
+
+while IFS= read -r -d '' rec; do
+  [[ "$rec" != -$'\t'* ]] || add "file binary: ${rec##*$'\t'}"
+done <"$tmp/stat"
+
+(( has_spec )) || add "thiếu spec/$issue.md"
+(( has_test )) || add "thiếu test trong tests/acceptance/$issue/"
+[[ "$size" == S ]] || add "chế độ plan chỉ nhận cỡ S, được duyệt: $size"
+
+# Front-matter chỉ gồm đúng ba dòng id, status, size, mỗi khoá một lần. Chặt như vậy để
+# acceptance.sh và acceptance_report.py không thể đọc ra giá trị khác.
+check_spec() {
+  local line n=0 closed=0 ids=0 statuses=0 sizes=0 tail='( +#.*)?$'
+  local re_id="^id: ($issue|\"$issue\"|'$issue')$tail"
+  local re_status="^status: approved$tail" re_size="^size: S$tail"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    n=$((n + 1))
+    if (( n == 1 )); then
+      [[ "$line" == --- ]] || break
+    elif [[ "$line" == *[[:cntrl:]]* ]]; then
+      add "SPEC: front-matter có ký tự điều khiển: $line"
+    elif [[ "$line" == --- ]]; then
+      closed=1
+      break
+    elif [[ "$line" =~ $re_id ]]; then ids=$((ids + 1))
+    elif [[ "$line" =~ $re_status ]]; then statuses=$((statuses + 1))
+    elif [[ "$line" =~ $re_size ]]; then sizes=$((sizes + 1))
+    else add "SPEC: dòng front-matter không hợp lệ: $line"
+    fi
+  done <"$1"
+  (( closed )) || { add "SPEC: thiếu front-matter ở đầu file"; return 0; }
+  (( ids == 1 )) || add "SPEC: cần đúng một dòng id: $issue"
+  (( statuses == 1 )) || add "SPEC: cần đúng một dòng status: approved"
+  (( sizes == 1 )) || add "SPEC: cần đúng một dòng size: S"
+}
+if (( has_spec )); then
+  run cat-file "$tmp/spec" cat-file blob ":spec/$issue.md"
+  check_spec "$tmp/spec"
+fi
+
+# Cuối cùng: áp được lên đúng bản checkout mà publish sẽ dùng.
+unset GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+run "apply --check" "$tmp/out" "${apply[@]}" --check --index "$tmp/patch"
+finish

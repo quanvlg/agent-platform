@@ -46,13 +46,20 @@ setup() {
   [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
 }
 
-@test "khoá thuộc run khác: không xoá, vẫn gắn nhãn, thoát 1" {
+# Không giữ khoá thì không đổi nhãn, không comment.
+untouched() {
+  has_label 7 ai:running && lacks_label 7 ai:done && lacks_label 7 ai:failed \
+    && [ ! -f "$FAKE_GH_STATE/comments/7" ]
+}
+
+@test "khoá thuộc run khác: không xoá, không đụng nhãn, thoát 1" {
   seed_lock 999 3 500 3000
   export RESULT=success
   run "$AI/finalize.sh"
   [ "$status" -eq 1 ]
-  [ -f "$FAKE_GH_STATE/refs/locks_ai" ]
-  has_label 7 ai:done
+  [ "$(lock_field run_id)" = 999 ]
+  untouched
+  grep -qF "không giữ khoá" <<<"$output"
 }
 
 @test "gắn nhãn lỗi: khoá vẫn được nhả trước, thoát 1" {

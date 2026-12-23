@@ -143,3 +143,10 @@ Sau đó review độc lập và bug hunt.
   - Kiểm offline: SHA lệch, AI tắt, `main` đổi và 9 kiểu patch cấm đều không có nhánh, không có PR; SPEC khớp từng byte trừ giá trị `status` với 6 kiểu `.gitattributes`
   - Bị bác bỏ: thân PR quá dài; `reconcile.sh` làm ghi trùng khi danh sách run lặp giữa hai trang
   - Chưa kiểm: GitHub thật, sáu ca của gói này
+- Báo cáo chặn `tools/` ở chế độ build (2026-12-23, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ tác giả `check_patch.sh` review):
+  - Đã đổi: `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`, `bootstrap/product/AGENTS.md`, `ai/prompts/worker.md`
+  - Tái hiện trước khi sửa, với `check_patch.sh` và `verify.sh` thật trên bản sao tạm: code sai vẫn được `verify` cho đạt khi patch sửa file `setupFiles` tên lạ, plugin pytest tên lạ, hoặc script lint trong `tools/`. Không có phần gian thì cùng code đó bị `fail_code`. Repo thử hiện không có cấu hình kiểu này
+  - Nay cấm `tools/**` ở gốc, giống `scripts/**`. File cấu hình trỏ tới bằng tên lạ thì chỉ có quy ước trong `AGENTS.md`: đặt trong `scripts/`, `tools/`, hoặc dùng tên đã cấm sẵn. Script không kiểm quy ước này
+  - **Còn hở, đã tái hiện:** code sản phẩm import `vitest` rồi ghi đè `toBe` thì `verify` vẫn đạt, không cần sửa file cấu hình nào, vì code đó chạy cùng tiến trình với test. Chặn theo đường dẫn không kín được; **người duyệt PR phải đọc diff**
+  - Đánh đổi: AI không làm được việc hợp lệ trong `tools/`. Ở repo thử, Owner phải tự sửa `tools/docs-builder`
+  - Test đỏ trước khi sửa: 3 test

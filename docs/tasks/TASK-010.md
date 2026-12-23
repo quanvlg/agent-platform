@@ -191,3 +191,8 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Chưa chạy: job này trên GitHub, nên I1 đến I3 với công cụ thật và P2 trên Linux chưa có kết quả. Mã 401 là theo hiểu biết, chưa thử
   - AC2 còn chờ repo thử: secret của environment có trống ở job không environment không; tailnet; job `verify` thật trong `agent.yml`
   - Người viết cũng viết `verify.sh`, nên cần phiên khác review
+- Kết quả CI của job `isolation` (2026-12-23, tại `0813782`, [run 51228672349](https://github.com/quanvlg/agent-platform/actions/runs/51228672349), job xanh sau 40 giây). Thay cho các dòng "Chưa chạy" về I1 đến I3, P2 và mã 401 ở ba báo cáo trên. **AC2 vẫn chưa đạt**
+  - I1: đạt, `fail_code`; tạo ref không token bị HTTP 401. I2: đạt, mã 137, `fail_infra`. I3: đạt, `fail_code`. Cả ba dùng npm và Vitest thật; ba ca âm tính đều đỏ như mong đợi
+  - P1, chỉ phần ghi GitHub: `GITHUB_TOKEN` bị HTTP 403 vì thiếu quyền
+  - P2 với claude 2.1.355 thật và server model giả: đạt, 5 đối chứng được, 8 lượt bị từ chối (danh sách ở CONTRACTS §8)
+  - Còn chờ repo thử, nên AC2 chưa đạt: secret của environment có trống ở job không environment không; tailnet; job `verify` thật trong `agent.yml`; I4

@@ -154,6 +154,7 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - AC3: không đạt cho tới khi bản sửa ở mục sau vào `testing`. Claude 2.1.355 thật với server luôn trả 429 đã gọi 11 lần trong 175 giây rồi mới dừng với `quota`
   - Job bị huỷ, output trống (giả lập): thiếu usage của vòng nào thì `tokens` là `null`, không ra 0. Sổ cái không phân biệt được quá giờ với Owner bấm huỷ
   - Giới hạn, đang chờ quyết định: gate lấy khoá rồi bị huỷ hoặc quá giờ mà output `locked` trống thì `finalize` không chạy, và `reconcile.sh` không báo. Chưa chứng minh được GitHub bỏ output khi job quá giờ
+    - Cập nhật 2026-12-23: phần `reconcile.sh` không báo đã được xử lý ở nhánh `fix/TASK-008-gate-reconcile`. Phần `finalize` không chạy vẫn như cũ.
   - Giới hạn, không sửa: `ledger.sh` chỉ tìm trùng trong file tháng của `.ts`, nên bổ sung tay cùng `run_id` và `attempt` với `.ts` khác tháng sẽ thành hai dòng
   - Giới hạn, không sửa: một dòng hỏng trong sổ làm `reconcile.sh` thoát 1 cho cả tháng và không nêu số dòng; `ledger.sh` vẫn ghi tiếp
   - Chưa kiểm: ghi sổ thật, artifact và tên job trên GitHub; OmniRoute có trả đúng 429 khi hết lượt không (mã khác thì ra `model_error`)

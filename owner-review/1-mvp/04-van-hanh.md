@@ -16,7 +16,7 @@
 
 1. Đặt biến repo `AI_ENABLED=false`. Task mới bị chặn; dọn khoá vẫn chạy.
 2. Huỷ run đang chạy trong tab Actions.
-3. Thu hồi khoá của App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối.
+3. Làm các bước còn lại ở [SECURITY](../../docs/SECURITY.md#dừng-khẩn-cấp): thu hồi khoá App, OAuth client và auth key lạ của Tailscale, gỡ node `tag:ci` và máy lạ.
 
 Bước 1 không dừng ngay run đang chạy. Theo thiết kế, hệ thống kiểm lại công tắc trước mỗi lần gọi model và trước khi mở PR.
 

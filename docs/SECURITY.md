@@ -44,13 +44,24 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 - Không hardcode hoặc commit secrets.
 - Không đưa secrets vào log, prompt, Issue, PR hoặc tài liệu.
 - Cấp quyền tối thiểu; tách credential theo môi trường khi cần.
-- Rotation/revocation: **dừng khẩn cấp** gồm ba bước: đặt biến repo `AI_ENABLED=false`; thu hồi private key của App; xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối. Phải gỡ node, vì xoá OAuth client không ngắt node đã vào tailnet. Xoay key định kỳ: [TBD - Owner chốt chu kỳ].
+- Rotation/revocation: xoay key định kỳ: [TBD - Owner chốt chu kỳ]. Khi có sự cố, làm theo [Dừng khẩn cấp](#dừng-khẩn-cấp).
 
 | Secret | Nơi lưu | Job dùng |
 |---|---|---|
 | `APP_CLIENT_ID`, `APP_PRIVATE_KEY` | environment `ai-publish` (repo sản phẩm) | gate, publish, finalize, janitor |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | environment `ai-agent` | agent |
 | `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` | environment `ai-agent` | agent |
+
+### Dừng khẩn cấp
+
+Owner làm đủ các bước, theo thứ tự:
+
+1. Đặt biến repo `AI_ENABLED=false`. Bước này chỉ chặn việc mới.
+2. Huỷ mọi run `agent` đang chạy trong tab Actions.
+3. Thu hồi private key của GitHub App.
+4. Xoá OAuth client của CI trong Tailscale.
+5. Ở trang Keys của Tailscale, thu hồi mọi auth key lạ: ai có OAuth client thì có thể đã tạo auth key riêng.
+6. Ở trang Machines, gỡ mọi node `tag:ci` và mọi máy lạ, kể cả máy không mang `tag:ci`. Không dựa vào việc xoá OAuth client để ngắt node; luôn gỡ node.
 
 ## Access control
 

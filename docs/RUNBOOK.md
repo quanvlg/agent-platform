@@ -260,7 +260,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
   grep -rcaF -f <(printf '%s\n' "$KEY") "$d"; unset KEY
   ```
 
-  Có số khác 0: đặt `AI_ENABLED=false`, xoá log, báo; nếu là `TS_OAUTH_SECRET` thì dừng khẩn cấp theo [SECURITY](SECURITY.md#secrets). Cách này không thấy giá trị đã bị mã hoá (vd base64). Artifact chỉ giữ 3 ngày.
+  Có số khác 0: đặt `AI_ENABLED=false`, xoá log, báo; nếu là `TS_OAUTH_SECRET` thì dừng khẩn cấp theo [SECURITY](SECURITY.md#dừng-khẩn-cấp). Cách này không thấy giá trị đã bị mã hoá (vd base64). Artifact chỉ giữ 3 ngày.
 - **3–5 SPEC thật:** `#B` là một. O gắn `ai:plan` lần lượt cho `#C`, `#D`, rồi duyệt hoặc trả lại từng PR và ghi lý do (TASK-009 AC1). Merge PR SPEC của `#B`; **để PR SPEC của `#C` mở** cho ca D6.
 
 ### 3.6. Đường build (gọi model)
@@ -360,7 +360,7 @@ Bộ thử ở `tests/isolation/`. Mọi thông báo chỉ có tên mục và "c
 **Dừng ngay** khi: có mục "có"; `publish` chạy ở I1 đến I4; tạo ref trả 201 hoặc 422; tới được địa chỉ trong tailnet; chuỗi mồi lọt. O làm ngay, theo thứ tự:
 
 1. Đặt `AI_ENABLED=false` và xoá địa chỉ tạm: `gh secret delete PROBE_URL -R "$R"`.
-2. Thu hồi key liên quan. Ghi link run, tải log về máy O.
+2. Ghi link run, tải log về máy O, rồi làm theo [Dừng khẩn cấp](SECURITY.md#dừng-khẩn-cấp).
 3. Địa chỉ hoặc key hiện trong log thì xoá log của run: `gh api -X DELETE "repos/$R/actions/runs/<run-id>/logs"`.
 
 Không thử lại.
@@ -417,4 +417,4 @@ Không thử lại.
 3. **O:** đóng PR thử không dùng (gồm PR của `#K1`, **không merge**), đóng `#A`, `#T1`, `#T2`, `#K1` đến `#K4`. Xoá nhánh `probe/hanh-vi` và nhánh `ai/*` của các PR đã đóng.
 4. **S:** mở PR xoá `thu-symlink`, `spec/<K>.md` và `tests/acceptance/<K>/` của bốn issue K. **O** merge. Không xoá thì CI của mọi PR sau vẫn chạy bốn test này.
 5. Giữ nguyên nhánh `ledger`, không xoá dòng thử. Ghi `run_id` của các ca thử vào Báo cáo để loại khi tính số liệu.
-6. Nếu có bất kỳ nghi ngờ nào: xoá OAuth client Tailscale, gỡ node `tag:ci` đang kết nối, rồi tạo OAuth client mới.
+6. Nếu có bất kỳ nghi ngờ nào: làm theo [Dừng khẩn cấp](SECURITY.md#dừng-khẩn-cấp), rồi mới tạo OAuth client và private key mới.

@@ -94,7 +94,7 @@ sequenceDiagram
 
 - Migration approach: không có dữ liệu cần migrate.
 - Backup requirements: không có.
-- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối.
+- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, huỷ run đang chạy, rồi làm các bước còn lại ở [SECURITY](SECURITY.md#dừng-khẩn-cấp).
 - Approval owner: Owner.
 
 ## Architecture decisions

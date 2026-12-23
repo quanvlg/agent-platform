@@ -51,4 +51,4 @@ Tám kịch bản trong [README "Kiểm chứng trên GitHub"](../../README.md#k
 
 ## Gỡ khỏi một repo
 
-Đặt `AI_ENABLED=false`, gỡ App khỏi repo, thu hồi khoá App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối, rồi mở PR xoá `agent.yml` và `janitor.yml`. CI và ruleset có thể giữ lại.
+Làm đủ các bước [Dừng khẩn cấp](../../docs/SECURITY.md#dừng-khẩn-cấp), gỡ App khỏi repo, rồi mở PR xoá `agent.yml` và `janitor.yml`. CI và ruleset có thể giữ lại.

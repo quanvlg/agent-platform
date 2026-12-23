@@ -56,11 +56,11 @@ EOF
 
 # spec_case <id> <status> <ts|py> <mã của test giả>: ghi vào thư mục hiện tại.
 spec_case() {
-  mkdir -p spec "tests/acceptance/$1"
+  mkdir -p spec "tests/acceptance/$1" "fake/$1"
   printf -- '---\nid: "%s"\nstatus: %s   # chú thích\nsize: S\n---\n# t\n\n## Acceptance criteria\n\n- [ ] **AC1**: t\n' \
     "$1" "$2" > "spec/$1.md"
   if [ "$3" = ts ]; then touch "tests/acceptance/$1/a.test.ts"; else touch "tests/acceptance/$1/test_a.py"; fi
-  echo "$4" > "tests/acceptance/$1/.rc"
+  echo "$4" > "fake/$1/rc"
 }
 
 # base <ts|py>: repo có SPEC 4 (đang build) và SPEC 9 (đã duyệt, chưa làm).
@@ -350,7 +350,7 @@ EOF
 
 @test "unit test sửa test chấp nhận hoặc SPEC trên bản tạm: fail_infra" {
   ts
-  echo 'echo 0 > tests/acceptance/9/.rc' | step test:coverage
+  echo 'echo x >> tests/acceptance/9/a.test.ts' | step test:coverage
   result fail_infra
   not_called npx
   echo 'echo x >> spec/9.md' | step test:coverage

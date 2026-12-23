@@ -47,12 +47,14 @@ Owner gắn `ai:plan` lên issue và nhận một PR chứa SPEC cùng test ch�
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
 | W009-0 | Chọn model, cấp key OmniRoute cho CI | Owner | TASK-008 | Chờ |
-| W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Chờ |
-| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Đang làm |
-| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Đang làm |
-| W009-4 | `publish.sh`: đưa patch thành PR | Khó | W009-3 | Chờ |
-| W009-5 | Nối vào `agent.yml` | Khó | W009-0 đến W009-4 | Chờ |
+| W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Xong · #35 (main), #42 (testing) |
+| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Xong · #30 (main) |
+| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Xong · #34 (main), #47 (testing) |
+| W009-4 | `publish.sh`: đưa patch thành PR | Khó | W009-3 | Xong · #37 (main) |
+| W009-5 | Nối vào `agent.yml` | Khó | W009-0 đến W009-4 | Đang làm · phần offline: #45, #53 (testing). Còn: chạy trên GitHub |
 | W009-6 | Thử tấn công và 3–5 SPEC thật | Khó | W009-5 | Chờ |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W009-1, W009-2 và W009-3 làm song song được. Task High: Owner duyệt kế hoạch trước.
 

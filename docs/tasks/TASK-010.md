@@ -45,10 +45,12 @@ Owner gắn `ai:build`; Worker viết code theo SPEC đã merge, được kiểm
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Chờ |
-| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Chờ |
-| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Chờ |
-| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Chờ |
+| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Xong · #39 (main) |
+| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Xong · #40 (main) |
+| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Đang làm · phần offline: #50 (testing). Còn: bốn ca trên GitHub |
+| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Đang làm · bộ thử: #54 (testing). Chưa có kết quả trên GitHub |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W010-1 và W010-2 làm song song được, và song song với W011-1. Task High: Owner duyệt kế hoạch trước.
 
@@ -183,3 +185,4 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - P2 có 5 đối chứng (mỗi công cụ một) và 8 lượt phải bị từ chối, gồm symlink, Grep, Glob, Edit, Write ngoài thư mục
   - I1 thêm file credential ở `HOME`; đối chứng đòi đọc được cả hai checkout, `RUNNER_TEMP` và danh sách card mạng. I2 đòi thêm dòng "mã 137"
   - `isolation.bats` đỏ thay vì bỏ qua khi thiếu điều kiện trên Linux trong CI. Không sửa `ci.yml`: ảnh ubuntu-24.04 (20261129) có Node 22.23.5, chạy được `.ts`
+- I2, I3 (2026-12-23): đã chạy trên CI Linux với npm, npx, vitest giả (#54, [run](https://github.com/quanvlg/agent-platform/actions/runs/51222598095)). Chưa chạy trong job `verify` thật, nên AC2 chưa đạt.

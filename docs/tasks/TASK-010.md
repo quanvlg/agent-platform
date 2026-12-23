@@ -196,3 +196,8 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - P1, chỉ phần ghi GitHub: `GITHUB_TOKEN` bị HTTP 403 vì thiếu quyền
   - P2 với claude 2.1.355 thật và server model giả: đạt, 5 đối chứng được, 8 lượt bị từ chối (danh sách ở CONTRACTS §8)
   - Còn chờ repo thử, nên AC2 chưa đạt: secret của environment có trống ở job không environment không; tailnet; job `verify` thật trong `agent.yml`; I4
+- Sửa job `isolation` sau review độc lập (2026-12-23, #56, review: đạt)
+  - Tắt cache của action `setup` như job `verify` thật. Trước đó cache được lưu sau khi đòn thử đã chạy
+  - I1 ra 403 hoặc 429 có thể do IP của runner hết lượt gọi API: chạy lại job, không nới phép so 401
+  - Giới hạn: không đòn nào thử ghi vào file output hay sửa script của bước; test "code của AI không ghi được" trong `workflow.bats` giữ việc đó
+  - Giới hạn: `ci.sh` chỉ lấy phần `run` của bước, không lấy `env` và `shell`. Nay Bats bắt `agent.yml` dùng shell mặc định; `env` vẫn là bản chép tay

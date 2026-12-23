@@ -155,7 +155,7 @@ commit="$(g rev-parse HEAD)"
 # shellcheck disable=SC2016  # mã Python, không phải biến shell
 # shellcheck disable=SC2016  # dấu ` là chữ thật trong code Python
 table='
-import re, runpy, sys, unicodedata
+import html, re, runpy, sys, unicodedata
 
 ROWS, CHARS, LISTED = 50, 300, 20
 sys.stdout.reconfigure(encoding="utf-8")
@@ -168,6 +168,21 @@ except UnicodeError:
 acs = grader["read_acs"](lines)
 # AC nhiều dòng, câu dẫn...: bộ chấm không xét và bảng không có. Chỉ in số dòng, không in nội dung.
 outside = [n for n, line in grader["ac_section"](lines) if line.strip() and not grader["AC_LINE"].match(line)]
+
+
+def blank(title):
+    # Bỏ chú thích và thẻ HTML, giải mã &nbsp;: không còn chữ hay số thì người đọc không thấy tiêu đề.
+    text = html.unescape(re.sub(r"<!--.*?-->|<[^>]*>", "", title))
+    return not any(unicodedata.category(c)[0] in "LN" for c in text)
+
+
+# Tiêu đề rỗng làm bộ chấm coi mục đã hết, còn người đọc SPEC không thấy chỗ ngắt.
+cuts, inside = [], False
+for n, line in enumerate(lines, 1):
+    if line.startswith("## "):
+        if inside and blank(line[3:]):
+            cuts.append(n)
+        inside = line[3:].strip() == "Acceptance criteria"
 
 
 def cell(rest):
@@ -186,10 +201,16 @@ def cell(rest):
     return fence + pad + safe.replace("|", "\\|") + pad + fence + note
 
 
+def numbers(found):
+    return ", ".join(map(str, found[:LISTED])) + (", ..." if len(found) > LISTED else "")
+
+
+if cuts:
+    print("\nMục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng (dòng %s), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt."
+          % numbers(cuts))
 if outside:
-    listed = ", ".join(map(str, outside[:LISTED])) + (", ..." if len(outside) > LISTED else "")
     print("\nSPEC có %d dòng trong mục Acceptance criteria không nằm trong bảng (dòng %s): đọc SPEC trước khi duyệt."
-          % (len(outside), listed))
+          % (len(outside), numbers(outside)))
 if len(acs) > ROWS:
     print("\nSPEC có %d AC, bảng dưới bỏ %d AC cuối: đọc SPEC." % (len(acs), len(acs) - ROWS))
 print("\n| AC | Nội dung |\n| --- | --- |")

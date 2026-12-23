@@ -154,3 +154,5 @@ Sau đó review độc lập và bug hunt.
   - Đã đổi: `publish.sh`, `publish.bats`. Phía trên bảng ghi số dòng không trống trong mục Acceptance criteria mà không nằm trong bảng, và vị trí của tối đa 20 dòng. Không in nội dung các dòng đó
   - Bộ chấm không đổi, nên SPEC đang có không bị từ chối. `publish.sh` dùng thêm `ac_section` và `AC_LINE` của `acceptance_report.py`; đổi tên hai thứ này thì `publish.bats` đỏ
   - Test đỏ trước khi sửa: 3 test. Chưa chạy trên GitHub
+  - Sửa sau review của phiên khác: tiêu đề `## ` rỗng, hoặc chỉ có chú thích hay thẻ HTML, làm bộ chấm coi mục Acceptance criteria đã hết trong khi người đọc không thấy chỗ ngắt. Nay phía trên bảng ghi số dòng của tiêu đề đó. Bộ chấm không đổi. Test đỏ trước khi sửa: 1; 6 đột biến đều bị bắt
+  - Giới hạn, không sửa: `## x` nằm trong code fence hoặc trong chú thích HTML nhiều dòng cũng ngắt mục sớm. Dòng mở fence hay chú thích vẫn được đếm nên cảnh báo vẫn có, nhưng số dòng thiếu

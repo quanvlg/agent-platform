@@ -475,7 +475,7 @@ publish_spec() {
   build_patch
   publish
 }
-pr_body() { jq -r .body "$FAKE_GH_STATE/pulls/501.json"; }
+pr_body() { jq -r .body "$FAKE_GH_STATE"/pulls/*.json; }
 table_acs() { pr_body | sed -n 's/^| AC\([0-9][0-9]*\) | .*/\1/p' | tr '\n' ' '; }
 report_acs() {
   python3 -I -B -c 'import runpy, sys
@@ -576,6 +576,33 @@ $(for i in $(seq 21); do echo "  dòng $i"; done)"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [[ "$(outside)" == "SPEC có 21 dòng "*"(dòng 9, 10, "*", 28, ...): đọc SPEC trước khi duyệt." ]] || { pr_body; return 1; }
   [ "$(outside | grep -oE '[0-9]+(,|\))' | wc -l | tr -d ' ')" = 20 ]
+}
+
+# cut_note: ghi chú về mục bị ngắt ở tiêu đề rỗng, chỉ lấy phần phía trên bảng.
+cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
+
+@test "mục Acceptance criteria bị ngắt bởi tiêu đề không có chữ: ghi số dòng, không in nội dung" {
+  for h in '## ' '## <!-- BIMAT -->' '## <!-- a --> <!-- b -->' '## ##' '## &nbsp;' '## <b></b>' $'## \xe2\x80\x8b'; do
+    rm -f "$FAKE_GH_STATE"/pulls/*.json
+    export GITHUB_RUN_ATTEMPT=$((${GITHUB_RUN_ATTEMPT:-1} + 1)) # nhánh mới cho mỗi lượt
+    printf '## Acceptance criteria\n- [ ] **AC1**: a\n%s\nBIMAT\n' "$h" >"$BATS_TEST_TMPDIR/s"
+    publish_spec <"$BATS_TEST_TMPDIR/s"
+    [ "$status" -eq 0 ] || { echo "[$h] $output"; return 1; }
+    [ "$(cut_note)" = "Mục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng (dòng 9), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt." ] || { echo "[$h]"; pr_body; return 1; }
+    [ "$(pr_body | grep -c BIMAT)" = 0 ]
+  done
+}
+
+@test "tiêu đề có chữ, hoặc tiêu đề rỗng ở mục khác: không báo mục bị ngắt" {
+  for rest in '## Khác\nx' '## <!-- x --> Khác' '## 2' '## Khác\n## \nx'; do
+    rm -f "$FAKE_GH_STATE"/pulls/*.json
+    export GITHUB_RUN_ATTEMPT=$((${GITHUB_RUN_ATTEMPT:-1} + 1)) # nhánh mới cho mỗi lượt
+    printf "## \n## Acceptance criteria\n- [ ] **AC1**: a\n$rest\n" >"$BATS_TEST_TMPDIR/s"
+    publish_spec <"$BATS_TEST_TMPDIR/s"
+    [ "$status" -eq 0 ] || { echo "[$rest] $output"; return 1; }
+    [ "$(table_acs)" = "1 " ]
+    [ -z "$(cut_note)" ] || { echo "[$rest]"; pr_body; return 1; }
+  done
 }
 
 @test "build: ghi chú dòng ngoài bảng cũng có" {

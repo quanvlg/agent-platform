@@ -67,6 +67,8 @@ Quy tắc vận hành dựa vào người và agent. Nếu phát hiện phân qu
 
 ## Handoff
 
+- 2026-12-23 · [#59](https://github.com/quanvlg/agent-platform/pull/59) đã vào `testing` tại `7e057be`, [CI sau merge](https://github.com/quanvlg/agent-platform/actions/runs/51247539280) đạt 5/5. Owner yêu cầu ghi rõ chỉ dẫn ngay đầu AGENTS và CLAUDE và áp dụng cho các nhánh đang làm. Đồng bộ từ `testing` vào nhánh công việc, giữ nguyên diff của từng task. Chỉ đẩy nhánh đã có PR, không xuất bản nhánh cục bộ.
+
 - Đã cập nhật quy tắc gốc, tài liệu dự án và vận hành, hướng dẫn Worker, các lệnh Claude, mẫu PR, task, review và báo cáo. Không thay đổi mã thực thi hay cấu hình GitHub.
 - Đã thử đối chiếu bằng git và GitHub CLI theo §1.2. Đã soát các tình huống thiếu review, CI chưa đạt, xung đột và SHA đổi trong hướng dẫn. Chưa chạy thao tác merge vào main vì ngoài phạm vi.
 - macOS 27.3 · `bash scripts/check-progress.sh` đạt (19 task), `git diff --check` đạt. `bash scripts/check.sh` lần đầu lỗi DNS npm, chạy lại có mạng. Lần hai trả mã 0. Bats admin, ai và ci đạt, 4 ca Linux bỏ qua trên macOS, fixtures và isolation không chứa ca Bats riêng. Máy thiếu ShellCheck, actionlint và zizmor.

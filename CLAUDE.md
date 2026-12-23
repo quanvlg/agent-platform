@@ -4,6 +4,8 @@ Quy tắc làm việc trong `agent-platform`, repo chứa workflow GitHub Action
 
 > GĐ1–GĐ2 đã có mã. Các job agent, verify và publish còn mô phỏng (`.github/workflows/agent.yml:134-170`). Mục nào ghi `[TBD]` thì phải xác minh từ repo thật hoặc hỏi Human Owner. Không tự điền.
 
+> **Owner yêu cầu áp dụng TASK-020 cho cả nhánh đang làm và nhánh mới.** Đọc [AGENTS §5](AGENTS.md#5-git--github-workflow) trước khi xử lý PR. Nhánh công việc đi vào `testing`. Đợt vào `main` phải được duyệt và giao agent trước khi mở PR.
+
 ## 1. Thứ tự ưu tiên
 
 1. **Yêu cầu và phê duyệt rõ ràng của Human Owner.** Đây là quyền cao nhất.

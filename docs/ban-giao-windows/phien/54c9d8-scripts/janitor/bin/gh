@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# chen các bước của tác nhân B trước lời gọi thứ n của janitor
+T="$FAKE_GH_STATE"; n=$(cat "$T/n" 2>/dev/null || echo 0); echo $((n+1)) >"$T/n"
+bash "$RACE/step.sh" "$n"
+exec "$FIX/gh" "$@"

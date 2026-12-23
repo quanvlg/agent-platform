@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# 30 giây: finalize đã bắt đầu thì chạy xong (KIND=F, X)
+T="$FAKE_GH_STATE"; echo slept >"$T/slept"
+if [[ $KIND == [FX] && $(cat "$T/done_steps" 2>/dev/null || echo 0) -gt 0 ]]; then bash "$RACE/step.sh" 999; fi

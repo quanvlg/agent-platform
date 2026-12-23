@@ -50,7 +50,7 @@ Ký hiệu: **[Mã]** đọc trực tiếp từ mã · **[Tài liệu]** theo t�
 | CI dùng chung chạy xanh | Cả hai | Vừa | Repo phải có đủ `format:check`, `lint`, `typecheck`, `test:coverage` và lockfile |
 | Ruleset | Cả hai | Dễ | Có script. Chỉ áp sau khi check đã xanh, nếu không mọi PR bị kẹt |
 | GitHub App và environment | Cả hai | **Khó** | Nhiều quyền và secret; secret rỗng không báo lỗi. Nên đặt `required: true` và có script kiểm sau cài đặt |
-| Tailscale và OmniRoute | Cả hai | **Khó** | ACL, tag, OAuth và máy chạy OmniRoute phải khớp nhau; máy đó phải bật khi có task |
+| Tailscale và OmniRoute | Cả hai | **Khó** | Tag, OAuth và máy chạy OmniRoute phải khớp nhau; máy đó phải bật khi có task |
 | Giao việc hằng ngày | Cả hai | Dễ | Viết issue, gắn nhãn, duyệt hai PR |
 | Xử lý sự cố | MVP | Vừa | Phải biết đọc run, ref khoá và sổ cái |
 | Nâng phiên bản platform | Cả hai | Vừa | Sửa SHA hai chỗ trong từng workflow (V-07) |

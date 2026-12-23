@@ -243,3 +243,17 @@ Hành vi cần có:
   - `finalize` đang chạy dở, đủ 455/455 lịch: 0 sai.
   - Giới hạn thêm: `tell_orphan` chỉ đọc 100 comment đầu kể từ `started_at`. Issue có hơn 100 comment trong khoảng đó thì lần làm lại có thể comment trùng. Không sửa.
 - Bug hunt W007-8 (2026-12-23, phiên Claude Code khác phiên viết; bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng): `janitor.sh`, với `common.sh`, `lock.sh`, `gate.sh`, `finalize.sh` làm ngữ cảnh. 0 phát hiện mới ngoài các giới hạn đã ghi; quét bằng đọc code, không chạy lại phần tiêm lỗi.
+
+### Đối chiếu AC (2026-12-23, chờ Supervisor quyết định)
+
+Đọc từng test tại `testing` (`df91ab1`). Người lập bảng đã viết W007-1, W007-2, W007-3, nên bảng này không thay cho review độc lập. Mã ca A và C nằm ở [RUNBOOK 3.3 và 3.4](../RUNBOOK.md#33-cài-đặt-đúng-chưa-không-gọi-model).
+
+| AC | Phần | Bằng chứng | Kết luận |
+|---|---|---|---|
+| AC1 | Run quá hạn còn chạy: giữ khoá, báo lỗi rõ | `janitor.bats:52`, `:97` | Đạt trong Bats; không có ca GitHub cho phần quá hạn |
+| AC1 | Run đã dừng: nhả khoá, `ai:failed` | `janitor.bats:18`, `:31`, `:136`; lỗi API thì giữ khoá: `:107` | Đạt trong Bats; chờ ca A8, A9 |
+| AC2 | Chạy lại thì dùng lại PR | `pr.bats:41`, `:49`, `:102`, `:200` | Đạt trong Bats; chờ ca C3 |
+| AC3 | Một nhãn trạng thái | `gate.bats:109`, `finalize.bats:97`, `janitor.bats:168` | Đạt trong Bats, trừ giới hạn đã ghi: gate bị giết sớm thì nhãn kích hoạt nằm cạnh `ai:failed` (`gate.bats:227`). Chờ ca A7 |
+| AC3 | TTL đủ hai vòng | `ttl.bats:14` | Đạt trong Bats |
+| AC4 | Review độc lập | Lần 1 xong, sửa ở #32, #33 | Chưa đủ: W007-7 (#49) thiếu review độc lập |
+| AC4 | Bug hunt | Bug hunt thủ công, ghi ở trên | Đã làm |

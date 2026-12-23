@@ -61,7 +61,7 @@ Dùng repo thử tách biệt và dữ liệu giả trước tích hợp thật.
 
 ## 6. CI policy
 
-- [CI platform](../.github/workflows/ci.yml#L12-L71) chạy khi có PR hoặc push vào `main`. `ci-gate` yêu cầu cả ba job thành công, gồm `docs` (tiến độ), `quality` (ShellCheck, actionlint, Bats) và `zizmor` (workflow).
+- [CI platform](../.github/workflows/ci.yml) chạy trên PR và khi push vào `testing` hoặc `main`. `ci-gate` yêu cầu `docs`, `quality`, `zizmor` và `python-sample` thành công. Kiểm riêng kết quả của PR, SHA tích hợp trên `testing` và SHA sau merge trên `main` theo [RUNBOOK §1](RUNBOOK.md).
 - Kiểm tra riêng [CI sản phẩm](../.github/workflows/product-ci.yml) bằng 5 PR thử trong [README](../README.md#kiểm-chứng-trên-github). Ghi kết quả của check `ci / ci-gate` vào TASK-002.
 - Flaky test phải được điều tra; quy tắc skip/nới test xem `QUALITY_GATES.md` §4.
 

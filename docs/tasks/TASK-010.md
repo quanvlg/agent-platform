@@ -183,3 +183,11 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - P2 có 5 đối chứng (mỗi công cụ một) và 8 lượt phải bị từ chối, gồm symlink, Grep, Glob, Edit, Write ngoài thư mục
   - I1 thêm file credential ở `HOME`; đối chứng đòi đọc được cả hai checkout, `RUNNER_TEMP` và danh sách card mạng. I2 đòi thêm dòng "mã 137"
   - `isolation.bats` đỏ thay vì bỏ qua khi thiếu điều kiện trên Linux trong CI. Không sửa `ci.yml`: ảnh ubuntu-24.04 (20261129) có Node 22.23.5, chạy được `.ts`
+- Báo cáo W010-4, chạy I1 đến I3 với npm và Vitest thật (2026-12-23, nhánh `feat/TASK-010-w4-real-verify`, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review). **AC2 vẫn chưa đạt**
+  - Đã thêm: job `isolation` trong `ci.yml` (nằm trong `ci-gate`), `tests/isolation/ci.sh`, fixture `tests/fixtures/ts-sample`, chế độ `p1.sh github`
+  - Job chạy đúng đoạn lệnh của bước "Chạy verify.sh" trích từ `agent.yml`, trong bước Actions thật, nên runner thật xử lý lệnh `::` của I3. Có ba ca âm tính: phá cách ly trên bản sao thì phép so phải đỏ
+  - Mã đúng khi thử tạo ref (SHA toàn số 0): không token là 401; `GITHUB_TOKEN` với `contents: read` là 403 kèm "Resource not accessible by integration". Mã khác, kể cả 422, đều đỏ
+  - Đã chạy trên macOS: Bats; I1 với npm và Vitest thật ra `fail_code`, nhưng đối chứng không đạt vì không có `/proc`
+  - Chưa chạy: job này trên GitHub, nên I1 đến I3 với công cụ thật và P2 trên Linux chưa có kết quả. Mã 401 là theo hiểu biết, chưa thử
+  - AC2 còn chờ repo thử: secret của environment có trống ở job không environment không; tailnet; job `verify` thật trong `agent.yml`
+  - Người viết cũng viết `verify.sh`, nên cần phiên khác review

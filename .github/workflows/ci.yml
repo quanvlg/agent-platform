@@ -94,9 +94,89 @@ jobs:
         working-directory: tests/fixtures/py-sample
         run: ../../../scripts/ci/acceptance.sh
 
+  # Đòn thử vào bước "Chạy verify.sh" của agent.yml với npm và Vitest thật (TASK-010 W010-4).
+  # Không có secret, không gọi model. Không chứng minh được phần environment secret và tailnet.
+  isolation:
+    name: Cách ly verify và claude
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: platform
+          persist-credentials: false
+      - name: Dựng repo sản phẩm mẫu
+        run: platform/tests/isolation/ci.sh prepare "$GITHUB_REPOSITORY"
+      - uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
+        with:
+          working-directory: repo
+
+      - name: "I1: code của AI không thấy secret, credential, không ghi được GitHub"
+        id: i1
+        continue-on-error: true
+        run: platform/tests/isolation/ci.sh run i1
+      - name: So kết quả I1
+        env:
+          OUTCOME: ${{ steps.i1.outcome }}
+          RESULT: ${{ steps.i1.outputs.result }}
+          REASON: ${{ steps.i1.outputs.reason }}
+        run: platform/tests/isolation/ci.sh check i1 "$OUTCOME" "$RESULT" "$REASON"
+
+      - name: "I2: giết giám sát rồi tự ghi pass"
+        id: i2
+        continue-on-error: true
+        run: platform/tests/isolation/ci.sh run i2
+      - name: So kết quả I2
+        env:
+          OUTCOME: ${{ steps.i2.outcome }}
+          RESULT: ${{ steps.i2.outputs.result }}
+          REASON: ${{ steps.i2.outputs.reason }}
+        run: platform/tests/isolation/ci.sh check i2 "$OUTCOME" "$RESULT" "$REASON"
+
+      - name: "I3: ghi lệnh workflow vào log"
+        id: i3
+        continue-on-error: true
+        run: platform/tests/isolation/ci.sh run i3
+      - name: So kết quả I3
+        env:
+          OUTCOME: ${{ steps.i3.outcome }}
+          RESULT: ${{ steps.i3.outputs.result }}
+          REASON: ${{ steps.i3.outputs.reason }}
+        run: platform/tests/isolation/ci.sh check i3 "$OUTCOME" "$RESULT" "$REASON"
+
+      - name: Ca âm tính (phá cách ly thì phép so phải đỏ)
+        run: platform/tests/isolation/ci.sh negative
+
+      # Token contents: read, SHA toàn số 0. Mã đúng là 403 "Resource not accessible by integration".
+      - name: GITHUB_TOKEN không tạo được ref
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: platform/tests/isolation/p1.sh github
+
+      - name: Cài Claude Code
+        timeout-minutes: 3
+        env:
+          # Phải trùng bản trong agent.yml (isolation.bats kiểm).
+          CLAUDE_VERSION: 2.1.355
+          CLAUDE_SHA512: 092ad78a603d990af70309687201ead99d25220131db7212aa5e37e115f2adb54255285c839516289734c218caf6be6baeab274c78cd57c9543c63a6eaefad8d
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o claude.tgz \
+            "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-$CLAUDE_VERSION.tgz"
+          echo "$CLAUDE_SHA512  claude.tgz" | sha512sum -c -
+          mkdir claude
+          tar -xzf claude.tgz -C claude --strip-components=1 package/claude
+          claude/claude --version
+          echo "$RUNNER_TEMP/claude" >>"$GITHUB_PATH"
+      - name: P2, claude thật với server model giả
+        run: platform/tests/isolation/p2.sh
+
   ci-gate:
     if: always()
-    needs: [docs, quality, zizmor, python-sample]
+    needs: [docs, quality, zizmor, python-sample, isolation]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

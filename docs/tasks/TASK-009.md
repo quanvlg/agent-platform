@@ -147,7 +147,7 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
 ## Risk / rollback
 - Risk: lộ key model hoặc prompt injection.
 - Mitigation: không shell, tách vùng, key riêng cho CI, kiểm patch theo danh sách cho phép.
-- Rollback: `AI_ENABLED=false`, thu hồi key CI, trả SHA platform về bản trước.
+- Rollback: làm theo [Dừng khẩn cấp](../SECURITY.md#dừng-khẩn-cấp), trả SHA platform về bản trước.
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
@@ -208,3 +208,8 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Test đỏ trước khi sửa: 4 ở `workflow.bats`; 16 trên 19 ở `check_setup.bats`, phần lớn vì cảnh dựng chung đã đổi, hai ca mới là "thiếu secret địa chỉ" và "còn là biến repo hoặc secret cấp repo"
   - Cần biết: Actions bỏ trống output của job nếu output chứa chuỗi bị che, nên không đặt tên máy trùng chữ dùng trong output (vd `infra`, `true`)
   - Chưa kiểm: GitHub có che đúng không; bước Tailscale có in tên máy hay tên tailnet không (RUNBOOK 3.3, ca A4)
+- Tailnet cho phép hết, giữ key OmniRoute (2026-12-23, nhánh `docs/TASK-009-tailnet-allow-all`, phiên Claude Code, Opus; chờ review):
+  - Chỉ sửa tài liệu. Quyết định của Owner và rủi ro đã chấp nhận: ADR-010. Code không đổi, vẫn dùng `OMNIROUTE_CI_KEY`; tổng 7 secret
+  - Dừng khẩn cấp: bảy bước ở [SECURITY](../SECURITY.md#dừng-khẩn-cấp), các tài liệu khác trỏ về đó
+  - RUNBOOK 3.2 bước 2 có thêm phần thử key bằng curl
+  - Chưa kiểm: lệnh thử key chưa chạy với OmniRoute thật; Tailscale làm gì với node đang kết nối khi xoá OAuth client

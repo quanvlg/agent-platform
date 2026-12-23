@@ -16,7 +16,7 @@
 
 1. Đặt biến repo `AI_ENABLED=false`. Task mới bị chặn; dọn khoá vẫn chạy.
 2. Huỷ run đang chạy trong tab Actions.
-3. Nghi lộ khoá thì thu hồi khoá của App, xoá khoá OmniRoute của CI và OAuth client của Tailscale.
+3. Nghi lộ khoá thì làm các bước còn lại ở [SECURITY](../../docs/SECURITY.md#dừng-khẩn-cấp): thu hồi khoá App, khoá OmniRoute của CI, OAuth client và auth key lạ của Tailscale, rồi gỡ node `tag:ci` và máy lạ.
 
 Bước 1 không dừng ngay run đang chạy. Theo thiết kế, hệ thống kiểm lại công tắc trước mỗi lần gọi model và trước khi mở PR.
 
@@ -26,7 +26,7 @@ Bước 1 không dừng ngay run đang chạy. Theo thiết kế, hệ thống k
 |---|---|---|
 | Kẹt ở `ai:running` | Run còn chạy không? | Còn chạy thì chờ hoặc huỷ. Đã xong thì chạy tay workflow `janitor` |
 | Luôn báo bận | Ref `refs/locks/ai` thuộc run nào | Chạy `janitor`. Không tự xoá ref khi chưa rõ chủ khoá |
-| OmniRoute không phản hồi | Máy, tailnet, ACL | Sửa kết nối rồi gắn lại nhãn |
+| OmniRoute không phản hồi | Máy, tailnet, key OmniRoute | Sửa kết nối rồi gắn lại nhãn |
 | Hết lượt model | Hạn mức của gói | Chờ có lượt; hệ thống không tự gọi lại |
 | Có PR nhưng issue báo lỗi | PR, SHA và dòng sổ cái | Dùng PR đó, bổ sung sổ cái; không tạo PR thứ hai |
 | Janitor không chạy | Tab Actions, workflow `janitor` | GitHub có thể trễ lịch, và tắt lịch của repo public sau 60 ngày không hoạt động. Bật lại hoặc chạy tay |

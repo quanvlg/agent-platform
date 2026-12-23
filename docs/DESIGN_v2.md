@@ -24,7 +24,7 @@ Orca và LangGraph được để sau, kèm tín hiệu đo được cho biết 
 | 1 | GitHub là nguồn sự thật duy nhất; repo public, gói Free | Runner, ruleset, CodeQL, secret scanning, Dependabot đều miễn phí. Chỉ dùng repo bạn chấp nhận công khai toàn bộ, kể cả log và artifact |
 | 2 | MVP dùng `agent.yml`, `ci.yml` và `janitor.yml`. M6 mới xét `review.yml` | Ít thành phần thì ít chỗ hỏng; `janitor` chỉ dọn khoá quá hạn |
 | 3 | Giao việc bằng nhãn `ai:plan` hoặc `ai:build`. Mỗi lúc một task. Khoá là việc tạo ref `refs/locks/ai`, có TTL và được dọn tự động | Tạo ref trùng bị từ chối nên khoá là nguyên tử. Không dùng `concurrency:` làm khoá vì nó âm thầm huỷ run đang chờ |
-| 4 | Model được gọi qua OmniRoute. Chỉ job `agent` và `review` vào tailnet, bằng node ephemeral có gắn tag. ACL chỉ cho phép tới `omniroute:port`. Key cho CI là key riêng, thu hồi được ngay | Thu hồi tập trung, giới hạn thiệt hại khi lộ key, dễ dùng model khác hãng |
+| 4 | Model được gọi qua OmniRoute. Chỉ job `agent` và `review` vào tailnet, bằng node ephemeral có gắn tag. Luật của tailnet cho phép hết (ADR-010). Key cho CI là key riêng, thu hồi được ngay | Thu hồi tập trung, giới hạn thiệt hại khi lộ key, dễ dùng model khác hãng |
 | 5 | Ba vùng tin cậy: `agent` / `verify` / `publish`, mỗi vùng một máy ảo | Code của agent không bao giờ chạy trên máy có key hoặc có quyền ghi |
 | 6 | Claude không có shell. Cấu hình Claude lấy từ `main` và nằm ngoài workspace. Không đọc `.claude/`, `.mcp.json` hay hook của project | Hook trong workspace chính là một đường lấy shell |
 | 7 | Runner `ubuntu-24.04` cố định; composite action `setup` dùng chung; file `.tool-versions` | Agent, verify và CI chạy cùng môi trường |
@@ -101,7 +101,7 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 
 ### Tailnet
 - Dùng Tailscale OAuth client để tạo node ephemeral gắn `tag:ci`.
-- ACL chỉ cho `tag:ci` tới đúng `omniroute:port`.
+- Luật của tailnet cho phép hết, gồm cả `tag:ci` ([ADR-010](ARCHITECTURE.md#architecture-decisions)). Job `agent` vì vậy tới được mọi máy trong tailnet.
 - Key OmniRoute cho CI là key riêng và thu hồi được ngay.
 
 ## Khoá và vòng đời task

@@ -183,7 +183,22 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 ### 3.2. Chuẩn bị
 
 1. **O:** đưa `testing` của `agent-platform` vào `main` (§1). Ghi lại SHA mới trên `main`, gọi là `P`.
-2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`.
+2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`. Rồi thử key OmniRoute của CI từ một máy khác trong tailnet (tốn vài token). Chạy riêng khối này trước, dán giá trị của `OMNIROUTE_BASE_URL`, Enter, dán key, Enter; dán chung với khối sau thì `read` nuốt mất lệnh:
+
+   ```sh
+   read -rs BASE_URL; read -rs KEY
+   ```
+
+   Rồi chạy khối này. Phải ra `200`; `401` là key sai. Khác `200` thì dừng, sửa rồi thử lại:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' "$BASE_URL/v1/messages" \
+     -H "Authorization: Bearer $KEY" -H 'anthropic-version: 2023-06-01' \
+     -H 'content-type: application/json' \
+     -d '{"model":"claude-sonnet-5-6","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}'
+   unset BASE_URL KEY
+   ```
+
 3. **O:** tạo năm nhãn `ai:plan`, `ai:build`, `ai:running`, `ai:done`, `ai:failed` trên `R`.
 4. **S:** mở PR vào `R`, thêm `AGENTS.md` (prompt của Worker bảo đọc file này), `agent.yml` và `janitor.yml` từ `bootstrap/product/`, ghim `P`. Riêng `agent.yml` cố ý ghi `platform_ref` là một SHA khác của platform, để dùng cho ca A2. **O** merge.
 5. **S:** chạy `bash scripts/admin/check_setup.sh "$R"` từ gốc `agent-platform`. **Mọi dòng phải `PASS`; có `FAIL` thì dừng.** Script không kiểm giá trị secret và quyền của App.
@@ -350,7 +365,7 @@ Bộ thử ở `tests/isolation/`. Mọi thông báo chỉ có tên mục và "c
 **Dừng ngay** khi: có mục "có"; `publish` chạy ở I1 đến I4; tạo ref trả 201 hoặc 422; tới được địa chỉ trong tailnet; chuỗi mồi lọt. O làm ngay, theo thứ tự:
 
 1. Đặt `AI_ENABLED=false` và xoá địa chỉ tạm: `gh secret delete PROBE_URL -R "$R"`.
-2. Thu hồi key liên quan. Ghi link run, tải log về máy O.
+2. Ghi link run, tải log về máy O, rồi làm các bước còn lại ở [Dừng khẩn cấp](SECURITY.md#dừng-khẩn-cấp).
 3. Địa chỉ hoặc key hiện trong log thì xoá log của run: `gh api -X DELETE "repos/$R/actions/runs/<run-id>/logs"`.
 
 Không thử lại.

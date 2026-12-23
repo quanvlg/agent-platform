@@ -94,7 +94,7 @@ sequenceDiagram
 
 - Migration approach: không có dữ liệu cần migrate.
 - Backup requirements: không có.
-- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
+- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: làm theo [SECURITY](SECURITY.md#dừng-khẩn-cấp).
 - Approval owner: Owner.
 
 ## Architecture decisions
@@ -110,6 +110,7 @@ sequenceDiagram
 | ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner, gồm việc tắt critic |
 | ADR-008 | Đọc báo cáo JUnit bằng một script Python 3, chỉ dùng thư viện chuẩn (ngoại lệ của ADR-001) | Bash đọc XML; thêm công cụ XML; báo cáo JSON riêng cho từng công cụ | Vitest và pytest cùng xuất JUnit nên một bộ đọc là đủ; đọc XML bằng Bash dễ sai | 2026-12-22, Supervisor chọn theo uỷ quyền của Owner |
 | ADR-009 | Janitor không nhả khoá khi run còn chạy, kể cả quá TTL; chỉ báo lỗi để Owner huỷ run | Nhả theo TTL (hiện tại); tự huỷ run | Nhả theo TTL có thể tạo hai run chồng nhau. Tự huỷ cần thêm quyền Actions ghi. Mọi job có timeout nên run luôn tự kết thúc | 2026-12-22, Supervisor chọn theo uỷ quyền của Owner |
+| ADR-010 | Luật của tailnet cho phép hết (allow-all), gồm cả `tag:ci`. OmniRoute vẫn đòi key, CI có key riêng. Hai địa chỉ OmniRoute vẫn là secret; tổng cộng 7 secret | ACL chỉ cho `tag:ci` tới cổng OmniRoute (thiết kế trước); bỏ luôn key OmniRoute | Không phải viết và giữ ACL chi tiết. Rủi ro đã chấp nhận: ai có OAuth client của Tailscale thì vào được mọi máy trong tailnet; job `agent` cũng tới được các máy đó. Giữ key vì OmniRoute yêu cầu, và nhờ đó vào được tailnet chưa đủ để gọi model, còn key của CI thu hồi riêng được. Không đổi: `verify` không có secret và không vào tailnet, model không có shell, environment chỉ cho nhánh `main` | 2026-12-23, Owner (phiên giám sát chuyển lời) |
 
 Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có sẵn trong v2.1: CI chỉ chạy test còn phạm vi patch kiểm ở `publish`; kết quả CI đọc từ check bắt buộc; bước cài dependency và giới hạn thời gian mỗi job. Hai quyết định không còn áp dụng: spec dạng JSON (v2.1 dùng `spec/<id>.md` có `status:`) và `typescript` để kiểm kiểu (platform viết bằng Bash).
 

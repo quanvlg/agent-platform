@@ -57,6 +57,7 @@
 
 ## Handoff
 - Changed files:
+- Integration evidence (testing PR / SHA, main PR / SHA when merged):
 - Tests run + results (pass/fail/skipped, môi trường):
 - Not tested + reason:
 - Bug hunt (Medium/High, `docs/TEST_STRATEGY.md` §9): công cụ/version, phạm vi, số phát hiện xác nhận / bác bỏ:

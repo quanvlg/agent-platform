@@ -2,7 +2,7 @@
 
 ## Domain summary
 
-Owner giao việc lập trình cho AI qua issue GitHub. Nhãn trên issue vừa là lệnh, vừa là trạng thái. Mỗi lúc chỉ một task chạy, giữ bằng một khoá. Mọi kết quả của AI đi qua cổng người (duyệt SPEC, merge PR) và cổng máy (`ci-gate`).
+Trên repo sản phẩm, Owner giao việc lập trình cho AI qua issue GitHub. Nhãn trên issue vừa là lệnh, vừa là trạng thái. Mỗi lúc chỉ một task chạy, giữ bằng một khoá. Mọi kết quả của AI đi qua cổng người (duyệt SPEC, merge PR) và cổng máy (`ci-gate`).
 
 [Workflow](../.github/workflows/agent.yml) có hai chế độ: `ai:plan` để Boss viết SPEC và test, `ai:build` để Worker viết code, tối đa hai vòng. Nhãn `ai:done` nghĩa là đã có PR chờ Owner, chưa phải đã merge. Luồng này chưa chạy trên GitHub thật. Số issue của repo sản phẩm độc lập với mã `TASK-NNN` dùng để theo dõi phát triển platform.
 

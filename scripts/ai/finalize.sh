@@ -98,8 +98,11 @@ update_issue() {
   fi
 
   if [[ "$final" == ai:failed ]]; then
-    comment "$ISSUE_NUMBER" "$(printf 'AI task thất bại (%s).\n\nLý do: %s\n\nRun: %s' \
-      "$MODE" "${REASON:-không rõ}" "$RUN_URL")" || errors=$((errors + 1))
+    # GitHub báo cancelled cả khi có người huỷ lẫn khi job quá timeout-minutes.
+    note=""
+    if [[ "$RESULT" == cancelled ]]; then note=$'\n\nRun bị huỷ hoặc có job quá giờ; xem run để biết.'; fi
+    comment "$ISSUE_NUMBER" "$(printf 'AI task thất bại (%s).\n\nLý do: %s%s\n\nRun: %s' \
+      "$MODE" "${REASON:-không rõ}" "$note" "$RUN_URL")" || errors=$((errors + 1))
   else
     comment "$ISSUE_NUMBER" "AI đã xong ($MODE). Run: $RUN_URL" || errors=$((errors + 1))
   fi

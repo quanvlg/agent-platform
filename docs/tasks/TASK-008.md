@@ -156,3 +156,16 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - Trước khi sửa: 429 và 500 đều gọi 7 lần trong 60 giây. Sau khi sửa: mỗi loại một lần, thoát 10 và 12
   - Đánh đổi: lỗi mạng hoặc 5xx thoáng qua cũng làm run dừng, Owner gắn lại nhãn
   - Đã chạy trên macOS với claude thật. Chưa chạy trên Linux (CI)
+### Đối chiếu AC (2026-12-23, chờ Supervisor quyết định)
+
+Đọc từng test tại `testing` (`df91ab1`). Người lập bảng đã viết W008-3, nên bảng này không thay cho review độc lập. Mã ca A và D nằm ở [RUNBOOK mục 3](../RUNBOOK.md#3-thử-trên-github-thật).
+
+| AC | Phần | Bằng chứng | Kết luận |
+|---|---|---|---|
+| AC1 | Tổng token khớp từng lần gọi | `finalize.bats:217`, `:334` | Đạt trong Bats; chờ ca D3, D7 |
+| AC1 | Thiếu số liệu thì `null` | `usage.bats:23`, `:35`; `finalize.bats:225`, `:341` | Đạt trong Bats, trừ giới hạn đã ghi ở báo cáo W008-4: chạy lại lẻ `finalize` thì dòng attempt 2 có `tokens` 0 |
+| AC2 | Một dòng cho mỗi `run_id` và `attempt` | `ledger.bats:52`, `:61`, `:70`; `finalize.bats:282` | Đạt trong Bats; chờ ca A5 |
+| AC2 | Tìm và bổ sung dòng thiếu | `reconcile.bats:47`, `:131` | Đạt trong Bats; chờ RUNBOOK 3.7 |
+| AC3 | Hết lượt thì `quota`, không gọi lại | `run_model.bats:60`, `workflow.bats:238`, `run_result.bats:42`, `finalize.bats:302` | Chờ Owner chốt Bats có đủ không |
+| AC4 | Review độc lập | Chưa có ghi nhận review độc lập cho cả task (W008-4 bước 6) | Chưa đạt |
+| AC4 | Bug hunt | Bug hunt thủ công, ghi ở trên | Đã làm |

@@ -6,7 +6,7 @@
 #   perms/<user>                    admin | write | read | none
 #   labels/<issue>                  mỗi dòng một nhãn
 #   comments/<issue>                nội dung comment, nối tiếp nhau
-#   runs/<run_id>                   status của run (queued | in_progress | completed)
+#   runs/<run_id>                   status của run (queued | in_progress | completed), thêm " <attempt>" nếu khác 1
 #   open_issues                     mỗi dòng một số issue đang mở
 #   files/<branch>/<path>           nội dung file trên nhánh (cho contents API)
 #   pulls/<n>.json                  một PR; user.login của PR mới là $FAKE_GH_USER (mặc định bot)
@@ -134,6 +134,10 @@ case "$method $rest" in
     u="${rest#collaborators/}"; u="${u%/permission}"
     respond "$(jq -nc --arg p "$(cat "$S/perms/$u" 2>/dev/null || echo none)" '{permission:$p}')" ;;
 
+  "GET issues/"*/comments)
+    n="${rest#issues/}"; n="${n%/comments}"
+    respond "$({ cat "$S/comments/$n" 2>/dev/null || true; } | jq -Rsc '[split("\n---\n")[] | select(. != "") | {body:.}]')" ;;
+
   "POST issues/"*/comments)
     n="${rest#issues/}"; n="${n%/comments}"
     { field body; echo "---"; } >> "$S/comments/$n"
@@ -194,7 +198,8 @@ case "$method $rest" in
   "GET actions/runs/"*)
     f="$S/runs/${rest#actions/runs/}"
     [[ -f "$f" ]] || http_error 404
-    respond "$(jq -nc --arg s "$(cat "$f")" '{status:$s}')" ;;
+    read -r st att < "$f" || true
+    respond "$(jq -nc --arg s "${st:-}" --argjson a "${att:-1}" '{status:$s, run_attempt:$a}')" ;;
 
   "GET contents/"*)
     p="${rest#contents/}"; br="$(qparam ref)"

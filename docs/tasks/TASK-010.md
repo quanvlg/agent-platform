@@ -186,3 +186,4 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - I1 thêm file credential ở `HOME`; đối chứng đòi đọc được cả hai checkout, `RUNNER_TEMP` và danh sách card mạng. I2 đòi thêm dòng "mã 137"
   - `isolation.bats` đỏ thay vì bỏ qua khi thiếu điều kiện trên Linux trong CI. Không sửa `ci.yml`: ảnh ubuntu-24.04 (20261129) có Node 22.23.5, chạy được `.ts`
 - I2, I3 (2026-12-23): đã chạy trên CI Linux với npm, npx, vitest giả (#54, [run](https://github.com/quanvlg/agent-platform/actions/runs/51222598095)). Chưa chạy trong job `verify` thật, nên AC2 chưa đạt.
+- W010-3, dò điều kiện nối job (2026-12-23, RUNBOOK 3.1, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt): `vong_2`, `kiem_2` bị `skipped` mà `mo_pr` vẫn chạy và xanh, `ket_qua` vẫn chạy. Đây là workflow dò, chưa phải `agent.yml` thật.

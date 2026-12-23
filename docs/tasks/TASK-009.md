@@ -201,6 +201,10 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - `run_model.sh`: đã gọi claude mà không có JSON dùng được, kể cả khi job bị huỷ, thì ghi một dòng null; không có lệnh claude thì thoát 1 trước khi gọi (trước đây 12)
   - Tên model: hai nơi cùng luật, nhận `:` và `[1m]`, từ chối URL và `host:cổng/đường-dẫn`. `host:cổng` không có đường dẫn không phân biệt được với `model:tag`, nên vẫn lọt
   - `finalize.sh`: khoá hỏng thì chỉ in cách Owner xoá tay; khoá của run khác thì nói đúng như vậy; "janitor sẽ dọn" chỉ in khi khoá đọc được hoặc lỗi API
+- W009-5, dò hành vi của GitHub (2026-12-23, RUNBOOK 3.1, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt cùng kết quả):
+  - Job lỗi vẫn giữ output: `reason=quota`, `called=false`. Bước quá giờ: job `failure`, `reason=infra`
+  - Job quá `timeout-minutes`: `result` là `cancelled`, giống khi có người bấm Cancel. Job dò này không khai `outputs`, nên chưa biết job quá giờ có giữ output không
+  - "Re-run all jobs" tải lại artifact trùng tên được, ID khác lần đầu. `cache-mode: none` không ghi cache
 - Giữ kín địa chỉ OmniRoute (2026-12-23, nhánh `fix/TASK-009-hide-gateway`, phiên Claude Code, Opus; chờ review):
   - Vì sao: log của repo thử công khai, Actions in biến và input của từng bước, và `curl -S` in tên máy khi lỗi
   - Đã đổi: `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` từ biến repo thành secret của `ai-agent`, truyền theo tên; bỏ hai input của `agent.yml`. Thay cho dòng "biến repo `OMNIROUTE_BASE_URL`" ở báo cáo W009-5

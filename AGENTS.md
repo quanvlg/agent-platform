@@ -2,6 +2,10 @@
 
 Áp dụng cho mọi coding agent và tool (Claude Code, Codex, Cursor, Copilot, CI bot, …). Nguyên tắc nền và thứ tự ưu tiên: `CLAUDE.md`. File này **là nguồn gốc** cho vai trò, phạm vi sửa và quy trình Git/GitHub.
 
+> **Yêu cầu của Owner ngày 23/12/2026 · TASK-020**
+>
+> Áp dụng [§5](#5-git--github-workflow) cho cả nhánh đang làm và nhánh mới của `agent-platform`. Worker mở PR vào `testing` và tự merge PR của mình khi đủ kiểm chứng, review và CI xanh. Trước khi mở PR từ `testing` vào `main`, trình [báo cáo](templates/MAIN_PR_REPORT.md) để Owner hoặc Boss Control được ủy quyền duyệt hai SHA và giao agent mở, theo dõi và merge. Chỉ dẫn này thay thế hướng dẫn merge cũ trên các nhánh công việc.
+
 ## 1. Đọc ngữ cảnh trước khi làm
 
 1. Đọc `CLAUDE.md` (thứ tự ưu tiên, commands, bản đồ quy tắc).

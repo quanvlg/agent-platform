@@ -53,7 +53,7 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 | W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs" |
 | W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Xong · #32, #33 (main). Thử trên GitHub ở W007-5 |
 | W007-7 | Sửa các lỗi do bug hunt tìm ra | Vừa | W007-6 | Xong · #49 (testing). Review: chưa đạt, sửa ở W007-8 |
-| W007-8 | Sửa các lỗi do review PR #49 tìm ra | Khó | W007-7 | Chờ review |
+| W007-8 | Sửa các lỗi do review PR #49 tìm ra | Khó | W007-7 | Xong. Review độc lập: đạt (2026-12-23) |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
@@ -234,3 +234,12 @@ Hành vi cần có:
     - `finalize` mất hơn 30 giây từ lúc nhả khoá tới lúc gỡ `ai:running` thì vẫn bị đánh dấu nhầm.
     - Nhãn hoặc comment lỗi kéo dài thì khoá bị giữ, hàng đợi dừng tới hết TTL.
   - Chưa chạy: Linux, Bash 5, GitHub thật (W007-5).
+
+- Review độc lập W007-8 (2026-12-23, phiên giám sát, Opus 5.6, không viết code này; tại `83c9f0b`, WSL2, Bash 5): **Đạt về code**
+  - `janitor.bats` và `gate.bats`: 63/63. Hai kịch bản bắt buộc (a), (b) đã có test và chạy đạt.
+  - Tiêm lỗi API: khoá mồ côi 0/220 ca sai; không có khoá 3/26, trùng giới hạn đã ghi.
+  - Chạy lại riêng `finalize` khi còn khoá mồ côi, lấy mẫu 250/1540 lịch: 2 sai, đều ra `ai:done` cùng `ai:failed` ở khoảng giữa lần kiểm cuối và lúc đổi nhãn, đã ghi ở giới hạn.
+  - Run mới vào: khoá mồ côi, lấy mẫu 250/1540: 0 sai. Không có khoá, lấy mẫu 200/680: 12 sai, đều ra `ai:failed` cùng `ai:running`, đã ghi ở giới hạn.
+  - `finalize` đang chạy dở, đủ 455/455 lịch: 0 sai.
+  - Giới hạn thêm: `tell_orphan` chỉ đọc 100 comment đầu kể từ `started_at`. Issue có hơn 100 comment trong khoảng đó thì lần làm lại có thể comment trùng. Không sửa.
+- Bug hunt W007-8 (2026-12-23, phiên Claude Code khác phiên viết; bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng): `janitor.sh`, với `common.sh`, `lock.sh`, `gate.sh`, `finalize.sh` làm ngữ cảnh. 0 phát hiện mới ngoài các giới hạn đã ghi; quét bằng đọc code, không chạy lại phần tiêm lỗi.

@@ -216,7 +216,7 @@ Hành vi cần có:
   - Khoá và run (trạng thái, attempt) được kiểm trước khi comment và kiểm lại ngay trước khi đổi nhãn; đã khác thì để lần sau.
   - Mỗi khoá một comment, nhận ra bằng marker theo sha khoá. Chỉ tính marker trong comment của bot, vì trên repo công khai ai cũng đọc được sha và đăng sẵn marker được.
   - F2: `ai:running` cạnh đúng một kết quả thì chỉ gỡ `ai:running`. F4: đọc nhãn và khoá trước từng issue. F5: thêm test.
-  - Sáu test cũ bị bỏ, commit riêng. Ca của chúng nay nằm ở:
+  - Sáu test cũ bị bỏ, nằm chung commit với phần sửa ở `40051fe`. Ca của chúng nay nằm ở:
     - "chuyển sang ai:failed thì gỡ ai:done" chốt đúng hành vi sai F2. Nay `ai:running` cùng `ai:done` thì giữ `ai:done` (test "ai:running cùng một kết quả…"). Việc gỡ `ai:done` cũ kiểm ở "issue mất hết nhãn hoặc còn kết quả cũ…" và "ai:running cùng cả hai kết quả…".
     - "lỗi khi gỡ ai:done: khoá đã nhả…": nay lỗi thì giữ khoá, ở "API lỗi trước hạn TTL…"; ca không có khoá ở "issue kẹt không có khoá, gỡ ai:done lỗi…".
     - Bốn test "vừa nhả khoá mồ côi…" và "xoá khoá mồ côi bị lỗi: không đổi nhãn…" của #49 dựa trên thứ tự nhả khoá trước. Nay ở "đổi nhãn xong mới nhả khoá…", "finalize chạy lại hoặc run mới vào…" (hai test), "không đọc lại được khoá trước khi dọn…", "xoá khoá mồ côi bị lỗi, đã xoá thật hay chưa…".

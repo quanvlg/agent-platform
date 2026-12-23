@@ -73,7 +73,7 @@ Owner duyệt bảng ngưỡng trong DESIGN và chọn 10 issue cỡ S liên ti�
 
 ### W012-4 · Báo cáo và quyết định
 
-1. Chạy `report.sh`, ghi `docs/reports/mvp-10-issues.md`: bảng chỉ số, nguyên nhân từng thất bại, nhận xét.
+1. Chạy `reconcile.sh` cho từng tháng và bổ sung dòng thiếu bằng `ledger.sh`, vì `report.sh` không biết dòng nào bị mất. Rồi chạy `report.sh`, ghi `docs/reports/mvp-10-issues.md`: bảng chỉ số, nguyên nhân từng thất bại, nhận xét.
 2. Phân loại nguyên nhân không xanh vòng đầu: SPEC, code, hạ tầng, model. TASK-015 dùng bảng này.
 3. Owner chọn tiếp tục, sửa rồi đo lại, hoặc dừng. Khi đủ 14 ngày thì cập nhật chỉ số revert rồi mới đặt task `Done`.
 
@@ -93,3 +93,4 @@ Owner duyệt bảng ngưỡng trong DESIGN và chọn 10 issue cỡ S liên ti�
   - Tổng issue là hợp của CSV và sổ cái, nên phải lọc trước những issue ngoài đợt thử.
   - "Xanh vòng đầu" là lần build đầu tiên thành công với `rounds` 1 (đổi ở W011-3, trước đó suy từ `usage[].round`); build thành công mà `rounds` là 0 hoặc null thì ghi thiếu dữ liệu; lần đầu lỗi hạ tầng cũng tính là không xanh. Cần đối chiếu lại khi có dòng build thật.
   - Token mỗi PR và revert luôn ghi "Chưa đủ dữ liệu": đợt đầu chưa có mốc so sánh, và DESIGN không đặt ngưỡng revert.
+  - Phải chạy `reconcile.sh` trước khi lập báo cáo: lần chạy lại lẻ mà thất bại ghi 0 token, và `report.sh` không phân biệt được với dòng của attempt trước bị mất.

@@ -145,7 +145,7 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
     - `build` đạt vẫn được gắn `ai:done` dù chưa có PR, cho tới W011-3
     - Không test `finalize` cũ nào phải đổi vì quy tắc `tokens` 0; chỉ thêm test mới
   - Việc ngoài phạm vi: `report.sh` tính "xanh vòng đầu" theo `usage`, vì khi đó sổ cái luôn ghi `rounds` 0. Nếu thiếu usage của vòng hai, issue chạy hai vòng bị tính là xanh vòng đầu. Nay nên dùng `rounds`
-  - Phải thử trên GitHub: bốn ca (đạt vòng một, đạt vòng hai, đỏ cả hai, `fail_infra`); điều kiện `!cancelled()` khi vòng hai bị bỏ qua; output của job lỗi hoặc bị huỷ có tới `finalize` không; `steps.agent.outcome == 'skipped'` trong output của job; tải artifact và log theo ID; kết quả của job và bước quá giờ; thời gian thật của `verify` khi không có cache
+  - Phải thử trên GitHub: bốn ca (đạt vòng một, đạt vòng hai, đỏ cả hai, `fail_infra`); điều kiện `!cancelled()` khi vòng hai bị bỏ qua; output của job lỗi hoặc bị huỷ có tới `finalize` không; `steps.agent.outcome == 'skipped'` trong output của job; tải artifact và log theo ID; kết quả của job và bước quá giờ; thời gian thật của `verify` khi không có cache; thời gian ngoài phần model của job `agent_1` và `agent_2` (chỉ còn 170 giây, `agent_2` tải thêm hai artifact); thời gian ngoài bước cài và bước `verify.sh` của job `verify` (chỉ còn 2 phút khi hai bước cùng chạm trần)
 - Sửa W010-3 sau review độc lập (2026-12-23, phiên Claude Code, Opus; chờ Supervisor review):
   - `verify`: code của AI ghi được một heredoc dở dang vào file output để nuốt `result` thật, hoặc sửa phần chưa đọc của script bước. Nay workflow ghi đè file output và gói thân bước trong `main; exit`
   - Vòng hai ra patch y hệt vòng một thì dừng với `model_error`, không chạy `verify_2`

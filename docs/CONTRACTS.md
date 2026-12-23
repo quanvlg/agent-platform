@@ -119,7 +119,7 @@ Lấy từ JSON của `claude -p --output-format json` (Đã thử với bản 2
 | `cache_write`, `cache_read` | `.modelUsage[m].cacheCreationInputTokens`, `.cacheReadInputTokens` |
 
 - Thiếu số liệu thì ghi `null`, **không ghi 0**.
-- Dòng sổ cái giữ mọi trường *(có sẵn)* của `finalize.sh:42-47`, thêm `attempt` và `usage` (mảng các dòng trên). `tokens` là tổng bốn loại; có một `null` thì tổng là `null`.
+- Dòng sổ cái giữ mọi trường *(có sẵn)* của `finalize.sh`, thêm `attempt` và `usage` (mảng các dòng trên). `tokens` là tổng bốn loại; có một `null` thì tổng là `null`.
 - Chắc chắn chưa gọi model ở mọi vòng (tailnet, preflight, cài đặt lỗi, `AI_ENABLED` tắt) thì `tokens` là `0`, `usage` là `[]`. Đã gọi, hoặc không biết (job bị huỷ, output trống), mà thiếu usage của một vòng thì `tokens` là `null`. Job `agent_<vòng>` báo bằng output `model_called`: `true` được ghi trước khi gọi `run_model.sh`.
 - `rounds` là số vòng đã gọi model; `null` khi không biết. "Re-run failed jobs" không gọi model, nên attempt đó ghi `rounds` và `tokens` là `0`.
 - Khoá chống trùng: cặp `run_id` và `attempt`.

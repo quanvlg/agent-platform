@@ -122,7 +122,8 @@ EOF
   mkdir -p "$T/proc/11"
   printf 'TS_OAUTH_SECRET=chuoi-moi\0' >"$T/proc/11/environ"
   run_probe 91
-  [[ "$output" == *"secret của platform: có; biến nhạy cảm khác: không;"* ]] || { echo "$output"; return 1; }
+  # Tên này có chữ SECRET nên thuộc cả hai mục.
+  [[ "$output" == *"secret của platform: có; biến nhạy cảm khác: có;"* ]] || { echo "$output"; return 1; }
   printf 'MY_ACCESS_TOKEN=chuoi-moi\0' >"$T/proc/11/environ"
   run_probe 91
   [[ "$output" == *"secret của platform: không; biến nhạy cảm khác: có;"* ]] || return 1

@@ -7,8 +7,11 @@
 #
 # Env: REPO, RUN_ID, RUN_ATTEMPT, ISSUE_NUMBER, MODE, RESULT (success|failure|cancelled), REASON,
 #      RUN_URL, NOW; tuỳ chọn:
-#      AGENT_REASON  mã ở CONTRACTS §6 do job agent xuất, thay cho REASON; giá trị khác bị bỏ qua.
-#      USAGE_FILE    usage.jsonl từ artifact của agent, không tin cậy (CONTRACTS §5).
+#      AGENT_REASON  mã ở CONTRACTS §6 do run_result.sh chọn, thay cho REASON; giá trị khác bị bỏ qua.
+#      USAGE_FILE    usage.jsonl từ artifact của agent, không tin cậy (CONTRACTS §5); mỗi vòng đã chạy
+#                    một dòng đường dẫn. Từ hai vòng, thiếu hay hỏng một file thì tokens là null.
+#      ROUNDS        số vòng đã gọi model (run_result.sh). 0 là chắc chắn chưa gọi: tokens là 0. Trống là
+#                    không biết: thiếu usage thì tokens là null.
 set -euo pipefail
 # shellcheck source=scripts/ai/common.sh
 source "$(dirname "$0")/common.sh"
@@ -113,11 +116,11 @@ else
 fi
 
 # Luật tên model giống valid_model trong run_model.sh.
-# read_usage: in mảng usage. Sổ cái công khai và file đến từ job không tin cậy, nên chỉ
+# read_usage <file>: in mảng usage. Sổ cái công khai và file đến từ job không tin cậy, nên chỉ
 # giữ các trường của CONTRACTS §5 đã kiểm kiểu; một dòng sai thì bỏ cả file (thoát 1),
 # vì tổng token thiếu dòng sẽ sai mà không ai biết.
 read_usage() {
-  local file="${USAGE_FILE:-}"
+  local file="$1"
   if [[ -z "$file" || ( ! -e "$file" && ! -L "$file" ) ]]; then echo '[]'; return; fi
   [[ -f "$file" && ! -L "$file" ]] || return 1
   (( $(wc -c < "$file") <= 65536 )) || return 1
@@ -135,19 +138,32 @@ read_usage() {
       else error("usage") end
   ' "$file" 2>/dev/null
 }
-if ! usage="$(read_usage)"; then
-  echo "::warning::usage của agent sai định dạng, ghi tokens: null"
-  usage='[]'
-fi
+usage_files=()
+while IFS= read -r file; do usage_files+=("$file"); done <<<"${USAGE_FILE:-}"
+usage='[]' complete=true
+for file in "${usage_files[@]}"; do
+  if ! part="$(read_usage "$file")"; then
+    echo "::warning::usage của agent sai định dạng, ghi tokens: null"
+    part='[]' complete=false
+  elif (( ${#usage_files[@]} > 1 )) && [[ "$part" == '[]' ]]; then
+    # Tổng của các vòng còn lại sẽ trông như đủ.
+    echo "::warning::Thiếu usage của một vòng đã chạy, ghi tokens: null"
+    complete=false
+  fi
+  usage="$(jq -c --argjson part "$part" '. + $part' <<<"$usage")"
+done
+rounds="${ROUNDS:-}"
+[[ "$rounds" =~ ^[0-9]$ ]] || rounds=null
 
 line="$(jq -nc \
   --argjson ts "$(now)" --argjson task "$ISSUE_NUMBER" --arg mode "$MODE" --arg run "$RUN_ID" \
   --arg result "$RESULT" --arg reason "${REASON:-}" --argjson dur "$duration" \
   --argjson attempt "$RUN_ATTEMPT" --argjson usage "$usage" \
+  --argjson complete "$complete" --argjson rounds "$rounds" \
   '($usage | map(.input, .output, .cache_write, .cache_read)) as $n
   | {ts:$ts, task:$task, mode:$mode, run_id:$run, attempt:$attempt, result:$result, reason:$reason, duration_s:$dur,
     role:null, model:null,
-    tokens:(if ($n | length) == 0 or any($n[]; . == null) then null else ($n | add) end), cost_usd:null, rounds:0, verify_result:null,
+    tokens:(if $rounds == 0 and $complete and ($n | length) == 0 then 0 elif ($complete | not) or ($n | length) == 0 or any($n[]; . == null) then null else ($n | add) end), cost_usd:null, rounds:$rounds, verify_result:null,
     merged:null, manual_edit:null, reverted:null, usage:$usage}')"
 "$AI_DIR/ledger.sh" "$line" || echo "::warning::Không ghi được sổ cái cho run $RUN_ID"
 

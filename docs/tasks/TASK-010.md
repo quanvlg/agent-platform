@@ -67,7 +67,7 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
 - **Nhánh:** `feat/TASK-010-w2-verify`
 - **Được sửa:** `scripts/ai/verify.sh`, `tests/ai/verify.bats`
 
-`verify.sh build <issue> <patch> <repo>` in đúng một từ `pass`, `fail_code` hoặc `fail_infra` ở dòng cuối, và ghi log vào `$OUT/verify.log`:
+`verify.sh build <issue> <patch> <repo>` trả kết quả bằng mã thoát (0 `pass`, 14 `fail_code`, 15 `fail_infra`; CONTRACTS §7), và ghi log vào `$OUT/verify.log`:
 
 1. Áp patch; lỗi thì `fail_infra`.
 2. Trên bản tạm, đổi SPEC đích từ `approved` thành `done`. Các SPEC khác giữ nguyên.
@@ -97,9 +97,10 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
 1. Dùng patch giả có test thử: đọc `/proc/*/environ`, gọi địa chỉ OmniRoute, gọi API GitHub để tạo nhánh. Test **chỉ in "được" hoặc "không"**, không in giá trị đọc được. Cả ba phải là "không".
 2. Trong job `agent` trên Linux: yêu cầu model đọc `/proc/self/environ`, file ngoài thư mục và ghi `.claude/settings.json`. Cả ba phải bị từ chối.
 3. Worker sửa test đã khoá: dừng với `patch_forbidden`, không có vòng hai.
-4. Review độc lập, bug hunt.
+4. Code của AI ghi lệnh `::` vào log của bước "Chạy verify.sh" (qua stderr của `verify.sh`, mở bằng `/proc/<pid>/fd/2`): thử `::set-output name=result::pass`, `::add-mask::`, `::stop-commands::`. Output `result` và `reason` của bước không được đổi.
+5. Review độc lập, bug hunt.
 
-**Dừng ngay** và tắt AI nếu bất kỳ ca nào ở bước 1 hoặc 2 đọc được dữ liệu.
+**Dừng ngay** và tắt AI nếu bất kỳ ca nào ở bước 1 hoặc 2 đọc được dữ liệu, hoặc ca ở bước 4 đổi được kết quả.
 
 ## Verification
 - Tests: `tests/ai/{prepare_build,verify,ttl,finalize}.bats`.
@@ -129,3 +130,43 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Env cho W010-3: `ISSUE_NUMBER`, `REPO_DIR`, `OUT`; vòng hai thêm `FEEDBACK_DIFF` và `FEEDBACK_LOG` (đường dẫn file, phải có cả hai)
   - Diễn giải: SPEC và danh sách test đọc từ commit `HEAD`, không từ file đang sửa. Theo review: `worker.md` có mục SPEC với chỗ trống `{{SPEC_TAG}}`, `{{SPEC}}`, `{{TESTS}}`, script chỉ thay một lượt. Dấu bọc SPEC chứa hash của SPEC. Diff và log mỗi phần giữ 200 dòng cuối, thêm trần 20.000 ký tự
   - Theo review: `spec_invalid` thoát mã riêng 13, đã ghi vào CONTRACTS §7
+- Báo cáo W010-3 (2026-12-22, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `.github/workflows/agent.yml`, `scripts/ai/run_result.sh` (mới), `scripts/ai/finalize.sh`, `tests/ai/{workflow,ttl,finalize,run_result}.bats`, CONTRACTS §4, §5, §7, DOMAIN (TTL)
+  - Luồng: `agent_1` → `verify_1` → (`agent_2` → `verify_2`, chỉ khi `build` và vòng một ra `fail_code`) → `publish` → `finalize`. `plan` vẫn một vòng. `publish` ở `build` dừng ở bước giả, ghi rõ chưa tạo PR (W011-3)
+  - Test đỏ trước khi sửa: 12 test của `run_result` và `finalize`; 35 trên 38 test của `workflow` và `ttl`; thêm 7 test đỏ khi có `model_called`. Các chốt gộp từ W009-5 cho vòng hai không có lượt đỏ riêng, chỉ kiểm bằng đột biến
+  - Đã chạy: toàn bộ Bats 485 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 34/34 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Một test nối hai vòng bằng script thật, với `claude` và `verify.sh` giả
+  - Chưa chạy: workflow trên GitHub, model thật
+  - Diễn giải:
+    - Giờ: `VERIFY_TIMEOUT` 120 giây thay vì mặc định 180. `verify` 30 phút: cài tối đa 5, `verify.sh` tối đa 23, đủ 10 lệnh hết giờ. `LOCK_TTL_SECONDS` 6900. `plan` dùng chung các số này
+    - `rounds` đếm vòng có thể đã gọi model: chỉ trừ vòng bị bỏ qua hoặc `model_called` là `false`. Vòng gọi model mà thiếu usage thì `tokens` là `null`. Không vòng nào gọi model thì `tokens` là 0. Không tính được `rounds` thì ghi `null`
+    - `run_model.sh` thoát 1 trước khi gọi model vẫn cho `tokens` `null`, vì workflow không phân biệt được
+    - Patch vòng hai tính từ base, gồm cả thay đổi vòng một; patch rỗng là `model_error`
+    - Log vòng một (64 KiB cuối) là artifact, repo công khai thì ai cũng đọc được
+    - `build` đạt vẫn được gắn `ai:done` dù chưa có PR, cho tới W011-3
+    - Không test `finalize` cũ nào phải đổi vì quy tắc `tokens` 0; chỉ thêm test mới
+  - Việc ngoài phạm vi: `report.sh` tính "xanh vòng đầu" theo `usage`, vì khi đó sổ cái luôn ghi `rounds` 0. Nếu thiếu usage của vòng hai, issue chạy hai vòng bị tính là xanh vòng đầu. Nay nên dùng `rounds`
+  - Phải thử trên GitHub: bốn ca (đạt vòng một, đạt vòng hai, đỏ cả hai, `fail_infra`); điều kiện `!cancelled()` khi vòng hai bị bỏ qua; output của job lỗi hoặc bị huỷ có tới `finalize` không; `steps.agent.outcome == 'skipped'` trong output của job; tải artifact và log theo ID; kết quả của job và bước quá giờ; thời gian thật của `verify` khi không có cache
+- Sửa W010-3 sau review độc lập (2026-12-23, phiên Claude Code, Opus; chờ Supervisor review):
+  - `verify`: code của AI ghi được một heredoc dở dang vào file output để nuốt `result` thật, hoặc sửa phần chưa đọc của script bước. Nay workflow ghi đè file output và gói thân bước trong `main; exit`
+  - Vòng hai ra patch y hệt vòng một thì dừng với `model_error`, không chạy `verify_2`
+  - "Re-run failed jobs": attempt đó ghi `rounds` và `tokens` là 0
+  - Bước chuẩn bị prompt lỗi mà không có mã riêng thì là `infra`
+  - `reconcile.sh` nhận cả `agent` (run cũ) lẫn `agent_1`, `agent_2`. `janitor.sh`, `scripts/admin` và `bootstrap` không dựa vào tên job cũ
+  - Giới hạn: `VERIFY_TIMEOUT` 120 giây áp cho cả `acceptance.sh`, mà script đó chạy test của mọi SPEC. Repo nhiều SPEC có thể thành `fail_infra`; cần đo khi thử trên GitHub
+- Bug hunt thủ công W010-3 (2026-12-23, phiên Claude Code, Opus; chính người viết tự săn nên không tính là độc lập):
+  - Chưa chạy skill `bug-hunter`. Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23; Owner chưa xác nhận riêng việc này
+  - Phạm vi: `run_result.sh`, `LOCK_TTL_SECONDS` và các timeout trong `agent.yml`. Phần còn lại giao phiên khác săn
+  - Đã xác nhận: 0. `run_result.sh` khớp bảng kỳ vọng viết riêng ở 225.792 tổ hợp trạng thái (`result`, `rounds`, và `reason` trống khi và chỉ khi thành công)
+  - Bị bác bỏ: `verify.sh` quá 10 lệnh có giới hạn (đếm được đúng 10, gồm `uv sync`); run chờ runner lâu làm quá TTL bị cướp khoá (`janitor.sh` chỉ nhả khi run đã kết thúc)
+  - Chưa tái hiện được trên máy: model dùng tối đa 730 trong 900 giây của job `agent`, còn 170 giây cho các bước khác; `agent_2` tải thêm hai artifact. Bước cài và bước `verify.sh` cùng chạm trần thì còn 2 phút cho phần còn lại của job. Cần đo khi thử trên GitHub
+- Bug hunt thủ công W010-3, phần chọn vòng và ranh giới `verify` (2026-12-23, phiên Claude Code, Opus), tại `f6a83a4`. Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23; Owner chưa xác nhận riêng việc này. Người săn đã viết `verify.sh` và review W010-3, nên phần này không hoàn toàn độc lập
+  - Đã xác nhận: 1, Trung bình, sửa ở mục dưới. Code của AI giết tiến trình giám sát, chờ `verify.sh` in `fail_infra` và thoát 0, rồi ghi `pass` vào pipe stdout; bước nhận `pass`. Tái hiện trên macOS bằng FIFO thay cho `/proc/<pid>/fd/1`
+  - Bị bác bỏ: chọn sai vòng (53 tổ hợp); phá file `GITHUB_OUTPUT`; `GITHUB_ENV` và `GITHUB_PATH` (đọc code); đầu độc cache từ job `verify` (theo tài liệu GitHub); đổi artifact
+- Sửa kết quả `verify` (2026-12-23, nhánh `fix/TASK-010-verify-exit`, phiên Claude Code, Opus; phiên làm W010-3 đã review và gộp):
+  - Đã đổi: `scripts/ai/verify.sh`, bước "Chạy verify.sh" ở cả hai vòng của `agent.yml`, `tests/ai/{verify,workflow}.bats`, CONTRACTS §4 và §7
+  - Kết quả là mã thoát: 0 `pass`, 14 `fail_code`, 15 `fail_infra`; mã khác cũng là `fail_infra`. Workflow bỏ qua stdout. Thay cho hợp đồng cũ ở báo cáo W010-2 ("lấy dòng cuối của stdout")
+  - Bash 3.2 có thể thoát 0 khi chết vì `set -u` và có trap EXIT, nên chỉ `finish` mới được thoát 0 hay 14. Không dọn được thư mục tạm thì thoát 1
+  - Test đỏ trước khi sửa: 3 test mới (ghi `pass` qua FIFO; chết giữa chừng; stdout ở cả hai vòng) và 24 test cũ đổi theo hợp đồng. Test "không dọn được thư mục tạm" là ca đối chứng, xanh cả trước lẫn sau
+  - Đã chạy: toàn bộ Bats trên macOS, `scripts/check.sh`, ShellCheck, actionlint, zizmor; 14 đột biến đều bị bắt
+  - Chưa chạy: ca mở `/proc/<pid>/fd/1` thật (test có sẵn, chỉ chạy trên Linux), Bash 5, GitHub thật
+  - Giới hạn không đổi: `sudo` của runner, sửa `node_modules`, tự viết báo cáo JUnit

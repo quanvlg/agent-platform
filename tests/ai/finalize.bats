@@ -322,3 +322,56 @@ usage_dropped() {
   run "$AI/finalize.sh"
   [ "$(jq -r .reason "$L")" = "" ]
 }
+
+# two_rounds <file vòng 1> <file vòng 2>: chạy finalize với usage của hai vòng.
+two_rounds() {
+  fresh
+  export RESULT=success MODE=build ROUNDS=2
+  USAGE_FILE="$1"$'\n'"$2" run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+}
+
+@test "usage hai vòng: gộp đủ dòng, cộng token, ghi số vòng" {
+  u . > "$BATS_TEST_TMPDIR/u1"
+  u '.round=2' > "$BATS_TEST_TMPDIR/u2"
+  two_rounds "$BATS_TEST_TMPDIR/u1" "$BATS_TEST_TMPDIR/u2"
+  [ "$(jq -c '[.tokens,.rounds,[.usage[].round]]' "$L")" = '[43480,2,[1,2]]' ]
+}
+
+@test "usage hai vòng: thiếu, rỗng hoặc hỏng một vòng thì tokens null, giữ vòng còn lại, có cảnh báo" {
+  u . > "$BATS_TEST_TMPDIR/good"
+  : > "$BATS_TEST_TMPDIR/empty"
+  echo 'MARK {' > "$BATS_TEST_TMPDIR/bad"
+  for f in khong-co empty bad; do
+    for pair in "good $f" "$f good"; do
+      two_rounds "$BATS_TEST_TMPDIR/${pair% *}" "$BATS_TEST_TMPDIR/${pair#* }"
+      [ "$(jq -c '[.tokens,(.usage|length)]' "$L")" = '[null,1]' ] || { echo "$pair"; return 1; }
+      grep -q '::warning::.*usage' <<<"$output"
+      [ "$(grep -c MARK <<<"$output")" = 0 ]
+    done
+  done
+}
+
+@test "ROUNDS thiếu hoặc lạ: số vòng và tokens là null" {
+  for r in '' x '1 2'; do
+    fresh
+    RESULT=success ROUNDS="$r" run "$AI/finalize.sh"
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '[.rounds,.tokens]' "$L")" = '[null,null]' ]
+  done
+}
+
+@test "chắc chắn chưa gọi model (ROUNDS=0): tokens 0, usage [], không cảnh báo" {
+  fresh
+  RESULT=failure AGENT_REASON=infra ROUNDS=0 USAGE_FILE='' run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '[.tokens,.usage,.rounds]' "$L")" = '[0,[],0]' ]
+  [ "$(grep -c '::warning::' <<<"$output")" = 0 ]
+}
+
+@test "đã gọi hoặc không biết mà thiếu usage: tokens null" {
+  fresh
+  RESULT=failure ROUNDS=1 USAGE_FILE="$BATS_TEST_TMPDIR/khong-co" run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '[.tokens,.usage,.rounds]' "$L")" = '[null,[],1]' ]
+}

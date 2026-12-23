@@ -12,9 +12,9 @@ setup() {
 # make_case <id> <status> <ts|py> <exit-code>
 make_case() {
   printf -- '---\nid: "%s"\nstatus: %s\n---\n# t\n\n## Acceptance criteria\n\n- [ ] **AC1**: t\n' "$1" "$2" > "spec/$1.md"
-  mkdir -p "tests/acceptance/$1"
+  mkdir -p "tests/acceptance/$1" "fake/$1"
   if [[ "$3" == ts ]]; then touch "tests/acceptance/$1/a.test.ts"; else touch "tests/acceptance/$1/test_a.py"; fi
-  echo "$4" > "tests/acceptance/$1/.rc"
+  echo "$4" > "fake/$1/rc"
 }
 
 @test "không có thư mục acceptance thì đạt" {
@@ -91,7 +91,8 @@ spec() {
     for n in "$@"; do printf -- '- [ ] **AC%s**: t\n' "$n"; done
   } > "spec/$id.md"
 }
-xml() { printf '<testsuites><testsuite><testcase name="%s">%s</testcase></testsuite></testsuites>' "$2" "${3:-}" > "$1"; }
+# xml <file> <classname> <tên test> [thân]
+xml() { printf '<testsuites><testsuite><testcase classname="%s" name="%s">%s</testcase></testsuite></testsuites>' "$2" "$3" "${4:-}" > "$1"; }
 ASSERT='<failure message="x" type="AssertionError"/>'
 
 @test "có spec nhưng không có thư mục test thì trượt" {
@@ -123,7 +124,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
 
 @test "import hỏng ở Vitest (XML thật) thì trượt" {
   make_case 1 approved ts 1
-  cp "$BATS_TEST_DIRNAME/fixtures/junit/vitest-import.xml" tests/acceptance/1/.ts.xml
+  sed 's#t/import\.test\.ts#tests/acceptance/1/a.test.ts#g' "$BATS_TEST_DIRNAME/fixtures/junit/vitest-import.xml" > fake/1/ts.xml
   run "$SCRIPT"
   [ "$status" -eq 1 ]
   [[ "$output" == *"(error) không được phép"* ]] || return 1
@@ -142,7 +143,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
 @test "công cụ không tạo XML thì trượt, dù rc 0 hay 1" {
   for rc in 0 1; do
     make_case 4 approved py "$rc"
-    touch tests/acceptance/4/.noxml
+    touch fake/4/noxml
     run "$SCRIPT"
     [ "$status" -eq 1 ]
     [[ "$output" == *"4: pytest không tạo báo cáo"* ]] || return 1
@@ -153,8 +154,8 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   make_case 6 approved ts 1
   touch tests/acceptance/6/test_a.py
   spec 6 approved 1 2
-  xml tests/acceptance/6/.ts.xml 'AC1: a' "$ASSERT"
-  xml tests/acceptance/6/.py.xml 'test_ac2_b' "$ASSERT"
+  xml fake/6/ts.xml tests/acceptance/6/a.test.ts 'AC1: a' "$ASSERT"
+  xml fake/6/py.xml tests.acceptance.6.test_a 'test_ac2_b' "$ASSERT"
   run "$SCRIPT"
   [ "$status" -eq 0 ]
 }
@@ -171,7 +172,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
 
 @test "output của công cụ nằm trong stop-commands với token ngẫu nhiên" {
   make_case 2 done py 0
-  printf '::error::giả\n##[error]giả\nkhông xuống dòng' > tests/acceptance/2/.out
+  printf '::error::giả\n##[error]giả\nkhông xuống dòng' > fake/2/out
   run "$SCRIPT"
   [ "$status" -eq 0 ]
   token=$(sed -n 's/^::stop-commands:://p' <<<"$output")

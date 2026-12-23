@@ -298,3 +298,63 @@ lacks() { if grep -qF -- "$1" <<<"$output"; then return 1; fi; }
     lacks 'SPEC dòng'
   done
 }
+
+# ── so file trên đĩa với báo cáo ──
+
+# tcc <classname> <tên test> [thân]
+tcc() { printf '<testcase classname="%s" name="%s">%s</testcase>' "$1" "$2" "${3:-}"; }
+
+@test "đủ file thì đạt, kể cả pytest có class" {
+  spec done 1
+  junit v.xml "$(tcc a/1/x.test.ts 'AC1: t')$(tcc a/1/y.test.ts 'AC1: t')"
+  report --vitest "$T/v.xml" $'a/1/x.test.ts\na/1/y.test.ts'
+  ok
+  junit p.xml "$(tcc a.1.test_a test_ac1_t)$(tcc a.1.con.test_b.TestB test_ac1_u)"
+  report --pytest "$T/p.xml" $'a/1/test_a.py\na/1/con/test_b.py'
+  ok
+  report --vitest "$T/v.xml" $'a/1/x.test.ts\na/1/y.test.ts' --pytest "$T/p.xml" $'a/1/test_a.py\na/1/con/test_b.py'
+  ok
+}
+
+@test "file không có trong báo cáo: trượt" {
+  spec done 1
+  junit v.xml "$(tcc a/1/x.test.ts 'AC1: t')"
+  report --vitest "$T/v.xml" $'a/1/x.test.ts\na/1/y.test.ts'
+  rejected '^không được chạy hoặc không có test: a/1/y\.test\.ts$'
+  junit p.xml "$(tcc a.1.test_ab test_ac1_t)"
+  report --pytest "$T/p.xml" $'a/1/test_a.py\na/1/test_ab.py'
+  rejected '^không được chạy hoặc không có test: a/1/test_a\.py$'
+  lacks 'test_ab'
+}
+
+@test "test của file lạ hoặc thiếu classname: trượt" {
+  spec done 1
+  junit v.xml "$(tcc a/1/x.test.ts 'AC1: t')$(tcc e2e-a/1/x.test.ts 'AC1: t')$(tcc '' 'AC1: t')"
+  report --vitest "$T/v.xml" a/1/x.test.ts
+  rejected '^test không thuộc file nào của id này: e2e-a/1/x\.test\.ts$'
+  rejected '^test không thuộc file nào của id này: AC1: t$'
+}
+
+@test "classname khớp nhiều file: trượt, không đoán" {
+  spec done 1
+  junit p.xml "$(tcc a.1.b.c.test_x test_ac1_t)"
+  report --pytest "$T/p.xml" $'a/1/b.c/test_x.py\na/1/b/c/test_x.py'
+  rejected '^classname khớp nhiều file: a\.1\.b\.c\.test_x$'
+  junit p.xml "$(tcc a.1.test_a test_ac1_t)$(tcc a.1.test_a.test_b test_ac1_t)"
+  report --pytest "$T/p.xml" $'a/1/test_a.py\na/1/test_a/test_b.py'
+  rejected '^classname khớp nhiều file: a\.1\.test_a\.test_b$'
+}
+
+@test "import hỏng của pytest không có classname: vẫn nhận ra file" {
+  spec approved 1
+  report --pytest "$F/pytest-import.xml" t/test_import.py
+  rejected '\(error\) không được phép'
+  lacks 'không được chạy'
+  lacks 'không thuộc file nào'
+}
+
+@test "thiếu giá trị sau --vitest, --pytest: thoát 2" {
+  spec done 1
+  report --vitest "$T/v.xml"
+  [ "$status" -eq 2 ]
+}

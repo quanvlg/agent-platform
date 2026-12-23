@@ -1,3 +1,9 @@
+## Loại PR của agent-platform
+
+- [ ] Nhánh công việc → `testing`. Worker kiểm tra review, Handoff và CI trước khi tự merge.
+- [ ] `testing` → `main`. Thay phần dưới bằng báo cáo `templates/MAIN_PR_REPORT.md` đã duyệt, gồm hai SHA, bằng chứng duyệt, agent được giao và PR thành phần.
+- [ ] Đồng bộ `main` → `testing` sau khi đối chiếu lịch sử theo RUNBOOK §1. Ghi PR liên quan, SHA và CI.
+
 ## Task
 - Task: `docs/tasks/TASK-NNN.md` / Issue: #
 - Risk level: Low / Medium / High (`QUALITY_GATES.md` §2)
@@ -10,7 +16,7 @@
 - Out:
 
 ## Changes
-- 
+- [Thay đổi và ảnh hưởng]
 
 ## Acceptance criteria
 - [ ] AC1
@@ -39,5 +45,6 @@ Lệnh đã chạy và kết quả thực tế:
 - [ ] Đã cập nhật tài liệu bị ảnh hưởng
 - [ ] Đã cập nhật task file + `PROGRESS.md`, và `scripts/check-progress.sh` pass
 
-## Human review
-- Quyết định hoặc phê duyệt cần Human:
+## Review và quyết định
+- Review theo mức rủi ro, phê duyệt cần Human và liên kết bằng chứng
+- Kết quả kiểm tra sau merge, SHA và việc còn lại (cập nhật trong PR)

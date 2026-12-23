@@ -27,6 +27,12 @@ Not Started → Ready → In Progress → In Review → Done
 | In Review | Đã mở PR, mục Handoff đã điền |
 | Done | Đạt Definition of Done (`QUALITY_GATES.md` §3), mọi AC đã tick. AI không tự đặt Done khi task còn cần Human duyệt |
 
+## Tích hợp và trạng thái task
+
+- Worker ghi Handoff hoặc báo cáo gói, mở PR vào `testing` và tự merge khi đủ điều kiện [AGENTS §5](../../AGENTS.md). Với các gói song song, Worker báo số PR, SHA và CI cho người điều phối cập nhật bảng chung.
+- Gói `Xong` trên `testing` chưa đồng nghĩa cả task `Done`. Giữ các trạng thái hiện có. Ghi bằng chứng `testing` và `main` riêng trong Handoff và cột Branch / PR của PROGRESS.
+- Khi đủ một đợt, Boss Control trình [báo cáo](../../templates/MAIN_PR_REPORT.md) trước khi giao mở PR vào `main`. Kết quả sau merge ghi ở PR tổng hợp và cập nhật trong PR tài liệu tiếp theo.
+
 ## Quy tắc cập nhật
 
 - Cập nhật trong cùng PR với code: task file + dòng của task trong `PROGRESS.md`.

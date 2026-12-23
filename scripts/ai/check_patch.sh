@@ -34,9 +34,11 @@ clean() {
 unicode_check='
 import re, subprocess, sys, unicodedata
 
-# Dấu đổi chiều chữ, khoảng trống không bề rộng, thẻ ẩn: người duyệt không thấy nhưng model đọc được.
-HIDDEN = ("\u061c\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff"
-          "\U000e0000-\U000e0fff")
+# Người duyệt không thấy nhưng model và trình biên dịch đọc được: Default_Ignorable_Code_Point của
+# Unicode, thêm U+FFF9-FFFB. ZWJ xét riêng; U+FE0E và U+FE0F được phép vì emoji thường cần.
+HIDDEN = ("\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200c\u200e\u200f"
+          "\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffb"
+          "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff")
 BAD = re.compile("\0|\r(?!\n)|[\u2028\u2029%s]" % HIDDEN)
 UNSAFE = re.compile("[\0-\x1f\x7f-\x9f\u200d\u2028\u2029\ud800-\udfff%s]" % HIDDEN)
 ZWJ = "\u200d"

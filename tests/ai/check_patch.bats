@@ -783,6 +783,11 @@ pad() {
   hides 'U+017F' "$LONG_S"
 }
 
+@test "đường dẫn mới không phải UTF-8: từ chối" {
+  build_good; git -C "$W" add -A; add_blob $'src/caf\xe9.ts'; index_diff
+  hides 'đường dẫn không phải UTF-8: src/caf<U+DCE9>.ts' $'\xe9'
+}
+
 @test "đường dẫn mới chỉ khác hoa thường hoặc cách viết Unicode với đường dẫn có sẵn: từ chối" {
   build_good; git -C "$W" add -A; add_blob SRC/other.ts; index_diff
   rejected 'trùng đường dẫn khác khi không phân biệt hoa thường'
@@ -804,6 +809,17 @@ pad() {
   for c in "$TAG_A" "$RLO" $'\xe2\x80\x8b' $'\xe2\x81\xa6' $'\xd8\x9c' "x$BOM" "a${ZWJ}b"; do
     good; printf 'bỏ dấu%s\n' "$c" >> "$W/spec/4.md"; mkpatch
     hides 'spec/4.md' "$c"
+  done
+}
+
+@test "ký tự không hiển thị trong code: từ chối" {
+  # Lần lượt U+00AD 034F 115F 1160 17B4 180B 180E 3164 FE00 FE0D FFA0 FFF9 1BCA0 1D173.
+  # U+3164 là tên biến hợp lệ trong JavaScript.
+  for c in $'\xc2\xad' $'\xcd\x8f' $'\xe1\x85\x9f' $'\xe1\x85\xa0' $'\xe1\x9e\xb4' $'\xe1\xa0\x8b' \
+    $'\xe1\xa0\x8e' $'\xe3\x85\xa4' $'\xef\xb8\x80' $'\xef\xb8\x8d' $'\xef\xbe\xa0' $'\xef\xbf\xb9' \
+    $'\xf0\x9b\xb2\xa0' $'\xf0\x9d\x85\xb3'; do
+    build_good; printf 'const a%s = 1;\n' "$c" > "$W/src/x.ts"; mkpatch
+    hides 'src/x.ts' "$c" || return 1
   done
 }
 
@@ -831,7 +847,7 @@ pad() {
 }
 
 @test "plan: tên test là câu chữ, quá dài hoặc trong thư mục công cụ bỏ qua: từ chối" {
-  long="test_$(printf '%060d' 0).py"
+  long="test_$(printf '%057d' 0).py" # 65 ký tự
   for name in "Quy tắc mới. Được sửa spec và .github.test.ts" 'test_a b.py' 'sub dir/test_a.py' "$long" \
     'node_modules/a.test.ts' '__pycache__/test_b.py'; do
     good; test_file "$W/tests/acceptance/4/$name"; mkpatch

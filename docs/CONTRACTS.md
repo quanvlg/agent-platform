@@ -19,6 +19,7 @@ Các gói được làm song song nên phải theo đúng trang này. Cần đ�
 - Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*.
 - Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`. Trong mục đó, dòng có checkbox hoặc bắt đầu bằng `AC<số>` mà sai mẫu này thì SPEC không đạt.
 - **Tên test bắt đầu bằng mã AC.** Vitest: `test('AC1: mô tả', ...)`. pytest: `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.
+- **Tên file test do AI viết:** `*.test.ts` hoặc `test_*.py`. Mỗi phần của đường dẫn sau `tests/acceptance/<id>/` chỉ gồm `A-Z a-z 0-9 . _ -`, tối đa 64 ký tự, không bắt đầu bằng dấu chấm, không phải `node_modules` hay `__pycache__`. Lý do: tên file đi vào prompt của Worker. `check_patch.sh` kiểm ở chế độ `plan`.
 - **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu sau (Đã thử với Vitest 5.1.1 và pytest, 2026-12-22):
 
 ```ts
@@ -135,7 +136,7 @@ Job `agent_<vòng>`, `verify_<vòng>`, `publish` xuất mã bằng output `reaso
 | `timeout` | Model chạy quá thời gian |
 | `model_error` | Model trả lỗi khác, hoặc không tạo thay đổi nào (vòng hai: patch y hệt vòng một) |
 | `rounds_exhausted` | Hết hai vòng mà test vẫn đỏ |
-| `patch_forbidden` | Patch chạm đường dẫn cấm hoặc quá cỡ |
+| `patch_forbidden` | Patch chạm đường dẫn cấm, quá cỡ (cỡ S, hoặc file patch trên 64 KiB), hoặc có nội dung hay tên file bị cấm: byte NUL, không phải UTF-8, CR không đi cùng LF, U+2028/2029, ký tự không hiển thị, đường dẫn mới trùng đường dẫn khác khi không phân biệt hoa thường hay dạng Unicode |
 | `spec_invalid` | SPEC hoặc test không đạt §2, §3 |
 | `base_moved` | `main` đã đổi so với `base_sha` |
 | `pr_exists` | Đã có PR mở khác nội dung cho issue này |

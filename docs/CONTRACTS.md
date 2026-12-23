@@ -18,6 +18,7 @@ Các gói được làm song song nên phải theo đúng trang này. Cần đ�
 
 - Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*.
 - Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`. Trong mục đó, dòng có checkbox hoặc bắt đầu bằng `AC<số>` mà sai mẫu này thì SPEC không đạt.
+- **Trong `tests/acceptance/` chỉ có `<id>/**/*.test.ts` và `<id>/**/test_*.py`**, không ẩn, không symlink; ngoài ra chỉ bỏ qua `.gitkeep` ở gốc và `__pycache__/*.pyc`. `conftest.py`, helper, dữ liệu thử và snapshot phải đặt ngoài thư mục này. `<id>` là số không có 0 ở đầu. SPEC chỉ nằm ở `spec/<id>.md`.
 - **Tên test bắt đầu bằng mã AC.** Vitest: `test('AC1: mô tả', ...)`. pytest: `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.
 - **Không import tĩnh code chưa tồn tại.** Import hỏng là lỗi môi trường, không phải test đỏ hợp lệ. Dùng mẫu sau (Đã thử với Vitest 5.1.1 và pytest, 2026-12-22):
 
@@ -64,7 +65,7 @@ Cả hai công cụ đều xuất JUnit. Lệnh:
 
 ```sh
 npx --no -- vitest run "$dir" --reporter=default --reporter=junit --outputFile="$out"
-uv run --frozen pytest -q --continue-on-collection-errors "$dir" --junitxml="$out"
+uv run --frozen pytest -q --continue-on-collection-errors --maxfail=0 "$dir" --junitxml="$out"
 ```
 
 Cách phân loại từng `<testcase>` (Đã thử):
@@ -84,9 +85,11 @@ Quyết định:
 | `approved` | Mỗi AC có ít nhất một test `assert`; không có `error`, `skip`; mọi test đều gắn với một AC có trong SPEC |
 | `done` | Mỗi AC có ít nhất một test; tất cả là `pass` |
 
-File XML thiếu, không đọc được hoặc không có test nào thì không đạt.
+File XML thiếu, không đọc được hoặc không có test nào thì không đạt. pytest thoát mã khác 0 và 1 cũng không đạt.
 
-`acceptance.sh` nạp bộ chấm và mọi SPEC vào bộ nhớ trước khi chạy test đầu tiên, nên test sửa các file đó không đổi được kết quả. **Giới hạn:** báo cáo JUnit do tiến trình test ghi và test chạy cùng user, nên test cố ý vẫn giả được báo cáo, cả ở `verify` lẫn CI. Người duyệt phải đọc file test.
+**So file hai chiều.** Danh sách file test đọc từ đĩa trước khi chạy phải khớp `classname` trong báo cáo của đúng công cụ đó: file nào không có test trong báo cáo, test nào của file khác, hoặc `classname` khớp nhiều file thì không đạt. `classname` của Vitest là đường dẫn file; của pytest là đường dẫn đổi `/` thành `.`, có thể thêm tên class.
+
+`acceptance.sh` nạp bộ chấm và mọi SPEC vào bộ nhớ trước khi chạy test đầu tiên, nên test sửa các file đó không đổi được kết quả. **Giới hạn:** báo cáo JUnit do tiến trình test ghi và test chạy cùng user, nên test cố ý vẫn giả được báo cáo, cả ở `verify` lẫn CI. Test pytest cũng dừng được các test sau nó trong cùng file mà không để lại dấu: `pytest.exit(returncode=0)` trong teardown của fixture, hoặc đặt `session.shouldfail` ở SPEC `approved` (đã tái hiện). Người duyệt phải đọc file test.
 
 ## 4. Dữ liệu chuyển giữa các job
 

@@ -273,3 +273,168 @@ E2
   PATH="$PWD/bin:$PATH" run "$SCRIPT"
   caught "đã xanh"
 }
+
+# ── mọi file trong tests/acceptance phải là test hợp lệ và phải được chạy ──
+
+# put <đường dẫn...>: tạo file rỗng, kể cả thư mục cha.
+put() { local f; for f in "$@"; do mkdir -p "$(dirname "$f")"; : > "$f"; done; }
+# blocked <mẫu>: thoát 1 và có dòng ::error:: chứa mẫu.
+blocked() { [ "$status" -eq 1 ] && grep '^::error::' <<<"$output" | grep -qF -- "$1" || { echo "rc=$status $output"; return 1; }; }
+
+@test "file lạ cạnh test hợp lệ: trượt, nêu đường dẫn và chỗ nên đặt" {
+  A=tests/acceptance/1
+  for f in ac1_test.py c.test.tsx c.test.js a.spec.ts conftest.py helper.ts data.json A.TEST.TS .an/test_b.py .test_b.py; do
+    make_case 1 done py 0
+    put "$A/$f"
+    run "$SCRIPT"
+    blocked "$A/$f: "
+    blocked "đặt ngoài tests/acceptance"
+    rm -r "$A"
+  done
+}
+
+@test "approved: file lạ cũng trượt" {
+  make_case 1 approved py 1
+  put tests/acceptance/1/c.test.js
+  run "$SCRIPT"
+  blocked "tests/acceptance/1/c.test.js: "
+}
+
+@test "test nằm ngoài thư mục id: trượt dù không có SPEC nào" {
+  for f in x.test.ts test_a.py .5/test_a.py; do
+    put "tests/acceptance/$f"
+    run "$SCRIPT"
+    blocked "tests/acceptance/$f: "
+    rm "tests/acceptance/$f"
+  done
+}
+
+@test "id có số 0 ở đầu: trượt, không gộp với id thật" {
+  make_case 1 done ts 0
+  put tests/acceptance/01/a.test.ts
+  run "$SCRIPT"
+  blocked "tên không hợp lệ '01'"
+  rm -r tests/acceptance/01
+  cp spec/1.md spec/01.md
+  run "$SCRIPT"
+  blocked "tên không hợp lệ '01'"
+}
+
+@test "SPEC nằm sai chỗ: trượt" {
+  for f in con/7.md .7.md 7.MD; do
+    put "spec/$f"
+    run "$SCRIPT"
+    blocked "spec/$f: "
+    rm "spec/$f"
+  done
+}
+
+@test "symlink trong tests/acceptance: trượt" {
+  make_case 1 done py 0
+  put khac/test_b.py
+  ln -s ../../../khac tests/acceptance/1/con
+  run "$SCRIPT"
+  blocked "tests/acceptance/1/con: "
+  rm tests/acceptance/1/con
+  ln -s ../../../khac/test_b.py tests/acceptance/1/test_c.py
+  run "$SCRIPT"
+  blocked "tests/acceptance/1/test_c.py: "
+  rm tests/acceptance/1/test_c.py
+  ln -s ../../khac tests/acceptance/2
+  run "$SCRIPT"
+  blocked "tests/acceptance/2: "
+}
+
+@test "tests/acceptance là symlink hoặc file: trượt" {
+  rmdir tests/acceptance
+  put khac/x.test.ts
+  ln -s ../khac tests/acceptance
+  run "$SCRIPT"
+  blocked "tests/acceptance phải là thư mục thật"
+  rm tests/acceptance
+  : > tests/acceptance
+  run "$SCRIPT"
+  blocked "tests/acceptance phải là thư mục thật"
+}
+
+@test "tên file có xuống dòng: trượt, không chèn được lệnh" {
+  make_case 1 done py 0
+  put "$(printf 'tests/acceptance/1/x\n::error::y/test_b.py')"
+  run "$SCRIPT"
+  blocked "chỉ nhận"
+  run grep -c '^::error::y' <<<"$output"
+  [ "$output" = 0 ]
+}
+
+@test ".gitkeep ở gốc và __pycache__ được bỏ qua" {
+  make_case 1 done py 0
+  put tests/acceptance/.gitkeep tests/acceptance/1/__pycache__/test_a.cpython-314.pyc
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  put tests/acceptance/1/__pycache__/test_b.py
+  mkdir -p fake/1; xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t
+  run "$SCRIPT"
+  blocked "1: SPEC đã done"
+}
+
+@test "công cụ bỏ qua một file (vd build/ với pytest): trượt" {
+  make_case 1 done py 0
+  put tests/acceptance/1/build/test_b.py
+  xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  grep -qF '1: không được chạy hoặc không có test: tests/acceptance/1/build/test_b.py' <<<"$output"
+}
+
+@test "báo cáo có test của thư mục khác: trượt" {
+  make_case 1 approved ts 1
+  xml fake/1/ts.xml e2e-tests/acceptance/1/z.test.ts 'AC1: t' "$ASSERT"
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  grep -qF '1: test không thuộc file nào của id này: e2e-tests/acceptance/1/z.test.ts' <<<"$output"
+}
+
+@test "SPEC có cả TS và Python: mỗi báo cáo chỉ so với file của công cụ đó" {
+  make_case 6 done ts 0
+  put tests/acceptance/6/test_a.py
+  xml fake/6/ts.xml tests.acceptance.6.test_a 'AC1: t'
+  run "$SCRIPT"
+  [ "$status" -eq 1 ]
+  grep -qF '6: không được chạy hoặc không có test: tests/acceptance/6/a.test.ts' <<<"$output"
+}
+
+@test "pytest dừng giữa chừng (mã khác 0, 1) mà báo cáo vẫn đẹp: trượt" {
+  for rc in 2 3 5; do
+    make_case 1 done py "$rc"
+    xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t
+    run "$SCRIPT"
+    blocked "1: pytest thoát mã $rc"
+  done
+}
+
+@test "vitest loại thư mục có tên kết thúc bằng tests/acceptance ở nơi khác" {
+  export ARGS_LOG="$PWD/args"
+  make_case 1 done ts 0
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  grep -qF -- '--exclude=**/?*tests/acceptance/** ' "$ARGS_LOG"
+}
+
+@test "pytest nhận --maxfail=0 để addopts không dừng sớm" {
+  export ARGS_LOG="$PWD/args"
+  make_case 1 done py 0
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  grep -q -- '--maxfail=0 ' "$ARGS_LOG"
+}
+
+@test "test tạo thêm file khi đang chạy: danh sách file đã đọc trước không đổi" {
+  hostile <<'E2'
+touch evil-ran
+rm -f tests/acceptance/1/build/test_b.py
+E2
+  make_case 1 done py 0
+  put tests/acceptance/1/build/test_b.py
+  run "$SCRIPT"
+  caught 'tests/acceptance/1/build/test_b.py'
+}

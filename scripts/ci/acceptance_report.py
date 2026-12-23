@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Đọc báo cáo JUnit và đối chiếu từng AC của SPEC (docs/CONTRACTS.md §2, §3).
 
-Dùng: acceptance_report.py <spec.md | - để đọc SPEC từ stdin> <junit.xml>...
+Dùng: acceptance_report.py <spec.md | - để đọc SPEC từ stdin> <báo cáo>...
+  <báo cáo> là <junit.xml>, hoặc --vitest|--pytest <junit.xml> <các file test, mỗi dòng một đường dẫn>.
+  Dạng sau còn đòi báo cáo có đúng các file đó: file nào cũng có test đã chạy, không có test của file khác.
 Thoát 0 đạt, 1 không đạt (mỗi lý do một dòng trên stderr), 2 sai tham số.
 
 XML do code không tin cậy tạo ra: từ chối DOCTYPE, làm sạch chuỗi trước khi in.
@@ -99,7 +101,7 @@ def classify(case):
 
 
 def read_cases(path):
-    """Trả về danh sách (tên test, loại). Ném Rejected nếu file không dùng được."""
+    """Trả về danh sách (tên test, loại, classname). Ném Rejected nếu file không dùng được."""
     try:
         root = parse_xml(path)
     except OSError:
@@ -111,7 +113,7 @@ def read_cases(path):
     for element in root.iter():
         if element.tag != "testcase" and (element.find("error") is not None or element.find("failure") is not None):
             raise Rejected("có lỗi nằm ngoài testcase")
-    cases = [(c.get("name", ""), classify(c)) for c in root.iter("testcase")]
+    cases = [(c.get("name", ""), classify(c), c.get("classname", "")) for c in root.iter("testcase")]
     if not cases:
         raise Rejected("không có test nào")
     return cases
@@ -125,7 +127,31 @@ def ac_of(name):
     return None
 
 
-def evaluate(spec_path, xml_paths):
+def match_files(tool, files, cases):
+    """So file trên đĩa với classname trong báo cáo, trả về các lý do không đạt. Khớp mơ hồ là không đạt.
+
+    Vitest: classname là đường dẫn file. pytest: đường dẫn đổi / thành ., bỏ .py, có thể thêm .TênClass;
+    khi import hỏng thì classname trống và name là đường dẫn đó.
+    """
+    reasons, seen = [], set()
+    for name, _, classname in cases:
+        where = classname or name
+        if tool == "--vitest":
+            found = [f for f in files if where == f]
+        else:
+            found = [f for f in files if (where + ".").startswith(f[: -len(".py")].replace("/", ".") + ".")]
+        if len(found) == 1:
+            seen.add(found[0])
+        elif found:
+            reasons.append("classname khớp nhiều file: " + clean(where))
+        else:
+            reasons.append("test không thuộc file nào của id này: " + (clean(where) or "(không có tên)"))
+    reasons.extend("không được chạy hoặc không có test: " + clean(f) for f in files if f not in seen)
+    return list(dict.fromkeys(reasons))
+
+
+def evaluate(spec_path, reports):
+    """reports: danh sách (--vitest | --pytest | None, đường dẫn XML, danh sách file test)."""
     reasons = []
     try:
         status, acs, malformed = read_spec(spec_path)
@@ -142,14 +168,18 @@ def evaluate(spec_path, xml_paths):
             reasons.append("AC%s: khai báo trùng trong SPEC" % ac)
 
     tests = []
-    for path in xml_paths:
+    for tool, path, files in reports:
+        cases = []
         try:
-            tests.extend(read_cases(path))
+            cases = read_cases(path)
         except Rejected as why:
             reasons.append("%s: %s" % (clean(path), why))
+        tests.extend(cases)
+        if tool:
+            reasons.extend(match_files(tool, files, cases))
 
     by_ac = {}
-    for name, kind in tests:
+    for name, kind, _ in tests:
         ac = ac_of(name)
         label = "AC%s" % clean(ac) if ac else "test không gắn AC"
         by_ac.setdefault(ac, []).append(kind)
@@ -175,10 +205,20 @@ def evaluate(spec_path, xml_paths):
 def main(argv):
     # Không phụ thuộc locale của máy chạy.
     sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
-    if len(argv) < 2:
-        print("Dùng: acceptance_report.py <spec.md | -> <junit.xml>...", file=sys.stderr)
+    reports, rest = [], argv[1:]
+    while rest:
+        if rest[0] not in ("--vitest", "--pytest"):
+            reports.append((None, rest.pop(0), []))
+        elif len(rest) >= 3:
+            reports.append((rest[0], rest[1], rest[2].splitlines()))
+            rest = rest[3:]
+        else:
+            reports = []
+            break
+    if not reports:
+        print("Dùng: acceptance_report.py <spec.md | -> <junit.xml | --vitest|--pytest junit.xml files>...", file=sys.stderr)
         return 2
-    reasons = evaluate(argv[0], argv[1:])
+    reasons = evaluate(argv[0], reports)
     for reason in reasons:
         print(reason, file=sys.stderr)
     return 1 if reasons else 0

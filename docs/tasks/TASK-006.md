@@ -48,6 +48,7 @@ CI chỉ chấp nhận test đỏ do assertion dự kiến, và mỗi AC trong S
 | W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Xong · #17, #27 (main). Bản chống sửa bộ chấm #46 mới ở testing |
 | W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Xong · #19 (main) |
 | W006-4 | Bằng chứng với công cụ thật cho AC1–AC3 | Dễ | W006-2 | Chờ review |
+| W006-5 | Chặn file test không được chạy hoặc nằm sai chỗ | Vừa | W006-4 | Chờ review |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
@@ -131,7 +132,7 @@ Chạy lại trên macOS tại `testing` (`4c1a1a1`): `acceptance.bats` 26/26, `
 | AC2 | SPEC không có test bị chặn | `acceptance.bats:71`, `:97` | Đạt trong Bats |
 | AC2 | Test không có SPEC bị chặn | `acceptance.bats:58`; `report.bats:201` | Đạt trong Bats |
 | AC2 | Chưa có cả hai thì bỏ qua | `acceptance.bats:20`, `:104` | Đạt trong Bats |
-| AC3 | 10 test cũ | Đủ 10 test, giữ nguyên tên (`acceptance.bats:20` đến `:78`), đều đạt. Bản giả sinh XML và SPEC giả có thêm dòng AC1: commit riêng `9edafcc`, có giải thích. Ba phép so thông báo thêm `\|\| return 1`: commit riêng `e5302f7`, làm test chặt hơn | Test đạt; phần "commit riêng" của `e5302f7` chưa đạt đúng chữ, xem báo cáo W006-4 |
+| AC3 | 10 test cũ | Đủ 10 test, giữ nguyên tên (`acceptance.bats:20` đến `:78`), đều đạt. Bản giả sinh XML và SPEC giả có thêm dòng AC1: commit riêng `9edafcc`, có giải thích. Ba phép so thông báo thêm `\|\| return 1`: commit riêng `e5302f7`, không đổi độ chặt | Test đạt; phần "commit riêng" của `e5302f7` chưa đạt đúng chữ, xem báo cáo W006-4 |
 
 Còn hở:
 
@@ -210,17 +211,37 @@ Hai ca "test ghi đè bộ chấm" chạy trên bản sao của `scripts/ci`; đ
 | Commit | Tách riêng? | Giải thích ở đâu | Có nới assertion cũ không |
 |---|---|---|---|
 | `9edafcc` | Có, chỉ sửa bản giả và SPEC giả | Thân commit | Không, không đổi phép so nào |
-| `e5302f7` | Tách khỏi code, nhưng gộp cả test mới và một dòng `WORKER_GUIDE.md` | Tiêu đề commit và dòng đó trong `WORKER_GUIDE.md`; thân commit trống | Không. Ba phép so của test cũ thêm `\|\| return 1`, tức chặt hơn |
+| `e5302f7` | Tách khỏi code, nhưng gộp cả test mới và một dòng `WORKER_GUIDE.md` | Tiêu đề commit và dòng đó trong `WORKER_GUIDE.md`; thân commit trống | Không. Ba phép so của test cũ thêm `\|\| return 1`; đó là lệnh cuối của test nên độ chặt không đổi |
 
 `189963f` (commit tính năng) còn thêm vào `fake_runner.sh` một dòng ghi tham số ra `ARGS_LOG`; test cũ không đặt biến này nên không bị ảnh hưởng.
 
 **Đề xuất, chưa tick ô nào:**
 
-- AC1: đủ điều kiện tick.
-- AC2: đủ điều kiện tick.
+- AC1, AC2: **đã rút đề xuất tick.** Review độc lập kết luận hai AC này chưa đạt tại `6910dc0`, và phiên này tái hiện được. 44 ca ở trên chỉ dùng file đúng tên, đúng chỗ nên không thấy lỗi. Xem báo cáo W006-5.
 - AC3: **chưa đạt đúng chữ**, vì `e5302f7` không phải commit dành riêng cho thay đổi test cũ và không có giải thích trong thân. Về nội dung thì không test cũ nào bị nới. Owner quyết định.
 
 **Bắt buộc trước khi đóng task** (không thuộc chữ của AC nào, nằm ở bước Kiểm của W006-2 và mục Verification/Manual):
 
 - [ ] Sau khi `testing` vào `main`: chạy lại trên repo thử PR SPEC đúng (phải xanh) và PR import hỏng (phải đỏ), ghim SHA platform có #46.
 - [ ] Review độc lập.
+
+### Báo cáo W006-5 · Mọi file test phải hợp lệ và phải được chạy (2026-12-23, phiên Claude Code, Opus; chờ review độc lập)
+
+Review độc lập kết luận AC1 và AC2 chưa đạt. Đã tái hiện từng ca với Vitest 5.1.1 và pytest 9.2.0 thật; mọi ca dưới đây trước khi sửa thoát 0, nay thoát 1.
+
+| Lỗi | Ca đã tái hiện | Chặn bằng |
+|---|---|---|
+| Test đỏ hoặc import hỏng không được chạy | `build/test_b.py`; `ac1_test.py`; `c.test.tsx`, `c.test.js`, `a.spec.ts` khi chỉ có pytest chạy | Danh sách cho phép; so file với báo cáo |
+| Test không có SPEC | `x.test.ts`, `test_a.py` ngoài thư mục id; `01/` cạnh `1/`; `.5/` | Danh sách cho phép; id không có 0 ở đầu |
+| pytest dừng giữa chừng | `pytest.exit()`, `KeyboardInterrupt`, `addopts = "-x"` | Mã thoát khác 0 và 1; so file; `--maxfail=0` |
+| Vitest nhận test của thư mục khác | `e2e-tests/acceptance/1/z.test.ts` đỏ làm SPEC `approved` đạt | Thêm `--exclude`; so file |
+
+- Đã đổi: `scripts/ci/acceptance.sh`, `scripts/ci/acceptance_report.py`, `tests/ci/{acceptance,report}.bats`, `tests/ci/fixtures/fake_runner.sh`, `tests/ai/verify.bats`, CONTRACTS §2 và §3.
+- Thêm so với kế hoạch: SPEC nằm sai chỗ (`spec/con/7.md`, `spec/.7.md`) cũng trượt; sửa `verify.bats` vì file này dùng chung bản giả.
+- **AC3:** dữ liệu của bản giả chuyển ra `fake/<id>/`, trong commit riêng `b15b09f` có giải thích. Thân và kỳ vọng của 10 test cũ không đổi, chỉ đổi hàm dựng `make_case`. 26 test đạt với script cũ trước khi script được sửa.
+- Đã chạy trên macOS: `scripts/check.sh` (shellcheck, actionlint, zizmor bị bỏ qua vì chưa cài); ShellCheck 0.11.0 chạy riêng, sạch; 44 ca của W006-4 và 26 ca mới bằng công cụ thật; phá từng quy tắc mới (15 bản), bản nào cũng có test đỏ.
+- `--exclude` mới với Vitest thật: loại `e2e-tests/acceptance/1/` và `apps/x/tests/acceptance/1/`, vẫn chạy đủ test đúng id.
+- File bị ảnh hưởng: không có ở `main` của repo thử, `py-sample` và `bootstrap/product`. Từ nay `conftest.py`, helper, dữ liệu thử, snapshot, `.DS_Store` trong `tests/acceptance/` đều trượt.
+- **Còn hở, đã tái hiện:** `pytest.exit(returncode=0)` trong teardown của fixture, hoặc đặt `session.shouldfail` ở SPEC `approved`, làm các test sau trong cùng file mất dấu mà vẫn đạt. Test cố ý ghi file JUnit cũng vậy. Người duyệt phải đọc file test.
+- Ngoài phạm vi, reviewer nêu, chưa kiểm ở đây: `test.fails` của Vitest; AC viết dạng bảng; SPEC dùng CRLF; các kiểu assertion bị chặn nhầm (`DID NOT RAISE`, subtests, matcher riêng, inline snapshot).
+- Chưa chạy: GitHub Actions, Linux.

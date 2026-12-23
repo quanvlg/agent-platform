@@ -53,6 +53,7 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-017 | Reviewer khác hãng | M6 | High | Human + AI | Not Started | — |
 | TASK-018 | Mutation testing | M6 | Medium | Human + AI | Not Started | — |
 | TASK-019 | run_checks cho Worker | M5 | High | Human + AI | Not Started | — |
+| TASK-020 | Quy trình PR testing và main | M1 | Low | Human + AI | Done | testing: [#59](https://github.com/quanvlg/agent-platform/pull/59) |
 
 ## 4. Decisions (scope / process)
 
@@ -81,6 +82,7 @@ Quyết định kiến trúc ghi bằng ADR trong `docs/ARCHITECTURE.md`. Bảng
 | 2026-12-22 | Chấp nhận ADR-009 và kế hoạch W007-1 đến W007-4, làm trước khi TASK-003 đóng. TASK-008 trở đi vẫn chờ kết quả thử tay (W014-4) | Sửa lỗi có sẵn của khoá; không xây tiếp hạ tầng khi chưa biết AI viết đủ tốt | Supervisor, theo uỷ quyền của Owner |
 | 2026-12-22 | Thử tay ba issue bằng Claude Code chính thức trên máy Owner, không qua OmniRoute. Chưa chọn cách gọi model cho bản tự động | Điều khoản gói thuê bao Claude không hợp với gateway chạy tự động (TASK-014, W014-1) | Supervisor, theo uỷ quyền của Owner |
 | 2026-12-22 | Làm tiếp phần AI (W014-4). Bắt đầu W008-1 đến W008-3 song song với review của TASK-003 và TASK-007 | Ba issue thử đều đạt; ba gói này dùng dữ liệu giả, không cần secret | Supervisor, theo uỷ quyền của Owner |
+| 2026-12-23 | TASK-020 · Worker tự merge PR đủ điều kiện vào testing. Owner hoặc Boss Control duyệt theo SHA và giao agent mở, merge PR tổng hợp vào main | Kiểm soát phạm vi từng đợt của platform | Owner |
 
 ## 5. Risks & blockers
 

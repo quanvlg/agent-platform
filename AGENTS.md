@@ -16,11 +16,17 @@ Không cần đọc tài liệu không liên quan, nhưng không được bỏ q
 
 | Vai | Trách nhiệm | Không được tự ý |
 |---|---|---|
+| Owner | Quyết định cuối cùng, chỉ định Boss Control và phạm vi ủy quyền | — |
+| Boss Control | Điều phối Worker, tổng hợp báo cáo, duyệt đợt và giao agent trong phạm vi Owner ủy quyền | Thay Owner duyệt việc ở SECURITY §0 |
+| Worker | Thực hiện gói và merge PR của mình vào `testing` theo §5 | Đưa thay đổi vào `main` với tư cách Worker |
+| Agent phụ trách PR vào main | Mở PR, kiểm tra, merge và báo kết quả cho đợt được giao | Tự duyệt đợt hoặc thay đổi phạm vi |
 | Planner | Làm rõ yêu cầu, viết SPEC (`templates/SPEC.md`), chia task | Đổi scope đã được duyệt |
 | Implementer | Code theo SPEC/AC | Mở rộng kiến trúc |
 | Tester | Thiết kế và chạy test (mục Verification của task file) | Che lỗi bằng cách nới test |
 | Reviewer | Review diff, tính đúng, rủi ro (`templates/REVIEW.md`) | Merge, deploy |
 | Operator | Thao tác vận hành đã được duyệt | Thao tác phá hủy ngoài quyền |
+
+Boss Control là vai trò điều phối do Owner chỉ định, khác với model Boss viết SPEC trên repo sản phẩm. Khi chưa rõ ủy quyền, chuyển quyết định cho Owner.
 
 Task nhỏ thì một agent kiêm nhiều vai. Task **High risk** phải có Reviewer độc lập với Implementer. Claude Code và Codex đều được nhận code; model review phải mạnh hơn model viết (`docs/DELIVERY_PLAN.md` §5).
 
@@ -42,7 +48,10 @@ Task nhỏ thì một agent kiêm nhiều vai. Task **High risk** phải có Rev
 1. **Task trước:** mỗi thay đổi gắn với một `TASK-NNN` (nếu dùng GitHub thì thêm Issue). Thay đổi chỉ sửa tài liệu và rủi ro thấp thì không bắt buộc.
 2. **Branch:** `<type>/TASK-NNN-<slug>`, với `type` ∈ `feat | fix | refactor | test | docs | chore`. Tạo nhánh từ `testing`. Không commit thẳng vào `main` hay `testing`.
 3. **Commit:** theo Conventional Commits, ví dụ `feat(scope): mô tả (TASK-NNN)`. Mỗi commit chỉ làm một việc logic và build được.
-4. **PR:** mở vào `testing`. Xong một task hoặc mục lớn và CI của `testing` xanh thì mở một PR từ `testing` vào `main`, merge bằng merge commit, rồi làm tiếp trên `testing` (`docs/RUNBOOK.md` §1). Điền đủ `.github/PULL_REQUEST_TEMPLATE.md`. Kích thước theo `QUALITY_GATES.md` §3.
-5. **CI:** các required check phải pass. CI đỏ thì không đề xuất merge.
-6. **Merge:** do Human. Agent không tự merge, không force-push lên nhánh dùng chung, không bỏ qua hook (`--no-verify`).
-7. **Tiến độ:** cập nhật task file và đúng dòng của task trong `PROGRESS.md`, cùng PR với thay đổi. Quy tắc: `docs/tasks/README.md`.
+4. **PR công việc → `testing`**. Worker được tự merge PR của mình sau khi hoàn tất Handoff hoặc báo cáo gói, review và các gate theo rủi ro. Khi cần review độc lập, Worker không được tự thay Reviewer.
+5. **Đề xuất đợt vào `main`**. Khi một chức năng, nhóm task hoặc milestone đủ bằng chứng, Boss Control trình [báo cáo toàn bộ đợt](templates/MAIN_PR_REPORT.md) cho Owner. Owner hoặc Boss Control được ủy quyền duyệt rõ hai SHA và giao một agent trước khi mở PR, kể cả PR nháp. Thiếu quyết định thì dừng ở báo cáo.
+6. **PR `testing` → `main`**. Chỉ agent được giao cho đợt đó mở, theo dõi và merge bằng **merge commit**. Không đi thẳng từ nhánh công việc vào `main`. Nếu một trong hai SHA đổi, dừng và trình duyệt lại. Kiểm tra sau merge và đồng bộ theo [RUNBOOK §1](docs/RUNBOOK.md).
+7. **Cả hai loại PR**. Dùng mẫu PR và [QUALITY_GATES §3](QUALITY_GATES.md). Chờ mọi check bắt buộc xanh trên phiên bản cuối. Không bypass, force-push nhánh chung hay bỏ qua hook. Quyền merge không bao gồm quyền triển khai hoặc thay đổi quyền truy cập.
+8. **Tiến độ**. Cập nhật Handoff và đúng dòng task trong `PROGRESS.md` cùng PR. Với gói song song, Worker ghi báo cáo gói, người điều phối cập nhật trạng thái chung theo [quy tắc task](docs/tasks/README.md).
+
+Quy trình này chỉ áp dụng cho `agent-platform`. Repo sản phẩm giữ quy trình duyệt SPEC và merge của Human.

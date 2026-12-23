@@ -89,14 +89,16 @@ Chạy trên repo sản phẩm thử. Ghi kết quả vào Handoff của task t�
 
 ## Lưu ý về ruleset
 
-Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không cho tác giả tự duyệt PR của mình, nên Owner (vai admin) được bypass riêng lượt duyệt khi merge PR do mình mở. PR và `ci-gate` nằm ở ruleset khác, không ai bypass được. PR do App mở vẫn cần Owner duyệt. Repo platform chỉ bắt buộc PR và `ci-gate`.
+Repo sản phẩm bắt buộc 1 lượt duyệt của code owner. GitHub không cho tác giả tự duyệt PR của mình, nên Owner (vai admin) được bypass riêng lượt duyệt khi merge PR do mình mở. PR và `ci-gate` nằm ở ruleset khác, không ai bypass được. PR do App mở vẫn cần Owner duyệt. Ruleset của platform bắt buộc PR và `ci-gate` trên `main`. Trên `testing`, Worker phải tự kiểm tra các điều kiện trước khi merge.
 
 ## Vòng làm việc hằng ngày
 
 ```
-/status → /start-task TASK-NNN → code + test → /finish-task TASK-NNN → /review-task TASK-NNN (+ bug hunt nếu Medium/High) → PR → Human merge
+/status → /start-task → code + test → /finish-task → PR vào testing → review + CI → Worker merge
+/prepare-main-pr → Owner hoặc Boss Control duyệt và giao agent → PR vào main → review + CI → agent được giao merge
 ```
 
-- Human tạo hoặc duyệt task (G0), duyệt plan cho task High risk, review và merge PR.
+- Trên platform, Human tạo hoặc duyệt task (G0) và duyệt kế hoạch High risk. Worker tự merge PR của mình vào `testing` khi đủ điều kiện. Chỉ đưa cả đợt vào `main` sau [báo cáo](templates/MAIN_PR_REPORT.md), phê duyệt và phân công theo [AGENTS §5](AGENTS.md) và [RUNBOOK §1](docs/RUNBOOK.md).
+- Repo sản phẩm vẫn yêu cầu Owner duyệt SPEC và merge PR.
 - AI làm theo `CLAUDE.md` §6 và ghi Handoff vào task file. Nhờ vậy phiên làm việc sau, hoặc agent khác, đọc là làm tiếp được.
 - `bash scripts/check-progress.sh` chạy ở local và trong CI để giữ `PROGRESS.md` khớp với các task file.

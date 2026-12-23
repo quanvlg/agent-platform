@@ -158,9 +158,9 @@ Sau đó review độc lập và bug hunt.
     - `publish.bats`, ký tự điều khiển trong AC: mẫu có U+202E là ký tự đảo chiều bị cấm thật, thay bằng U+0085
     - `publish.bats`, SPEC không phải UTF-8: `check_patch.sh` nay chặn trước bằng mã 7; test dùng `check_patch` giả để vẫn kiểm mã 13 của `publish.sh`
   - Test đỏ trước khi sửa: 14 trong 16 test đầu, cộng test "ký tự không hiển thị trong code". Hai test còn lại kiểm nội dung hợp lệ vẫn được nhận. Test "đường dẫn mới không phải UTF-8" thêm sau, vì thử đột biến thấy còn thiếu
-  - Đã chạy trên macOS: mọi file Bats, 561 đạt, 4 trong đó bỏ qua vì chỉ dành cho Linux; `check_patch.bats` 89/89; `check-progress.sh`; `git diff --check`. Bats chạy riêng từng file thay cho `scripts/check.sh`
+  - Đã chạy trên macOS: mọi file Bats, 561 đạt, 4 trong đó bỏ qua vì chỉ dành cho Linux; `check_patch.bats` 89/89; `check-progress.sh`; `git diff --check`. Sau đó chạy `scripts/check.sh` nguyên bản trên `c9afd4f`: thoát 0, mọi nhóm Bats, progress và whitespace PASS
   - Thử đột biến: 37/38 bị bắt. Con còn lại bỏ chốt kiểm số trường của `git diff --raw`; chốt này phòng output git hỏng, không dựng được bằng patch
   - Patch thật của issue 901, 902, 903: đạt ở cả chế độ build và plan
-  - Chưa chạy và lý do: Linux (Docker không chạy, chờ CI); ShellCheck, actionlint, zizmor (máy chưa cài)
+  - NOT-RUN: Linux (Docker không chạy, chờ CI); ShellCheck, actionlint, zizmor (máy chưa cài, `check.sh` báo SKIP)
   - Giới hạn: một dòng dài vẫn tính là 1 dòng, tới trần 64 KiB, nên người duyệt PR phải để ý; U+FE0E và U+FE0F được phép ở mọi chỗ vì emoji cần, nên vẫn giấu được một ít dữ liệu; các ký tự điều khiển khác (vd ESC, U+0085) không bị chặn
   - Người viết bản sửa cũng là người săn lỗi, nên lượt này không tính là độc lập

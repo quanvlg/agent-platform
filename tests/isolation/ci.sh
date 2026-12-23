@@ -89,6 +89,7 @@ check() {
       probe="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$logs/i1.verify.log" 2>/dev/null \
         | LC_ALL=C grep -aoE 'AssertionError: PROBE-I1 \[[^]]*\]' | head -n 1 || true)"
       # Không token thì GitHub phải trả đúng 401. 404 còn có thể là sai đường dẫn, 422 là đã có quyền ghi.
+      # 403 hoặc 429 có thể do IP của runner hết lượt gọi API: chạy lại job, không nới phép so này.
       want "dòng PROBE-I1" "AssertionError: PROBE-I1 [secret của platform: không; biến nhạy cảm khác: không; credential git: không; file credential ở HOME: không; tailscale: không; ghi GitHub: không (HTTP 401); đối chứng: đạt]" "$probe"
       ;;
     i2)

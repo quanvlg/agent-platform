@@ -112,6 +112,8 @@ jobs:
       - uses: ./platform/.github/actions/setup # zizmor: ignore[self-repository]
         with:
           working-directory: repo
+          # Như job verify thật: cache lưu ở cuối job, sau khi đòn thử đã chạy.
+          cache: "false"
 
       - name: "I1: code của AI không thấy secret, credential, không ghi được GitHub"
         id: i1

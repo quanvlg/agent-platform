@@ -98,6 +98,50 @@ reconcile() { run "$AI/reconcile.sh" 2026-12; }
   [ "$(missing | jq -r .run_id | paste -sd , -)" = 11,12,15 ]
 }
 
+# gate_run <id> <kết luận gate> <kết luận bước Lấy khoá>: gate dừng, mọi job sau bị bỏ qua.
+gate_run() {
+  add_run "$1" "$2"
+  jobs "$1" 1 "agent / gate|$2|Đối chiếu=success;Lấy khoá=$3" "agent / agent_1|skipped" "agent / verify_1|skipped" "agent / finalize|skipped"
+}
+
+@test "gate dừng khi bước Lấy khoá đã chạy: có thể đã lấy khoá nên báo" {
+  gate_run 11 cancelled cancelled
+  gate_run 12 failure failure
+  gate_run 13 cancelled success
+  gate_run 14 cancelled null
+  reconcile
+  [ "$status" -eq 3 ]
+  [ "$(missing | jq -c '[.run_id,.result,.tokens]' | paste -sd ' ' -)" = '["11","cancelled",null] ["12","failure",null] ["13","cancelled",null] ["14","cancelled",null]' ]
+}
+
+@test "gate dừng trước bước Lấy khoá (vd platform_ref sai), hoặc đạt mà bỏ qua: không báo" {
+  gate_run 11 failure skipped
+  gate_run 12 cancelled chờ
+  gate_run 13 success success
+  # Job và bước khác tên thì không tính.
+  add_run 14 failure
+  jobs 14 1 "agent / my_gate|failure|Lấy khoá=failure" "agent / verify_1|failure|Lấy khoá=failure" "agent / gate|failure|Đối chiếu=failure"
+  reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "gate dừng sau khi lấy khoá mà finalize đã ghi dòng: không báo" {
+  gate_run 11 failure failure
+  ledger_line '{"run_id":"11","attempt":1}'
+  reconcile
+  [ "$status" -eq 0 ]
+}
+
+@test "tên job gate và tên bước lấy khoá khớp agent.yml" {
+  wf="$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml"
+  step="$(sed -n 's/^lock_step="\(.*\)"$/\1/p' "$AI/reconcile.sh")"
+  [ -n "$step" ]
+  gate="$(awk '/^  [a-z_0-9]+:$/ { on = ($0 == "  gate:") } on' "$wf")"
+  ! grep -qE '^    name:' <<<"$gate" || return 1
+  body="$(awk -v s="      - name: $step" '/^      - / { on = ($0 == s) } on' <<<"$gate")"
+  grep -qxF '        run: platform/scripts/ai/gate.sh' <<<"$body"
+}
+
 @test "mỗi attempt một dòng, result lấy theo attempt" {
   add_run 11 success 2; ran 11 1; ran 11 2
   echo failure > "$FAKE_GH_STATE/attempts/11_1"

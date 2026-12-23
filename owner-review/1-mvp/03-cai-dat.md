@@ -19,7 +19,7 @@
 | 4 | Chạy `apply_ruleset.sh <repo> product` | Dễ | PR có CI đỏ không merge được |
 | 5 | Tạo GitHub App và cài **chỉ** vào repo này | Khó | Có Contents, Pull requests, Issues (ghi) và Actions (đọc); không có Workflows |
 | 6 | Tạo hai environment, chỉ cho nhánh `main` dùng | Khó | `ai-publish` giữ khoá App; `ai-agent` giữ khoá Tailscale và OmniRoute |
-| 7 | Tailscale: tạo `tag:ci`, OAuth client, ACL chỉ tới cổng OmniRoute | Khó | Bước kiểm kết nối trong run đạt |
+| 7 | Tailscale: tạo `tag:ci`, OAuth client; luật của tailnet cho phép hết | Vừa | Bước kiểm kết nối trong run đạt |
 | 8 | Tạo nhánh `ledger`, đặt `AI_ENABLED=true` | Dễ | Gắn nhãn thử thì có một dòng mới trong sổ cái |
 
 Áp ruleset ở bước 4 sau khi check đã xanh ít nhất một lần. Làm trước thì mọi PR bị kẹt.
@@ -44,7 +44,7 @@
 | Gate báo `platform_ref` không khớp | Chỉ sửa SHA ở một chỗ |
 | Bước tạo token App báo thiếu khoá | Secret chưa được truyền, hoặc đặt sai environment |
 | Mọi PR chờ check mãi | Tên check trong ruleset khác tên thật |
-| Không kết nối được OmniRoute | Máy đang tắt, ACL thiếu cổng, hoặc sai tag |
+| Không kết nối được OmniRoute | Máy đang tắt, sai tag, hoặc key OmniRoute sai |
 
 ## Coi là cài xong khi
 
@@ -52,4 +52,4 @@ Tám kịch bản trong [README "Kiểm chứng trên GitHub"](../../README.md#k
 
 ## Gỡ khỏi một repo
 
-Đặt `AI_ENABLED=false`, gỡ App khỏi repo, thu hồi khoá App, khoá OmniRoute và OAuth client, rồi mở PR xoá `agent.yml` và `janitor.yml`. CI và ruleset có thể giữ lại.
+Làm đủ các bước [Dừng khẩn cấp](../../docs/SECURITY.md#dừng-khẩn-cấp), gỡ App khỏi repo, rồi mở PR xoá `agent.yml` và `janitor.yml`. CI và ruleset có thể giữ lại.

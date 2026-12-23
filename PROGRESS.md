@@ -41,11 +41,11 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-004 | Kế hoạch v2.1 và tiêu chí kiểm soát rủi ro | M0 | Low | Human + AI | Done | #3, #5 |
 | TASK-005 | Trang review kiến trúc v2.1 | M0 | Low | Human + AI | Done | #3; trang đã xoá |
 | TASK-006 | Kiểm test theo từng AC | M2.5 | Medium | Human + AI | In Progress | main: #15, #17, #19, #27; testing: #46 |
-| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | In Progress | main: #16, #18, #20, #21, #32, #33 |
+| TASK-007 | Phục hồi run và PR | M2.5 | High | Human + AI | In Progress | main: #16, #18, #20, #21, #32, #33; testing: #49 |
 | TASK-008 | Đo token và đối soát | M2.5 | High | Human + AI | In Progress | main: #28, #29, #31, #38 |
-| TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | In Progress | main: #30, #34, #35, #37; testing: #42, #45, #47 |
-| TASK-010 | Build và verify cỡ S | M4 | High | Human + AI | In Progress | main: #39, #40 |
-| TASK-011 | Publish PR code | M4 | High | Human + AI | In Progress | main: #36; testing: #43 |
+| TASK-009 | Tạo PR SPEC từ issue | M3 | High | Human + AI | In Progress | main: #30, #34, #35, #37; testing: #42, #45, #47, #53 |
+| TASK-010 | Build và verify cỡ S | M4 | High | Human + AI | In Progress | main: #39, #40; testing: #50, #54 |
+| TASK-011 | Publish PR code | M4 | High | Human + AI | In Progress | main: #36; testing: #43, #51, #52 |
 | TASK-012 | Đánh giá MVP bằng 10 issue | M4 | Medium | Human + AI | In Progress | testing: #44 |
 | TASK-014 | Thử tay Boss và Worker | M2 | Medium | Human + AI | In Progress | main: #14, #25, #26 |
 | TASK-015 | Chọn phần Full đáng làm | M5 | Low | Human + AI | Not Started | — |

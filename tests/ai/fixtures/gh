@@ -12,7 +12,7 @@
 #   pulls/<n>.json                  một PR; user.login của PR mới là $FAKE_GH_USER (mặc định bot)
 #   workflow_runs                   mỗi dòng một JSON run của agent.yml
 #   attempts/<run_id>_<n>           conclusion của một lần chạy (attempt)
-#   jobs/<run_id>_<n>               mỗi dòng "tên job|conclusion"
+#   jobs/<run_id>_<n>               mỗi dòng "tên job|conclusion[|tên bước=conclusion;...]"; bước đang chạy dở ghi "null"
 # FAKE_GH_PAGE_SIZE giới hạn số run mỗi trang (mặc định theo per_page); FAKE_GH_TOTAL ghi đè total_count.
 #   calls                           nhật ký "METHOD endpoint" của mọi lời gọi
 # Tiêm lỗi: FAKE_GH_FAIL="METHOD endpoint=HTTP_CODE" (CODE "net" là lỗi mạng, không có mã HTTP) (vd "POST repos/o/r/issues/7/labels=500");
@@ -183,7 +183,10 @@ case "$method $rest" in
     r="${rest#actions/runs/}"; r="${r%/jobs}"
     f="$S/jobs/${r%%/*}_${r##*/}"
     [[ -f "$f" ]] || http_error 404
-    respond "$(jq -Rnc '{jobs: [inputs | split("|") | {name: .[0], conclusion: .[1]}]}' < "$f")" ;;
+    respond "$(jq -Rnc '{jobs: [inputs | split("|") | {name: .[0], conclusion: .[1],
+      steps: ((.[2] // "") | split(";") | map(split("=") | if .[1] == "null" then {name: .[0], status: "in_progress", conclusion: null}
+        elif .[1] == "chờ" then {name: .[0], status: "pending", conclusion: null}
+        else {name: .[0], status: "completed", conclusion: .[1]} end))}]}' < "$f")" ;;
 
   "GET actions/runs/"*/attempts/*)
     r="${rest#actions/runs/}"

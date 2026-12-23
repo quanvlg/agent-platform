@@ -19,6 +19,17 @@ start() {
   { "$@" >"$tmp/$name.log" 2>&1; echo $? >"$tmp/$name.rc"; } &
 }
 
+# Như job zizmor trong ci.yml: mẫu còn placeholder nên phải sinh ra rồi mới quét.
+# shellcheck disable=SC2317,SC2329 # được gọi gián tiếp qua start
+scan_workflows() {
+  local rc=0 rendered="$tmp/rendered"
+  zizmor --offline .github || rc=$?
+  git init -q "$rendered" &&
+    bash scripts/admin/bootstrap_product.sh local "$(git rev-parse HEAD)" "$rendered" &&
+    zizmor --offline "$rendered/.github" || rc=$?
+  return "$rc"
+}
+
 start progress bash bash scripts/check-progress.sh
 start whitespace git git diff --check HEAD
 for dir in tests/*/; do
@@ -27,7 +38,7 @@ done
 start shellcheck shellcheck bash -c \
   "set -o pipefail; git ls-files -z '*.sh' tests/ai/fixtures/gh | xargs -0 shellcheck -x --severity=style"
 start actionlint actionlint actionlint .github/workflows/*.yml bootstrap/product/.github/workflows/*.yml
-start zizmor zizmor zizmor --offline .github bootstrap/product/.github
+start zizmor zizmor scan_workflows
 wait
 
 status=0

@@ -1,0 +1,15 @@
+{
+  "name": "ts-sample",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format:check": "node --version",
+    "lint": "node --version",
+    "typecheck": "node --version",
+    "test:coverage": "vitest run --exclude 'tests/acceptance/**' --coverage --coverage.reporter=lcov"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.1",
+    "vitest": "5.1.1"
+  }
+}

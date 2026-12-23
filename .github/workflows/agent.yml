@@ -98,7 +98,9 @@ jobs:
           path: platform
           persist-credentials: false
 
-      - id: gate
+      # reconcile.sh tìm bước này theo tên.
+      - name: Lấy khoá
+        id: gate
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPO: ${{ github.repository }}

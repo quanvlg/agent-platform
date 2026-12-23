@@ -526,10 +526,19 @@ SH
   grep -qxF '        enable-cache: ${{ inputs.cache }}' "$a"
 }
 
-@test "ci và product-ci giữ cache mặc định của action setup" {
-  for f in ci product-ci; do
-    ! grep -qE '^ +cache:' "$BATS_TEST_DIRNAME/../../.github/workflows/$f.yml" || return 1
-  done
+@test "ci và product-ci giữ cache mặc định của action setup, trừ job isolation phải tắt" {
+  wf="$BATS_TEST_DIRNAME/../../.github/workflows"
+  ! grep -qE '^ +cache:' "$wf/product-ci.yml" || return 1
+  [ "$(grep -cE '^ +cache:' "$wf/ci.yml")" -eq 1 ]
+  # Dòng duy nhất đó nằm trong `with` của bước setup ở job isolation.
+  awk '/^  [a-z-]+:$/ { job = $0 } /^      - / { step = $0 }
+    job == "  isolation:" && step ~ /uses: \.\/platform\/\.github\/actions\/setup/ && $0 == "          cache: \"false\"" { found = 1 }
+    END { exit !found }' "$wf/ci.yml"
+}
+
+# ci.sh chạy lại đoạn run bằng `bash -e`, shell mặc định của GitHub. Đổi shell ở agent.yml thì ci.sh thử sai shell.
+@test "agent.yml dùng shell mặc định ở mọi bước" {
+  ! grep -qE '^ *(- )?(shell|defaults):' "$WF" || return 1
 }
 
 # --- Hai vòng build (W010-3) ---

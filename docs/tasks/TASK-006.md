@@ -246,7 +246,15 @@ Review độc lập kết luận AC1 và AC2 chưa đạt. Đã tái hiện từ
   - P1: `bail` trong cấu hình Vitest của repo làm test chưa chạy được ghi như test pass; SPEC `approved` có một test đỏ rồi một test `TypeError` vẫn đạt. Sửa: thêm `--bail=0`.
   - P2: SPEC `done` nhận pytest thoát mã 1 khi báo cáo toàn pass (`session.shouldfail`, `pytest.exit(returncode=1)` trong teardown). Sửa: `done` cần mã 0; `approved` chỉ có pytest cần mã 1; `approved` có cả hai công cụ nhận 0 hoặc 1.
   - Đã chạy cho P1, P2: 17 ca với Vitest và pytest thật; năm ca hở trước khi sửa thoát 0, nay thoát 1. Chờ reviewer kiểm lại hai chỗ này.
-- **Còn hở, đã tái hiện** (CONTRACTS §3): trong một file đã chạy, test vẫn bị bỏ mà không ai thấy khi có `pytest.exit(returncode=0)` ở teardown (SPEC `done`), `session.shouldfail` (SPEC `approved`), `addopts = "-k ..."`, hoặc class test có `__init__`. Test cố ý ghi file JUnit cũng vậy. Người duyệt phải đọc file test.
+- **Còn hở, đã tái hiện** (CONTRACTS §3): trong một file đã chạy, test vẫn bị bỏ mà không ai thấy khi test pytest cố ý dừng phiên bằng mã thoát trùng với mã được nhận (`pytest.exit(returncode=0)` ở teardown khi SPEC `done` hoặc khi `approved` có cả Vitest và pytest; `pytest.exit(returncode=1)` hoặc `session.shouldfail` khi `approved` chỉ có pytest), khi có `addopts = "-k ..."`, hoặc class test có `__init__`. Test cố ý ghi file JUnit cũng vậy. Người duyệt phải đọc file test.
 - **Trượt oan, đã tái hiện:** cấu hình pytest nằm trong `tests/`; `test_a.py` cạnh thư mục `test_a/`.
 - Ngoài phạm vi, reviewer nêu, chưa kiểm ở đây: `test.fails` của Vitest; AC viết dạng bảng; SPEC dùng CRLF; các kiểu assertion bị chặn nhầm (`DID NOT RAISE`, subtests, matcher riêng, inline snapshot).
 - Chưa chạy: GitHub Actions, Linux.
+- **Review độc lập lần 3** (2026-12-23, tại `b34f1ac`, trên macOS): AC1 đủ điều kiện tick, AC2 và AC3 đạt; `tests/ci` 93/93. Chưa tick AC nào. Hai PR trên repo thử vẫn chưa chạy (NOT-RUN).
+- Bổ sung trên WSL2 (2026-12-23, phiên Claude Code, Vitest 5.1.1 và pytest 9.2.0 thật):
+  - Hai biến thể `pytest.exit` mới ghi ở CONTRACTS §3 đã tái hiện: test `TypeError` nằm sau không chạy mà SPEC `approved` vẫn đạt.
+  - Vitest có lỗi ngầm, `process.exit()` hoặc tiến trình bị kill giữa chừng: đều không đạt, đúng mong đợi.
+- Bug hunt (bug-hunter v3.2.1, chỉ quét, tuần tự; `acceptance.sh` và `acceptance_report.py`; không tra tài liệu qua mạng): 2 phát hiện được xác nhận, 1 chưa kết luận, 0 bị bác bỏ. Cả ba mức thấp, có sẵn ở `testing` trước nhánh này, **chưa sửa**, chờ Supervisor quyết định:
+  - Script và bộ chấm tách từ khác nhau: front-matter có `status:` + NBSP + `done` rồi tới `status: approved` thì script coi là `approved`, bộ chấm coi là `done`; test đã xanh vẫn đạt.
+  - SPEC có tên kết thúc bằng ký tự xuống dòng (`1\n.md`) bị gộp vào id 1: không được chấm và không bị báo.
+  - Chưa kết luận: `status` sai được in nguyên văn, giữ cả ký tự CR, nên có thể tạo lệnh `::` trong log. Chưa thử trên runner của GitHub.

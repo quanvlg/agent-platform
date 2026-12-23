@@ -68,8 +68,11 @@ def test_ac1_bo_dau() -> None:
 
 ## Vùng cấm sửa
 `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`,
-`spec/**`, `tests/acceptance/**`, lockfile (`package-lock.json`, `uv.lock`), mục `scripts` trong `package.json`.
+`spec/**`, `tests/acceptance/**`, `scripts/**`, `tools/**`, `package.json`, lockfile (`package-lock.json`, `uv.lock`).
 Patch chạm vào các đường dẫn này bị từ chối.
+
+File mà cấu hình test, lint, typecheck hay lệnh trong `package.json` trỏ tới (vd `setupFiles`, plugin) phải nằm trong
+`scripts/` hoặc `tools/`, hoặc tên là `vitest.setup.*`, `conftest.py`. Đặt chỗ khác thì patch của AI sửa được nó.
 
 ## Quy ước
 - Không thêm dependency trừ khi task có nhãn `deps`.

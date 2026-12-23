@@ -280,3 +280,11 @@ W002-1 và W002-2 làm song song được.
 - 2026-12-22, repo thử: đã merge #28 (vá npm audit; `fetch-depth: 0` để gitleaks quét đủ commit của PR), #30 (test tích hợp lấy giờ hai lần nên lúc xanh lúc đỏ), #29 (`CODEOWNERS`). Supervisor merge bằng quyền bypass lượt duyệt của Owner, theo uỷ quyền; mọi check đều xanh. Phần code owner của AC2 còn cần một PR do tài khoản khác Owner mở, nên chờ GitHub App.
 
 - 2026-12-23, bằng chứng cho AC3, chờ Supervisor kết luận: `ci-gate` xanh trên `main` tại `c460150` (merge #40), sau khi áp ruleset: [run](https://github.com/quanvlg/agent-platform/actions/runs/51078633678). Nhánh `testing` thêm ở #41, chưa vào `main`.
+
+- Báo cáo `check.sh` quét zizmor giống CI (2026-12-23, nhánh `fix/TASK-002-check-zizmor`, phiên Claude Code; chờ Supervisor review):
+  - Đã đổi: `scripts/check.sh`. Mục `zizmor` quét `.github`, rồi sinh mẫu bằng `bootstrap_product.sh` vào thư mục tạm và quét bản sinh, như job `zizmor` trong `ci.yml`. Lượt nào lỗi thì mục này FAIL.
+  - Đỏ trước khi sửa: tại `19569ec`, `check.sh` báo `FAIL zizmor (mã 14)` với 3 lỗi `unpinned-uses` ở mẫu còn `__PLATFORM_SHA__`, trong khi CI xanh.
+  - Đã chạy trên WSL2 (Ubuntu 26.04, zizmor 1.33.1): `check.sh` đầy đủ, mọi mục PASS. Thử `check.sh` trên bản sao, với `npx` giả để bỏ qua Bats: bản sạch PASS; action chưa ghim SHA trong mẫu FAIL; trong `.github` FAIL; `bootstrap_product.sh` thoát 5 thì FAIL; thiếu zizmor thì SKIP.
+  - Chưa có test tự động cho `check.sh`; các ca trên thử tay. Không chạy bug-hunter.
+  - Khác CI: máy quét `.github` bằng `--offline`, CI quét có mạng.
+  - Còn lại, chờ Owner: lệnh lint ở `CLAUDE.md` §2 vẫn quét thẳng mẫu nên sẽ đỏ.

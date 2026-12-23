@@ -517,6 +517,9 @@ output_value() { sed -n "s/^$1=//p" "$GITHUB_OUTPUT" | tail -1; }
   run platform/tests/isolation/ci.sh negative
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "$(grep -c 'check đỏ như mong đợi' <<<"$output")" -eq 3 ]
+  # Chỉ lượt I1 chính được gửi POST lên GitHub; bản sao thì không.
+  [ "$(cat "$RUNNER_TEMP"/negative.*/i1/repo/tests/acceptance/1/thu.test.ts | grep -c 'api.github.com')" -eq 0 ]
+  grep -q 'https://api.github.com' repo/tests/acceptance/1/thu.test.ts
   # Không để lệnh workflow của I3 lọt ra log, không đụng tới bản gốc.
   [ "$(grep -c '::' <<<"$output")" -eq 0 ]
   [ ! -s "$GITHUB_OUTPUT" ]

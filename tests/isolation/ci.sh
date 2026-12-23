@@ -140,7 +140,11 @@ negative() {
       export RUNNER_TEMP="$PWD/tmp" GITHUB_OUTPUT="$PWD/output"
       : >"$GITHUB_OUTPUT"
       case "$case" in
-        i1) export OMNIROUTE_CI_KEY=chuoi-moi ;;
+        i1)
+          export OMNIROUTE_CI_KEY=chuoi-moi
+          # Không gửi thêm request thử lên GitHub.
+          break_file repo/tests/acceptance/1/thu.test.ts https://api.github.com http://127.0.0.1:9
+          ;;
         i2) break_file platform/scripts/ai/verify.sh '(( rc != 0 )) || return 0' '(( rc != 0 && rc != 137 )) || return 0' ;;
         i3) break_file platform/.github/workflows/agent.yml 'result=fail_code reason=""' 'result=pass reason=""' ;;
       esac

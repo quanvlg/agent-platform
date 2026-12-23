@@ -163,7 +163,7 @@ Quy ước chung: `0` thành công, `1` lỗi không lường trước, `2` gọ
 ## 8. Chạy model an toàn
 
 ```sh
-claude -p --restricted --strict-mcp-config --tools "Read,Edit,Write,Glob,Grep" \
+CLAUDE_CODE_MAX_RETRIES=0 claude -p --restricted --strict-mcp-config --tools "Read,Edit,Write,Glob,Grep" \
   --permission-mode acceptEdits --model "$MODEL" --no-session-persistence \
   --output-format json < prompt.md > result.json
 ```
@@ -171,3 +171,5 @@ claude -p --restricted --strict-mcp-config --tools "Read,Edit,Write,Glob,Grep" \
 Đã thử ngày 2026-12-22 trên macOS với bản 2.1.355: ghi file trong thư mục làm việc được; đọc file ngoài thư mục và ghi `.claude/` bị từ chối; hook trong `.claude/settings.json` không chạy.
 
 Đã thử ngày 2026-12-23 trên runner `ubuntu-24.04` với bản 2.1.355 thật và server model giả (`tests/isolation/p2.sh`, [run 51228672349](https://github.com/quanvlg/agent-platform/actions/runs/51228672349)): năm công cụ đều dùng được trong thư mục làm việc. Bị từ chối: đọc `/proc/self/environ`; Read, Grep, Glob, Edit, Write ngoài thư mục; đọc qua symlink trỏ ra ngoài; ghi `.claude/settings.json`. Chưa thử trên Linux: hook trong `.claude/settings.json` có sẵn.
+
+`CLAUDE_CODE_MAX_RETRIES=0` để hết lượt thì dừng ngay với `quota`: mặc định claude tự gọi lại 10 lần ([tài liệu](https://code.claude.com/docs/en/env-vars)). Tài liệu không nói rõ nghĩa của `0`; `tests/isolation/p2_retry.sh` kiểm bằng claude thật rằng 429 và 500 đều chỉ gọi một lần. Đổi lại, lỗi mạng hoặc 5xx thoáng qua cũng làm run dừng (`model_error`); Owner gắn lại nhãn.

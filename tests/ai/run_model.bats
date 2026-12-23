@@ -48,13 +48,19 @@ arg_after() { awk -v f="$1" 'p {print; exit} $0==f {p=1}' "$F/args"; }
 }
 
 @test "biến lạ không lọt vào; HOME là thư mục tạm và được xoá" {
-  GH_TOKEN=x OMNIROUTE_CI_KEY=y AWS_SECRET_ACCESS_KEY=z model
+  GH_TOKEN=x OMNIROUTE_CI_KEY=y AWS_SECRET_ACCESS_KEY=z CLAUDE_CODE_RETRY_WATCHDOG=1 model
   [ "$status" -eq 0 ]
-  extra="$(cut -d= -f1 "$F/env" | grep -vxE 'PATH|HOME|ANTHROPIC_BASE_URL|ANTHROPIC_AUTH_TOKEN|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING' || true)"
+  extra="$(cut -d= -f1 "$F/env" | grep -vxE 'PATH|HOME|ANTHROPIC_BASE_URL|ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_MAX_RETRIES|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING' || true)"
   echo "lạ: $extra"
   [ -z "$extra" ]
   [ "$(cat "$F/home")" != "$HOME" ]
   [ ! -e "$(cat "$F/home")" ]
+}
+
+@test "claude không tự gọi lại API, kể cả khi bên ngoài đặt số khác" {
+  CLAUDE_CODE_MAX_RETRIES=5 model
+  [ "$status" -eq 0 ]
+  [ "$(grep '^CLAUDE_CODE_MAX_RETRIES=' "$F/env")" = "CLAUDE_CODE_MAX_RETRIES=0" ]
 }
 
 @test "429: thoát 10, vẫn ghi usage, không gọi lại" {

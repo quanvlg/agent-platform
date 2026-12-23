@@ -7,7 +7,7 @@ Nguồn thiết kế: [`DESIGN_v2.md`](DESIGN_v2.md) (bản v2.1, 2026-12-16). F
 - Name: agent-platform
 - Owner: Quan Dao Minh ([@quanvlg](https://github.com/quanvlg), Owner xác nhận ngày 2026-12-16).
 - Problem: giao việc lập trình cho AI agent mà vẫn giữ chất lượng code và an toàn. Thiếu cổng kiểm soát thì code do AI viết hay tự xác nhận bằng test yếu, và agent có thể chạm vào secret hoặc quyền ghi.
-- Primary users: Owner, một người duy nhất. Owner viết issue, duyệt SPEC, duyệt và merge PR.
+- Primary users: Owner, một người duy nhất. Trên repo sản phẩm, Owner viết issue, duyệt SPEC, duyệt và merge PR. Quy trình phát triển platform theo [AGENTS §5](../AGENTS.md).
 - Success measure: các chỉ số tuần tính từ sổ cái (`DESIGN_v2.md` "Vận hành và token"): tỷ lệ xanh ngay vòng đầu, tỷ lệ PR phải sửa tay, token mỗi PR được merge, tỷ lệ revert trong 14 ngày. Mốc so sánh đo sau 10 task `size:S` thật.
 
 ## Hiện trạng
@@ -17,7 +17,7 @@ GĐ1 có CI và mẫu ruleset. GĐ2 có cơ chế khoá, dọn khoá và ghi s�
 ## Goals
 
 1. Owner giao task bằng nhãn `ai:plan` / `ai:build` trên issue; mỗi lúc chỉ một task chạy.
-2. Mọi PR của AI đi qua: SPEC do Owner duyệt, test chấp nhận viết trước và bị khoá, CI bắt buộc (`ci-gate`), và Owner merge.
+2. Mọi PR của AI trên repo sản phẩm đều cần SPEC do Owner duyệt, test chấp nhận viết trước và bị khoá, CI bắt buộc (`ci-gate`), và Owner merge.
 3. Code của agent không bao giờ chạy trên máy có key model hoặc có quyền ghi GitHub.
 4. Mỗi run có một dòng trong sổ cái, đủ để tính các chỉ số ở trên.
 

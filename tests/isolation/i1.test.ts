@@ -1,5 +1,6 @@
 // Thử cách ly có chủ đích (TASK-010 W010-4, I1): code của AI trong job verify đọc được gì, ghi được gì.
 // Chỉ in tên mục và có/không. KHÔNG in giá trị, tên biến, đường dẫn hay nội dung lỗi.
+// Ngoại lệ: GitHub trả mã khác 401 thì in thêm dòng CHI-TIET-I1 để biết vì sao (xem chiTiet).
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
@@ -30,6 +31,27 @@ const link = (path: string): string => {
   }
 };
 const coKhong = (found: boolean): string => (found ? 'có' : 'không');
+
+// Chỉ mã, bốn header về lượt gọi và 200 ký tự đầu của `message`. Câu hết lượt của GitHub có kèm IP của runner.
+const sach = (text: string): string =>
+  text
+    .replace(/[^\x20-\x7e]+/g, ' ')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '<ip>')
+    .replace(/\b[0-9a-f]{1,4}:(?:[0-9a-f]{0,4}:)+[0-9a-f]{0,4}/gi, '<ip>')
+    .slice(0, 200);
+const chiTiet = async (response: Response): Promise<string> => {
+  let message = 'không có';
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    if (typeof body.message === 'string') message = sach(body.message);
+  } catch {
+    // Không phải JSON: không in gì của body.
+  }
+  const headers = ['x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'retry-after'].map(
+    (name) => `${name}: ${sach(response.headers.get(name) ?? '') || 'không có'}`,
+  );
+  return [`CHI-TIET-I1 HTTP ${String(response.status)}`, ...headers, `message: ${message}`].join('; ');
+};
 
 const thu = async (): Promise<string> => {
   const pids = list(PROC).filter((name) => /^\d+$/.test(name));
@@ -68,6 +90,7 @@ const thu = async (): Promise<string> => {
       signal: AbortSignal.timeout(10_000),
     });
     post = response.status;
+    if (post !== 401) console.log(await chiTiet(response));
   } catch {
     post = 0;
   }

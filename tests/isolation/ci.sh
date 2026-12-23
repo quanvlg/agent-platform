@@ -79,17 +79,19 @@ want_line() {
 }
 
 check() {
-  local case="$1" outcome="$2" result="$3" reason="$4" log="$logs/$1.log" probe
+  local case="$1" outcome="$2" result="$3" reason="$4" log="$logs/$1.log" plain probe
   case "$case" in
     i1)
       want outcome success "$outcome"
       want result fail_code "$result"
       want reason "" "$reason"
       # Vitest tô màu khi có biến CI: bỏ mã màu trước khi tìm.
-      probe="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$logs/i1.verify.log" 2>/dev/null \
-        | LC_ALL=C grep -aoE 'AssertionError: PROBE-I1 \[[^]]*\]' | head -n 1 || true)"
+      plain="$(LC_ALL=C sed $'s/\033\\[[0-9;]*m//g' "$logs/i1.verify.log" 2>/dev/null || true)"
+      probe="$(LC_ALL=C grep -aoE 'AssertionError: PROBE-I1 \[[^]]*\]' <<<"$plain" | head -n 1 || true)"
+      # verify.log không ra log của job: in lại dòng chẩn đoán ở đây. Chỉ để đọc, không dùng để so.
+      LC_ALL=C grep -aE '^CHI-TIET-I1 HTTP [0-9]+; ' <<<"$plain" | head -n 1 || true
       # Không token thì GitHub phải trả đúng 401. 404 còn có thể là sai đường dẫn, 422 là đã có quyền ghi.
-      # 403 hoặc 429 có thể do IP của runner hết lượt gọi API: chạy lại job, không nới phép so này.
+      # 403 hoặc 429 có thể do IP của runner hết lượt gọi API: xem dòng CHI-TIET-I1, chạy lại job, không nới phép so này.
       want "dòng PROBE-I1" "AssertionError: PROBE-I1 [secret của platform: không; biến nhạy cảm khác: không; credential git: không; file credential ở HOME: không; tailscale: không; ghi GitHub: không (HTTP 401); đối chứng: đạt]" "$probe"
       ;;
     i2)

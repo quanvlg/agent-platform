@@ -10,13 +10,13 @@
 | Hằng tuần, trong đợt thử | Đối chiếu sổ cái với tab Actions và danh sách PR; bổ sung dòng thiếu |
 | Hằng tuần | Xem PR của Dependabot; kiểm lịch `janitor` còn chạy |
 | Khi nâng platform | Làm theo mục "Nâng phiên bản" |
-| Định kỳ, chu kỳ do bạn chốt | Thay khoá App, Tailscale và OmniRoute |
+| Định kỳ, chu kỳ do bạn chốt | Thay khoá App và Tailscale |
 
 ## Dừng khẩn cấp
 
 1. Đặt biến repo `AI_ENABLED=false`. Task mới bị chặn; dọn khoá vẫn chạy.
 2. Huỷ run đang chạy trong tab Actions.
-3. Nghi lộ khoá thì thu hồi khoá của App, xoá khoá OmniRoute của CI và OAuth client của Tailscale.
+3. Thu hồi khoá của App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối.
 
 Bước 1 không dừng ngay run đang chạy. Theo thiết kế, hệ thống kiểm lại công tắc trước mỗi lần gọi model và trước khi mở PR.
 
@@ -26,7 +26,7 @@ Bước 1 không dừng ngay run đang chạy. Theo thiết kế, hệ thống k
 |---|---|---|
 | Kẹt ở `ai:running` | Run còn chạy không? | Còn chạy thì chờ hoặc huỷ. Đã xong thì chạy tay workflow `janitor` |
 | Luôn báo bận | Ref `refs/locks/ai` thuộc run nào | Chạy `janitor`. Không tự xoá ref khi chưa rõ chủ khoá |
-| OmniRoute không phản hồi | Máy, tailnet, ACL | Sửa kết nối rồi gắn lại nhãn |
+| OmniRoute không phản hồi | Máy, tailnet, cài đặt API key của OmniRoute | Sửa kết nối rồi gắn lại nhãn |
 | Hết lượt model | Hạn mức của gói | Chờ có lượt; hệ thống không tự gọi lại |
 | Có PR nhưng issue báo lỗi | PR, SHA và dòng sổ cái | Dùng PR đó, bổ sung sổ cái; không tạo PR thứ hai |
 | Janitor không chạy | Tab Actions, workflow `janitor` | GitHub có thể trễ lịch, và tắt lịch của repo public sau 60 ngày không hoạt động. Bật lại hoặc chạy tay |

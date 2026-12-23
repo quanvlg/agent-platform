@@ -22,14 +22,15 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 ## Scope and classification
 
 - Data types: mã nguồn, issue, log CI, sổ cái chi phí. Tất cả đều công khai vì repo public. Không xử lý dữ liệu cá nhân.
-- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao); địa chỉ OmniRoute trong tailnet (`OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL`, không phải key nhưng không để lộ ra log công khai).
+- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được mọi máy trong tailnet và dùng được lượt của gói thuê bao); địa chỉ OmniRoute trong tailnet (`OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL`, không phải key nhưng không để lộ ra log công khai).
 - Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận ở W014-1, trước đợt thử tay. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
 
 ## Threat register
 
 | Threat | Asset/impact | Likelihood | Control | Owner |
 |---|---|---|---|---|
-| Credential leakage | App key, Tailscale OAuth, key model | Trung bình (repo public, log công khai) | Secret chỉ nằm trong environment; `verify` không có environment; `persist-credentials: false`; token App thu quyền theo job (`permission-*`); key model là key riêng, thu hồi được ngay | Owner |
+| Credential leakage | App key, Tailscale OAuth | Trung bình (repo public, log công khai) | Secret chỉ nằm trong environment; `verify` không có environment; `persist-credentials: false`; token App thu quyền theo job (`permission-*`) | Owner |
+| Máy lạ hoặc máy bị chiếm trong tailnet | Mọi máy trong tailnet, lượt model | Thấp | Owner chấp nhận (ADR-010): luật allow-all, OmniRoute không có key. Lớp chặn duy nhất là OAuth client `TS_OAUTH_*`; cổng OmniRoute không mở ra internet | Owner |
 | Unauthorized access | Kích hoạt AI, tốn chi phí | Cao (ai cũng mở issue được) | Kiểm quyền write của người gắn nhãn qua API; chỉ nhận issue do OWNER viết; `AI_ENABLED` | Owner |
 | Data exposure | Transcript, prompt | Trung bình | Không upload transcript đầy đủ; artifact giữ 3 ngày | Owner |
 | Malicious input (prompt injection, template injection) | Workflow, quyền ghi | Cao | Không nội suy `github.event.*` vào `run:` (zizmor kiểm); hash body issue lúc gắn nhãn; agent không đọc comment; allowlist đường dẫn ở `publish` (GĐ3+) | Owner |
@@ -43,20 +44,19 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 - Không hardcode hoặc commit secrets.
 - Không đưa secrets vào log, prompt, Issue, PR hoặc tài liệu.
 - Cấp quyền tối thiểu; tách credential theo môi trường khi cần.
-- Rotation/revocation: **dừng khẩn cấp** gồm ba bước: đặt biến repo `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI. Xoay key định kỳ: [TBD - Owner chốt chu kỳ].
+- Rotation/revocation: **dừng khẩn cấp** gồm ba bước: đặt biến repo `AI_ENABLED=false`; thu hồi private key của App; xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối. Phải gỡ node, vì xoá OAuth client không ngắt node đã vào tailnet. Xoay key định kỳ: [TBD - Owner chốt chu kỳ].
 
 | Secret | Nơi lưu | Job dùng |
 |---|---|---|
 | `APP_CLIENT_ID`, `APP_PRIVATE_KEY` | environment `ai-publish` (repo sản phẩm) | gate, publish, finalize, janitor |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | environment `ai-agent` | agent |
-| `OMNIROUTE_CI_KEY` (từ GĐ3) | environment `ai-agent` | agent |
 | `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` | environment `ai-agent` | agent |
 
 ## Access control
 
 - Authentication method: GitHub App installation token (ngắn hạn, thu hồi khi job kết thúc); OIDC của Actions để đối chiếu SHA platform; Tailscale OAuth tạo node ephemeral.
 - Roles/permissions: GitHub App có Contents RW, Pull requests RW, Issues RW, **Actions R** (janitor đọc trạng thái run), Metadata R; **không** có Workflows. Mỗi job xin token với quyền hẹp hơn quyền của App.
-- Service/agent permissions: ACL của tailnet chỉ cho `tag:ci` tới đúng `omniroute:port`. Claude không có shell và không đọc cấu hình trong workspace (GĐ3+, `DESIGN_v2.md` "Chạy Claude an toàn").
+- Service/agent permissions: tailnet cho phép hết, gồm cả `tag:ci`, và OmniRoute không dùng API key (ADR-010). Claude không có shell và không đọc cấu hình trong workspace (GĐ3+, `DESIGN_v2.md` "Chạy Claude an toàn").
 - Human approval required for: production, destructive actions, access changes, sensitive migrations; merge mọi PR; duyệt mọi SPEC.
 
 ## Data protection

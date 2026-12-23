@@ -17,7 +17,7 @@ Cả hai đều là trạng thái mục tiêu, chưa có thật. MVP là hết M
 | Kiểm chất lượng | SPEC duyệt, test khoá, CI, độ phủ dòng đổi ≥ 85%, Owner review | Thêm reviewer khác hãng (chỉ tư vấn) và mutation testing |
 | Ai merge | Owner | Owner |
 | Vùng tin cậy | `agent`, `verify`, `publish` | Thêm nơi chạy `run_checks` và job reviewer |
-| Nơi giữ key model | `agent` | `agent` và job reviewer |
+| Nơi gọi được model | `agent` | `agent` và job reviewer |
 | Setup | Khó: App, environment, Tailscale, OmniRoute | Như MVP, cộng môi trường cách ly và model thứ hai |
 | Vận hành | Vừa | Vừa đến khó: thêm báo động giả, ngưỡng mutation, CI lâu hơn |
 | Token | Chưa có số liệu; đo ở TASK-012 | Chưa có số liệu; reviewer làm tăng, `run_checks` có thể giảm vòng hai |

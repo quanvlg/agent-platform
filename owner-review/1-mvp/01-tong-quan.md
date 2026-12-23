@@ -29,7 +29,7 @@ flowchart LR
 
 | Vùng | Có | Không có |
 |---|---|---|
-| `agent` | Key model, đường tới OmniRoute | Quyền ghi GitHub; không chạy code vừa viết |
+| `agent` | Khoá Tailscale, đường tới OmniRoute | Quyền ghi GitHub; không chạy code vừa viết |
 | `verify` | Repo và patch, chạy test | Secret, tailnet, quyền ghi |
 | `publish` | Quyền mở PR | Không chạy code của AI; patch chỉ là dữ liệu |
 

@@ -65,7 +65,7 @@ Owner duyệt ngày 22/12/2026: thêm đợt thử tay (TASK-014) trước M2.5 
 | 1 | Áp ruleset cho `agent-platform` (README "Cài đặt" GĐ1 bước 2) | TASK-002 |
 | 2 | Xác nhận điều khoản gói thuê bao, chọn ba issue thử | TASK-014 |
 | 3 | Tạo GitHub App, hai environment, Tailscale OAuth và URL kiểm tra OmniRoute (README GĐ1 bước 5, GĐ2) | TASK-003 |
-| 4 | Chọn model, cấp key OmniRoute cho CI | TASK-009 |
+| 4 | Chọn model, tắt yêu cầu API key của OmniRoute (ADR-010) | TASK-009 |
 | 5 | Duyệt kế hoạch của từng task High trước khi sửa code | TASK-003, TASK-007 đến TASK-011 |
 
 **Quy tắc chọn việc:** giao theo gói (`W002-1`…) trong file task. Task phải `Ready` và mọi tiền nhiệm Done; gói phải có đủ gói cần trước. Ngoại lệ duy nhất: W011-1 làm được ngay khi TASK-009 Done. Các gói chạy song song khi không sửa trùng file. Repo thử mỗi lúc chỉ một người dùng. TASK-002 đang Ready. Bảng đợt song song: [ROADMAP](ROADMAP.md#chia-việc-cho-nhiều-worker).

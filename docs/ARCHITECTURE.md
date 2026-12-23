@@ -80,7 +80,7 @@ sequenceDiagram
 
 - Language/framework: bash (chạy được từ 3.2), `gh`, `jq`; YAML của GitHub Actions.
 - Runtime/OS/container: `ubuntu-24.04` (GitHub-hosted).
-- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `OMNIROUTE_CI_KEY`, `OMNIROUTE_HEALTH_URL` và `OMNIROUTE_BASE_URL`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
+- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `OMNIROUTE_HEALTH_URL` và `OMNIROUTE_BASE_URL`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
 - Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot chỉ sửa SHA ở `uses`, phải sửa tay `platform_ref` cho khớp).
 - Observability: log của Actions, comment trên issue, sổ cái.
 
@@ -94,7 +94,7 @@ sequenceDiagram
 
 - Migration approach: không có dữ liệu cần migrate.
 - Backup requirements: không có.
-- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI.
+- Rollback procedure: khôi phục đồng thời SHA ở `uses` và `platform_ref` trong từng workflow bị ảnh hưởng của repo sản phẩm. Kiểm tra lại gate trên PR thử. Dừng khẩn cấp: đặt `AI_ENABLED=false`, thu hồi private key của App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối.
 - Approval owner: Owner.
 
 ## Architecture decisions
@@ -110,6 +110,7 @@ sequenceDiagram
 | ADR-007 | Giảm số phiên model: Boss viết SPEC và test trong một phiên, script duyệt test, spec critic mặc định tắt | Critic cho mọi SPEC; Owner đọc mọi mã test | Việc script kiểm được thì không gọi model. Đổi lại: SPEC mơ hồ chỉ còn Owner phát hiện, nên Owner phải đọc kỹ bảng AC | 2026-12-22, Owner, gồm việc tắt critic |
 | ADR-008 | Đọc báo cáo JUnit bằng một script Python 3, chỉ dùng thư viện chuẩn (ngoại lệ của ADR-001) | Bash đọc XML; thêm công cụ XML; báo cáo JSON riêng cho từng công cụ | Vitest và pytest cùng xuất JUnit nên một bộ đọc là đủ; đọc XML bằng Bash dễ sai | 2026-12-22, Supervisor chọn theo uỷ quyền của Owner |
 | ADR-009 | Janitor không nhả khoá khi run còn chạy, kể cả quá TTL; chỉ báo lỗi để Owner huỷ run | Nhả theo TTL (hiện tại); tự huỷ run | Nhả theo TTL có thể tạo hai run chồng nhau. Tự huỷ cần thêm quyền Actions ghi. Mọi job có timeout nên run luôn tự kết thúc | 2026-12-22, Supervisor chọn theo uỷ quyền của Owner |
+| ADR-010 | Trong tailnet cho phép hết: Tailscale dùng luật allow-all, gồm cả `tag:ci`; OmniRoute không dùng API key. Hai địa chỉ OmniRoute vẫn là secret | ACL chỉ cho `tag:ci` tới cổng OmniRoute, và key OmniRoute riêng cho CI (thiết kế trước) | Cài đặt đơn giản hơn: 6 secret, không phải viết ACL chi tiết. Rủi ro đã chấp nhận: OAuth client Tailscale là lớp chặn duy nhất, ai có nó thì vào được mọi máy trong tailnet và dùng được lượt model; job `agent` cũng tới được mọi máy đó; mọi máy trong tailnet gọi được model, không biết ai gọi và không thu hồi riêng CI được. Không đổi: `verify` không có secret và không vào tailnet, model không có shell, environment chỉ cho `main` | 2026-12-23, Owner (phiên giám sát chuyển lời) |
 
 Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có sẵn trong v2.1: CI chỉ chạy test còn phạm vi patch kiểm ở `publish`; kết quả CI đọc từ check bắt buộc; bước cài dependency và giới hạn thời gian mỗi job. Hai quyết định không còn áp dụng: spec dạng JSON (v2.1 dùng `spec/<id>.md` có `status:`) và `typescript` để kiểm kiểu (platform viết bằng Bash).
 

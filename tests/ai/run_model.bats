@@ -48,7 +48,7 @@ arg_after() { awk -v f="$1" 'p {print; exit} $0==f {p=1}' "$F/args"; }
 }
 
 @test "biến lạ không lọt vào; HOME là thư mục tạm và được xoá" {
-  GH_TOKEN=x OMNIROUTE_CI_KEY=y AWS_SECRET_ACCESS_KEY=z model
+  GH_TOKEN=x TS_OAUTH_SECRET=y AWS_SECRET_ACCESS_KEY=z model
   [ "$status" -eq 0 ]
   extra="$(cut -d= -f1 "$F/env" | grep -vxE 'PATH|HOME|ANTHROPIC_BASE_URL|ANTHROPIC_AUTH_TOKEN|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING' || true)"
   echo "lạ: $extra"

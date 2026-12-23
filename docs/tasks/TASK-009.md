@@ -208,3 +208,10 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Test đỏ trước khi sửa: 4 ở `workflow.bats`; 16 trên 19 ở `check_setup.bats`, phần lớn vì cảnh dựng chung đã đổi, hai ca mới là "thiếu secret địa chỉ" và "còn là biến repo hoặc secret cấp repo"
   - Cần biết: Actions bỏ trống output của job nếu output chứa chuỗi bị che, nên không đặt tên máy trùng chữ dùng trong output (vd `infra`, `true`)
   - Chưa kiểm: GitHub có che đúng không; bước Tailscale có in tên máy hay tên tailnet không (RUNBOOK 3.3, ca A4)
+- Bỏ key OmniRoute của CI (2026-12-23, nhánh `feat/TASK-009-no-omniroute-key`, phiên Claude Code, Opus; chờ review độc lập):
+  - Quyết định của Owner và rủi ro đã chấp nhận: ADR-010. Thay cho phần "tạo key riêng cho CI" ở W009-0 và số "7 secret" ở TASK-003: nay còn 6 secret
+  - Đã đổi: bỏ secret `OMNIROUTE_CI_KEY` ở `agent.yml`, caller mẫu và `check_setup.sh`; hai bước "Gọi model" gửi chuỗi cố định `khong-dung-key`. `run_model.sh` không đổi
+  - Dừng khẩn cấp: `AI_ENABLED=false`, thu hồi private key của App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối
+  - Test đỏ trước khi sửa: 2 ở `workflow.bats` (không còn tên secret cũ; hai phía đúng sáu tên), 15 ở `check_setup.bats` vì cảnh dựng chung đã bỏ key
+  - Còn lại: `tests/isolation/p1.sh`, `probe.yml`, `isolation.bats` và dòng "bảy secret" ở RUNBOOK 3.8 vẫn có tên cũ; sửa sau khi nhánh đang sửa các file đó vào `testing`
+  - Chưa kiểm: OmniRoute có nhận lời gọi không cần key không (RUNBOOK 3.2 bước 2, rồi 3.4)

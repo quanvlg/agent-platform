@@ -36,7 +36,7 @@ setup() {
   put repos_o_r_environments_ai-publish_secrets \
     '{"total_count":2,"secrets":[{"name":"APP_CLIENT_ID"},{"name":"APP_PRIVATE_KEY"}]}'
   put repos_o_r_environments_ai-agent_secrets \
-    '{"total_count":5,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"},
+    '{"total_count":4,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},
       {"name":"OMNIROUTE_HEALTH_URL"},{"name":"OMNIROUTE_BASE_URL"}]}'
   put repos_o_r_actions_secrets '{"total_count":0,"secrets":[]}'
   put repos_o_r_actions_variables '{"total_count":2,"variables":[
@@ -81,22 +81,15 @@ only_fail() {
 }
 
 @test "thiếu một secret" {
-  put repos_o_r_environments_ai-agent_secrets '{"total_count":2,"secrets":[{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"}]}'
+  put repos_o_r_environments_ai-agent_secrets '{"total_count":3,"secrets":[{"name":"TS_OAUTH_SECRET"},
+    {"name":"OMNIROUTE_HEALTH_URL"},{"name":"OMNIROUTE_BASE_URL"}]}'
   check
-  only_fail "secret environment:.*TS_OAUTH_CLIENT_ID"
-}
-
-@test "thiếu key OmniRoute của CI" {
-  put repos_o_r_environments_ai-agent_secrets \
-    '{"total_count":4,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},
-      {"name":"OMNIROUTE_HEALTH_URL"},{"name":"OMNIROUTE_BASE_URL"}]}'
-  check
-  only_fail "secret environment:.*ai-agent thiếu OMNIROUTE_CI_KEY"
+  only_fail "secret environment:.*ai-agent thiếu TS_OAUTH_CLIENT_ID;"
 }
 
 @test "thiếu secret địa chỉ OmniRoute" {
   put repos_o_r_environments_ai-agent_secrets \
-    '{"total_count":3,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"},{"name":"OMNIROUTE_CI_KEY"}]}'
+    '{"total_count":2,"secrets":[{"name":"TS_OAUTH_CLIENT_ID"},{"name":"TS_OAUTH_SECRET"}]}'
   check
   only_fail "secret environment:.*ai-agent thiếu OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL"
 }
@@ -113,6 +106,14 @@ only_fail() {
     put repos_o_r_actions_secrets '{"total_count":1,"secrets":[{"name":"'"$n"'"}]}'
     check
     only_fail "secret cấp repo:.*$n" || return 1
+  done
+}
+
+@test "mỗi secret trong sáu tên nằm ở cấp repo đều bị bắt" {
+  for n in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL; do
+    put repos_o_r_actions_secrets '{"total_count":1,"secrets":[{"name":"'"$n"'"}]}'
+    check
+    only_fail "secret cấp repo: phải xoá $n$" || return 1
   done
 }
 

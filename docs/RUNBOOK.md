@@ -183,7 +183,17 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 ### 3.2. Chuẩn bị
 
 1. **O:** đưa `testing` của `agent-platform` vào `main` (§1). Ghi lại SHA mới trên `main`, gọi là `P`.
-2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`.
+2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`. Sau đó kiểm OmniRoute nhận lời gọi không cần key, từ một máy khác trong tailnet (tốn vài token). Phải ra 200; ra 401 thì dừng và báo. Không kiểm bằng `/v1/models`, vì địa chỉ đó có thể trả 401 dù gọi model không cần key.
+
+   ```sh
+   read -rs BASE_URL   # dán giá trị của OMNIROUTE_BASE_URL
+   curl -s -o /dev/null -w '%{http_code}\n' "$BASE_URL/v1/messages" \
+     -H 'Authorization: Bearer khong-dung-key' -H 'anthropic-version: 2023-06-01' \
+     -H 'content-type: application/json' \
+     -d '{"model":"claude-sonnet-5-6","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}'
+   unset BASE_URL
+   ```
+
 3. **O:** tạo năm nhãn `ai:plan`, `ai:build`, `ai:running`, `ai:done`, `ai:failed` trên `R`.
 4. **S:** mở PR vào `R`, thêm `AGENTS.md` (prompt của Worker bảo đọc file này), `agent.yml` và `janitor.yml` từ `bootstrap/product/`, ghim `P`. Riêng `agent.yml` cố ý ghi `platform_ref` là một SHA khác của platform, để dùng cho ca A2. **O** merge.
 5. **S:** chạy `bash scripts/admin/check_setup.sh "$R"` từ gốc `agent-platform`. **Mọi dòng phải `PASS`; có `FAIL` thì dừng.** Script không kiểm giá trị secret và quyền của App.
@@ -239,7 +249,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 
 - Sửa issue sau khi gắn nhãn: đã thử ở C2.
 - Tài khoản không có quyền: `R` thuộc tài khoản cá nhân nên GitHub không có vai chỉ gắn được nhãn. O đăng nhập tài khoản phụ (không phải collaborator), mở `#A` và xác nhận không có chỗ gắn nhãn. Nhánh "gate bỏ qua" chỉ được Bats chứng minh.
-- **O tìm key và địa chỉ OmniRoute trong log và artifact** của C2, C3, T1, T2, và làm lại với các run ở 3.6. Dán key khi được hỏi, rồi chạy lại lệnh lần lượt với tên đầy đủ, tên ngắn, IP tailnet của máy OmniRoute và tên tailnet; lệnh không in giá trị và không lưu vào lịch sử shell. Mọi file phải cho số 0:
+- **O tìm `TS_OAUTH_SECRET` và địa chỉ OmniRoute trong log và artifact** của C2, C3, T1, T2, và làm lại với các run ở 3.6. Dán `TS_OAUTH_SECRET` khi được hỏi, rồi chạy lại lệnh lần lượt với tên đầy đủ, tên ngắn, IP tailnet của máy OmniRoute và tên tailnet; lệnh không in giá trị và không lưu vào lịch sử shell. Mọi file phải cho số 0:
 
   ```sh
   d="$(mktemp -d)"; read -rs KEY
@@ -250,7 +260,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
   grep -rcaF -f <(printf '%s\n' "$KEY") "$d"; unset KEY
   ```
 
-  Có số khác 0: đặt `AI_ENABLED=false`, thu hồi key (hoặc xoá log nếu là địa chỉ), báo. Cách này không thấy key đã bị mã hoá (vd base64). Artifact chỉ giữ 3 ngày.
+  Có số khác 0: đặt `AI_ENABLED=false`, xoá log, báo; nếu là `TS_OAUTH_SECRET` thì dừng khẩn cấp theo [SECURITY](SECURITY.md#secrets). Cách này không thấy giá trị đã bị mã hoá (vd base64). Artifact chỉ giữ 3 ngày.
 - **3–5 SPEC thật:** `#B` là một. O gắn `ai:plan` lần lượt cho `#C`, `#D`, rồi duyệt hoặc trả lại từng PR và ghi lý do (TASK-009 AC1). Merge PR SPEC của `#B`; **để PR SPEC của `#C` mở** cho ca D6.
 
 ### 3.6. Đường build (gọi model)
@@ -407,4 +417,4 @@ Không thử lại.
 3. **O:** đóng PR thử không dùng (gồm PR của `#K1`, **không merge**), đóng `#A`, `#T1`, `#T2`, `#K1` đến `#K4`. Xoá nhánh `probe/hanh-vi` và nhánh `ai/*` của các PR đã đóng.
 4. **S:** mở PR xoá `thu-symlink`, `spec/<K>.md` và `tests/acceptance/<K>/` của bốn issue K. **O** merge. Không xoá thì CI của mọi PR sau vẫn chạy bốn test này.
 5. Giữ nguyên nhánh `ledger`, không xoá dòng thử. Ghi `run_id` của các ca thử vào Báo cáo để loại khi tính số liệu.
-6. Tạo key OmniRoute mới cho CI nếu có bất kỳ nghi ngờ nào.
+6. Nếu có bất kỳ nghi ngờ nào: xoá OAuth client Tailscale, gỡ node `tag:ci` đang kết nối, rồi tạo OAuth client mới.

@@ -9,7 +9,7 @@
 Các phần dưới là yêu cầu triển khai. Mọi thay đổi rủi ro cao vẫn cần SPEC, kế hoạch test, Owner duyệt và review độc lập theo [QUALITY_GATES](../QUALITY_GATES.md).
 
 **Về an toàn:** công việc chia vào ba vùng tin cậy, mỗi vùng là một máy ảo riêng.
-- `agent` giữ key model và không bao giờ chạy code của agent.
+- `agent` vào tailnet, gọi model và không bao giờ chạy code của agent.
 - `verify` chạy code của agent trên máy sạch, không có secret.
 - `publish` có quyền ghi lên GitHub và chỉ chạy code lấy từ `main`.
 
@@ -24,7 +24,7 @@ Orca và LangGraph được để sau, kèm tín hiệu đo được cho biết 
 | 1 | GitHub là nguồn sự thật duy nhất; repo public, gói Free | Runner, ruleset, CodeQL, secret scanning, Dependabot đều miễn phí. Chỉ dùng repo bạn chấp nhận công khai toàn bộ, kể cả log và artifact |
 | 2 | MVP dùng `agent.yml`, `ci.yml` và `janitor.yml`. M6 mới xét `review.yml` | Ít thành phần thì ít chỗ hỏng; `janitor` chỉ dọn khoá quá hạn |
 | 3 | Giao việc bằng nhãn `ai:plan` hoặc `ai:build`. Mỗi lúc một task. Khoá là việc tạo ref `refs/locks/ai`, có TTL và được dọn tự động | Tạo ref trùng bị từ chối nên khoá là nguyên tử. Không dùng `concurrency:` làm khoá vì nó âm thầm huỷ run đang chờ |
-| 4 | Model được gọi qua OmniRoute. Chỉ job `agent` và `review` vào tailnet, bằng node ephemeral có gắn tag. ACL chỉ cho phép tới `omniroute:port`. Key cho CI là key riêng, thu hồi được ngay | Thu hồi tập trung, giới hạn thiệt hại khi lộ key, dễ dùng model khác hãng |
+| 4 | Model được gọi qua OmniRoute. Chỉ job `agent` và `review` vào tailnet, bằng node ephemeral có gắn tag. Trong tailnet cho phép hết, OmniRoute không dùng API key (ADR-010) | Cài đặt đơn giản, dễ dùng model khác hãng |
 | 5 | Ba vùng tin cậy: `agent` / `verify` / `publish`, mỗi vùng một máy ảo | Code của agent không bao giờ chạy trên máy có key hoặc có quyền ghi |
 | 6 | Claude không có shell. Cấu hình Claude lấy từ `main` và nằm ngoài workspace. Không đọc `.claude/`, `.mcp.json` hay hook của project | Hook trong workspace chính là một đường lấy shell |
 | 7 | Runner `ubuntu-24.04` cố định; composite action `setup` dùng chung; file `.tool-versions` | Agent, verify và CI chạy cùng môi trường |
@@ -72,7 +72,7 @@ Mỗi thay đổi phải phục vụ AC hoặc test hồi quy cụ thể. Review
 
 | Job | Có gì | Không có gì | Chạy code của agent? |
 | --- | --- | --- | --- |
-| `agent` | Key OmniRoute, tailnet, repo checkout với `persist-credentials: false` | Token ghi GitHub, shell cho Claude | Không |
+| `agent` | OAuth client Tailscale, địa chỉ OmniRoute, tailnet, repo checkout với `persist-credentials: false` | Token ghi GitHub, shell cho Claude | Không |
 | `verify` | Repo + patch, deps cài từ lockfile | Secret, tailnet, quyền ghi (`contents: read`) | Có, gồm cả test của Boss |
 | `publish` | App token | Code của agent dưới dạng thực thi | Không; patch chỉ là dữ liệu |
 
@@ -101,8 +101,8 @@ Chỉ xét ở M5. Nếu được duyệt, tool không nhận lệnh tuỳ ý v�
 
 ### Tailnet
 - Dùng Tailscale OAuth client để tạo node ephemeral gắn `tag:ci`.
-- ACL chỉ cho `tag:ci` tới đúng `omniroute:port`.
-- Key OmniRoute cho CI là key riêng và thu hồi được ngay.
+- Luật tailnet cho phép hết, gồm cả `tag:ci` (ADR-010). OAuth client là lớp chặn duy nhất.
+- OmniRoute không dùng API key, nên cổng của nó không được mở ra internet.
 
 ## Khoá và vòng đời task
 

@@ -149,10 +149,12 @@ got() {
   done
 }
 
-@test "key model chỉ có ở bước Gọi model; các job khác không thấy" {
-  [ "$(grep -cF 'secrets.OMNIROUTE_CI_KEY' "$WF")" -eq 2 ]
+@test "gọi model không dùng key OmniRoute (ADR-010): chuỗi cố định, chỉ ở bước Gọi model" {
+  caller="$BATS_TEST_DIRNAME/../../bootstrap/product/.github/workflows/agent.yml"
+  [ "$(cat "$WF" "$caller" | grep -cF OMNIROUTE_CI_KEY)" = 0 ]
+  [ "$(grep -cF 'ANTHROPIC_AUTH_TOKEN' "$WF")" -eq 2 ]
   for j in agent_1 agent_2; do
-    step "$j" 'Gọi model' | grep -qxF '          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}'
+    step "$j" 'Gọi model' | grep -qxF '          ANTHROPIC_AUTH_TOKEN: khong-dung-key'
     step "$j" 'Gọi model' | grep -qxF '          AI_ENABLED: ${{ vars.AI_ENABLED }}'
   done
 }
@@ -925,6 +927,14 @@ SH
 }
 
 # --- Địa chỉ OmniRoute không ra log công khai (TASK-009) ---
+
+@test "secret khai ở agent.yml và secret caller truyền là đúng sáu tên" {
+  want="$(printf '%s\n' APP_CLIENT_ID APP_PRIVATE_KEY OMNIROUTE_BASE_URL OMNIROUTE_HEALTH_URL TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET)"
+  for f in "$WF" "$BATS_TEST_DIRNAME/../../bootstrap/product/.github/workflows/agent.yml"; do
+    got="$(awk '/^    secrets:$/ {on=1; next} on && /^ {0,4}[^ #]/ {on=0} on && /^      [A-Z_]+:/ {sub(/:.*/, ""); print $1}' "$f" | LC_ALL=C sort)"
+    [ "$got" = "$want" ] || { echo "$f: $got"; return 1; }
+  done
+}
 
 @test "địa chỉ OmniRoute là secret của job agent, không qua input hay biến repo" {
   caller="$BATS_TEST_DIRNAME/../../bootstrap/product/.github/workflows/agent.yml"

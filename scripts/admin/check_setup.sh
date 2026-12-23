@@ -85,7 +85,7 @@ bad=""
 for env in $envs; do
   case "$env" in
     ai-publish) want="APP_CLIENT_ID APP_PRIVATE_KEY" ;;
-    ai-agent) want="TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY $addresses" ;;
+    ai-agent) want="TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET $addresses" ;;
   esac
   if query "environments/$env/secrets?per_page=100" "$(items secrets) | .[].name"; then
     # shellcheck disable=SC2086
@@ -100,7 +100,7 @@ if [[ -z "$bad" ]]; then pass "secret environment"; else fail "secret environmen
 # 4: secret không được nằm ở cấp repo
 if query "actions/secrets?per_page=100" "$(items secrets) | .[].name"; then
   found=""
-  for name in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY $addresses; do
+  for name in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET $addresses; do
     if grep -qxF "$name" <<<"$result"; then found="$found $name"; fi
   done
   if [[ -z "$found" ]]; then pass "secret cấp repo"; else fail "secret cấp repo" "phải xoá${found}"; fi

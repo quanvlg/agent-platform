@@ -31,7 +31,7 @@ flowchart LR
 
 ## Điểm khó nhất
 
-Worker chạy trong vùng `agent`, nơi có key model. `run_checks` cần chạy code vừa viết, nên phải chuyển sang nơi khác rồi trả kết quả về giữa phiên. Thiết kế hiện chỉ nêu yêu cầu cách ly, **chưa chọn cách làm**. Đây là lý do nên làm phần này sau cùng.
+Worker chạy trong vùng `agent`, nơi vào được tailnet. `run_checks` cần chạy code vừa viết, nên phải chuyển sang nơi khác rồi trả kết quả về giữa phiên. Thiết kế hiện chỉ nêu yêu cầu cách ly, **chưa chọn cách làm**. Đây là lý do nên làm phần này sau cùng.
 
 ## Vẫn nằm ngoài Full
 

@@ -5,7 +5,7 @@
 # Các bước của hai vòng là bản chép; workflow.bats bắt hai bản phải giống nhau.
 #
 # Ba vùng tin cậy (docs/DESIGN_v2.md):
-#   agent   environment ai-agent: tailnet + key model; không có token ghi GitHub.
+#   agent   environment ai-agent: tailnet, gọi model; không có token ghi GitHub.
 #   verify  không environment, không secret, không mạng nội bộ.
 #   publish environment ai-publish: App token; không chạy code của agent.
 # gate/finalize dùng App token để lấy/nhả khoá và đổi nhãn; không chạy code của agent.
@@ -35,8 +35,6 @@ on:
       TS_OAUTH_CLIENT_ID:
         required: true
       TS_OAUTH_SECRET:
-        required: true
-      OMNIROUTE_CI_KEY:
         required: true
       # Địa chỉ trong tailnet. Là secret để GitHub che trong log công khai.
       OMNIROUTE_HEALTH_URL:
@@ -249,7 +247,7 @@ jobs:
           mv repo/.git "$RUNNER_TEMP/base.git"
           echo "base_sha=$base_sha" >>"$GITHUB_OUTPUT"
 
-      # Bước duy nhất thấy key model.
+      # Bước duy nhất gọi model.
       - name: Gọi model
         id: agent
         env:
@@ -257,7 +255,8 @@ jobs:
           ROUND: "1"
           AI_ENABLED: ${{ vars.AI_ENABLED }}
           ANTHROPIC_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
-          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}
+          # Không phải secret: Claude Code cần một giá trị, OmniRoute không kiểm (ADR-010).
+          ANTHROPIC_AUTH_TOKEN: khong-dung-key
         run: |
           rc=0 reason="" role=worker
           if [[ "$MODE" == plan ]]; then role=boss; fi
@@ -607,7 +606,7 @@ jobs:
           mv repo/.git "$RUNNER_TEMP/base.git"
           echo "base_sha=$BASE_SHA" >>"$GITHUB_OUTPUT"
 
-      # Bước duy nhất thấy key model.
+      # Bước duy nhất gọi model.
       - name: Gọi model
         id: agent
         env:
@@ -615,7 +614,8 @@ jobs:
           ROUND: "2"
           AI_ENABLED: ${{ vars.AI_ENABLED }}
           ANTHROPIC_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
-          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OMNIROUTE_CI_KEY }}
+          # Không phải secret: Claude Code cần một giá trị, OmniRoute không kiểm (ADR-010).
+          ANTHROPIC_AUTH_TOKEN: khong-dung-key
         run: |
           rc=0 reason="" role=worker
           if [[ "$MODE" == plan ]]; then role=boss; fi

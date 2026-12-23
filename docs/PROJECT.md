@@ -18,7 +18,7 @@ GĐ1 có CI và mẫu ruleset. GĐ2 có cơ chế khoá, dọn khoá và ghi s�
 
 1. Owner giao task bằng nhãn `ai:plan` / `ai:build` trên issue; mỗi lúc chỉ một task chạy.
 2. Mọi PR của AI đi qua: SPEC do Owner duyệt, test chấp nhận viết trước và bị khoá, CI bắt buộc (`ci-gate`), và Owner merge.
-3. Code của agent không bao giờ chạy trên máy có key model hoặc có quyền ghi GitHub.
+3. Code của agent không bao giờ chạy trên máy vào được tailnet hoặc có quyền ghi GitHub.
 4. Mỗi run có một dòng trong sổ cái, đủ để tính các chỉ số ở trên.
 
 ## Scope

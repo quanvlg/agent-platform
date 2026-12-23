@@ -22,7 +22,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 ## Scope and classification
 
 - Data types: mã nguồn, issue, log CI, sổ cái chi phí. Tất cả đều công khai vì repo public. Không xử lý dữ liệu cá nhân.
-- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao); địa chỉ OmniRoute trong tailnet (`OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL`, không phải key nhưng không để lộ ra log công khai).
+- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được mọi máy trong tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao); địa chỉ OmniRoute trong tailnet (`OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL`, không phải key nhưng không để lộ ra log công khai).
 - Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận ở W014-1, trước đợt thử tay. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
 
 ## Threat register
@@ -30,6 +30,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 | Threat | Asset/impact | Likelihood | Control | Owner |
 |---|---|---|---|---|
 | Credential leakage | App key, Tailscale OAuth, key model | Trung bình (repo public, log công khai) | Secret chỉ nằm trong environment; `verify` không có environment; `persist-credentials: false`; token App thu quyền theo job (`permission-*`); key model là key riêng, thu hồi được ngay | Owner |
+| Lộ OAuth client Tailscale, hoặc máy trong tailnet (gồm runner của job `agent`) bị chiếm | Mọi máy trong tailnet | Thấp | Owner chấp nhận (ADR-010): luật allow-all nên không chặn được máy này tới máy khác. Còn lại: `TS_OAUTH_*` chỉ nằm trong environment `ai-agent`, chỉ cho nhánh `main`; model không có shell; `verify` không vào tailnet; gọi model vẫn cần key OmniRoute | Owner |
 | Unauthorized access | Kích hoạt AI, tốn chi phí | Cao (ai cũng mở issue được) | Kiểm quyền write của người gắn nhãn qua API; chỉ nhận issue do OWNER viết; `AI_ENABLED` | Owner |
 | Data exposure | Transcript, prompt | Trung bình | Không upload transcript đầy đủ; artifact giữ 3 ngày | Owner |
 | Malicious input (prompt injection, template injection) | Workflow, quyền ghi | Cao | Không nội suy `github.event.*` vào `run:` (zizmor kiểm); hash body issue lúc gắn nhãn; agent không đọc comment; allowlist đường dẫn ở `publish` (GĐ3+) | Owner |
@@ -43,7 +44,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 - Không hardcode hoặc commit secrets.
 - Không đưa secrets vào log, prompt, Issue, PR hoặc tài liệu.
 - Cấp quyền tối thiểu; tách credential theo môi trường khi cần.
-- Rotation/revocation: **dừng khẩn cấp** gồm ba bước: đặt biến repo `AI_ENABLED=false`, thu hồi private key của App, xoá key OmniRoute của CI. Xoay key định kỳ: [TBD - Owner chốt chu kỳ].
+- Rotation/revocation: khi có sự cố, làm theo [Dừng khẩn cấp](#dừng-khẩn-cấp). Xoay key định kỳ: [TBD - Owner chốt chu kỳ].
 
 | Secret | Nơi lưu | Job dùng |
 |---|---|---|
@@ -52,11 +53,23 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 | `OMNIROUTE_CI_KEY` (từ GĐ3) | environment `ai-agent` | agent |
 | `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` | environment `ai-agent` | agent |
 
+### Dừng khẩn cấp
+
+Owner làm đủ các bước, theo thứ tự:
+
+1. Đặt biến repo `AI_ENABLED=false`. Bước này chỉ chặn việc mới.
+2. Huỷ mọi run `agent` đang chạy trong tab Actions.
+3. Thu hồi private key của GitHub App.
+4. Xoá key OmniRoute của CI trong OmniRoute.
+5. Xoá OAuth client của CI trong Tailscale.
+6. Ở trang Keys của Tailscale, thu hồi mọi auth key lạ. Ai có OAuth client thì có thể đã tạo auth key riêng, và key đó sống tới 90 ngày.
+7. Ở trang Machines của Tailscale, gỡ mọi node `tag:ci` và mọi máy lạ, kể cả máy không mang `tag:ci`. Luôn gỡ node; không dựa vào việc xoá OAuth client để ngắt chúng.
+
 ## Access control
 
 - Authentication method: GitHub App installation token (ngắn hạn, thu hồi khi job kết thúc); OIDC của Actions để đối chiếu SHA platform; Tailscale OAuth tạo node ephemeral.
 - Roles/permissions: GitHub App có Contents RW, Pull requests RW, Issues RW, **Actions R** (janitor đọc trạng thái run), Metadata R; **không** có Workflows. Mỗi job xin token với quyền hẹp hơn quyền của App.
-- Service/agent permissions: ACL của tailnet chỉ cho `tag:ci` tới đúng `omniroute:port`. Claude không có shell và không đọc cấu hình trong workspace (GĐ3+, `DESIGN_v2.md` "Chạy Claude an toàn").
+- Service/agent permissions: luật của tailnet cho phép hết, gồm cả `tag:ci` (ADR-010); gọi model vẫn cần key OmniRoute riêng của CI. Claude không có shell và không đọc cấu hình trong workspace (GĐ3+, `DESIGN_v2.md` "Chạy Claude an toàn").
 - Human Owner duyệt production, thao tác phá hủy, thay đổi quyền, migration nhạy cảm, mọi SPEC và merge mọi PR của repo sản phẩm.
 - Riêng PR của `agent-platform` áp dụng [AGENTS §5](../AGENTS.md). Worker được merge PR của mình vào `testing` khi đủ điều kiện. Để vào `main`, lưu bằng chứng Owner hoặc Boss Control được ủy quyền duyệt và giao agent cho đúng đợt trước khi mở PR. Không dùng phê duyệt này thay cho §0 hoặc các gate High risk.
 

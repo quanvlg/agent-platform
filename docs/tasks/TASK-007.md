@@ -52,7 +52,7 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 | W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Xong · #21 (main). Thử trên GitHub ở W007-5 |
 | W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs" |
 | W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Xong · #32, #33 (main). Thử trên GitHub ở W007-5 |
-| W007-7 | Sửa các lỗi do bug hunt tìm ra | Vừa | W007-6 | Chờ review |
+| W007-7 | Sửa các lỗi do bug hunt tìm ra | Vừa | W007-6 | Đã merge (#49, testing), thiếu review độc lập |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
@@ -200,3 +200,17 @@ Hành vi cần có:
     - Gate bị giết trước khi gỡ nhãn kích hoạt mà `finalize` vẫn chạy: nhãn kích hoạt nằm lại cạnh `ai:failed` (có test). Gỡ rồi gắn lại nhãn để chạy lại.
     - Gỡ `ai:done` cũ bị lỗi API và `finalize` cũng không chạy: issue còn `ai:done` của lần trước.
   - Chưa chạy: Linux, Bash 5, GitHub thật (W007-5).
+
+### Đối chiếu AC (2026-12-23, chờ Supervisor quyết định)
+
+Đọc từng test tại `testing` (`df91ab1`). Người lập bảng đã viết W007-1, W007-2, W007-3, nên bảng này không thay cho review độc lập. Mã ca A và C nằm ở [RUNBOOK 3.3 và 3.4](../RUNBOOK.md#33-cài-đặt-đúng-chưa-không-gọi-model).
+
+| AC | Phần | Bằng chứng | Kết luận |
+|---|---|---|---|
+| AC1 | Run quá hạn còn chạy: giữ khoá, báo lỗi rõ | `janitor.bats:52`, `:97` | Đạt trong Bats; không có ca GitHub cho phần quá hạn |
+| AC1 | Run đã dừng: nhả khoá, `ai:failed` | `janitor.bats:18`, `:31`, `:136`; lỗi API thì giữ khoá: `:107` | Đạt trong Bats; chờ ca A8, A9 |
+| AC2 | Chạy lại thì dùng lại PR | `pr.bats:41`, `:49`, `:102`, `:200` | Đạt trong Bats; chờ ca C3 |
+| AC3 | Một nhãn trạng thái | `gate.bats:109`, `finalize.bats:97`, `janitor.bats:168` | Đạt trong Bats, trừ giới hạn đã ghi: gate bị giết sớm thì nhãn kích hoạt nằm cạnh `ai:failed` (`gate.bats:227`). Chờ ca A7 |
+| AC3 | TTL đủ hai vòng | `ttl.bats:14` | Đạt trong Bats |
+| AC4 | Review độc lập | Lần 1 xong, sửa ở #32, #33 | Chưa đủ: W007-7 (#49) thiếu review độc lập |
+| AC4 | Bug hunt | Bug hunt thủ công, ghi ở trên | Đã làm |

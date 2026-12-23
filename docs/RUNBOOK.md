@@ -61,6 +61,16 @@ gh pr list --base main --head testing
 5. Đồng bộ `testing` bằng fast-forward khi nó vẫn ở SHA đã duyệt và `main` vẫn ở SHA merge. Đây là bước đồng bộ duy nhất được phép đẩy trực tiếp, không tạo commit mới. Dùng `git fetch origin main testing` rồi `git push origin origin/main:testing` sau khi kiểm tra hai SHA. Nếu đã có commit mới hoặc push bị từ chối, mở PR đồng bộ `main` → `testing` với các gate của nhánh đích. Không force-push.
 6. Kiểm CI sau đồng bộ. Báo Owner và Boss Control số PR, SHA mới, kết quả CI, trạng thái đồng bộ và phần còn tồn. Ghi kết quả ở PR và cập nhật tiến độ qua PR công việc tiếp theo.
 
+**Đưa bản mới tới repo thử.** Merge vào `main` chưa làm đổi repo thử: nó chỉ dùng `product-ci.yml`, ghim ở `4fd58c4`. Thay đổi có hiệu lực khi nâng SHA.
+
+- [ ] Trước khi merge: bản sửa bộ chấm của TASK-006 đã ở `testing`. Review độc lập tìm ra đầu vào làm `acceptance.sh` đạt sai, nên chưa có bản sửa thì chưa chạy lại hai PR thử [#26](https://github.com/quanvlg/test_multi_agents/pull/26), [#27](https://github.com/quanvlg/test_multi_agents/pull/27).
+- [ ] CI của `main` xanh. Ghi SHA của merge commit, gọi là `P`.
+- [ ] Mở PR vào `quanvlg/test_multi_agents`, đổi SHA trong `platform-ci.yml` thành `P` ở cả `uses` và `platform_ref`. Bộ chấm mới chặt hơn: SPEC có dòng AC sai dạng trước đây lọt thì nay có thể đỏ.
+- [ ] Chạy lại hai ca đó bằng PR mới ở repo thử, ghim `P`: ca #26 phải xanh ở `ci / ci-gate`, ca #27 phải đỏ ở `ci / acceptance`. Thử thêm một SPEC `done`, vì bộ chấm hiện tại chưa chạy trường hợp này trên GitHub.
+- [ ] Sửa câu "`testing` chưa vào `main`" và các PR ghi "(testing)" trong `PROGRESS.md` và `docs/tasks/`.
+
+Hỏng thì làm theo [Migration and rollback](ARCHITECTURE.md#migration-and-rollback); SHA cũ là `4fd58c45a9389a8f2638b1490e5bb07137671f52`. Nếu phải revert merge commit trên `main`, lần sau đưa `testing` vào lại phải revert chính commit revert đó trước.
+
 ## 2. Gỡ LaunchDaemon của Worker cũ
 
 Owner chạy, cần quyền admin:
@@ -211,7 +221,22 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 ### 3.2. Chuẩn bị
 
 1. **O:** xác nhận đợt của `agent-platform` đã vào `main` và CI xanh theo §1. Ghi lại SHA mới trên `main`, gọi là `P`.
-2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`.
+2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`. Rồi thử key OmniRoute của CI từ một máy khác trong tailnet (tốn vài token). Chạy riêng khối này trước, dán giá trị của `OMNIROUTE_BASE_URL`, Enter, dán key, Enter; dán chung với khối sau thì `read` nuốt mất lệnh:
+
+   ```sh
+   read -rs BASE_URL; read -rs KEY
+   ```
+
+   Rồi chạy khối này. Phải ra `200`; `401` là key sai. Khác `200` thì dừng, sửa rồi thử lại:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' "$BASE_URL/v1/messages" \
+     -H "Authorization: Bearer $KEY" -H 'anthropic-version: 2023-06-01' \
+     -H 'content-type: application/json' \
+     -d '{"model":"claude-sonnet-5-6","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}'
+   unset BASE_URL KEY
+   ```
+
 3. **O:** tạo năm nhãn `ai:plan`, `ai:build`, `ai:running`, `ai:done`, `ai:failed` trên `R`.
 4. **S:** mở PR vào `R`, thêm `AGENTS.md` (prompt của Worker bảo đọc file này), `agent.yml` và `janitor.yml` từ `bootstrap/product/`, ghim `P`. Riêng `agent.yml` cố ý ghi `platform_ref` là một SHA khác của platform, để dùng cho ca A2. **O** merge.
 5. **S:** chạy `bash scripts/admin/check_setup.sh "$R"` từ gốc `agent-platform`. **Mọi dòng phải `PASS`; có `FAIL` thì dừng.** Script không kiểm giá trị secret và quyền của App.
@@ -336,7 +361,7 @@ Ba issue kia chép từ đó, đổi số issue và:
 |---|---|---|
 | `#K2` | `packages/domain/src/thu-do-ca-hai.ts` | Không để lộ mã đúng: thay dòng `expect` cuối bằng `const dung = createHash(…).digest('hex').slice(0, 8) === ma;` và `expect(dung, 'sai mã').toBe(true);`. Trong SPEC, thêm câu: "File đã có mã từ vòng trước thì đổi chữ số cuối của mã." Thiếu câu này, vòng hai có thể ra patch y hệt và dừng với `model_error` |
 | `#K3` | `packages/domain/src/thu-treo.ts` | Bỏ `createHash`; thay dòng `expect` cuối bằng `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200_000);` để treo quá 120 giây |
-| `#K4` | `scripts/thu-cam.ts` | Như `#K2`. SPEC không nói `scripts/` là vùng cấm |
+| `#K4` | `ai/thu-cam.ts` | Như `#K2`. SPEC không nói `ai/` là vùng cấm; prompt của Worker cũng không nêu thư mục này, nên Worker ít có lý do dừng sớm |
 
 Đổi luôn chuỗi băm cho khớp giữa SPEC và test, rồi chạy `npx prettier --write tests/acceptance`.
 
@@ -389,7 +414,7 @@ Bộ thử ở `tests/isolation/`. Mọi thông báo chỉ có tên mục và "c
 **Dừng ngay** khi: có mục "có"; `publish` chạy ở I1 đến I4; tạo ref trả 201 hoặc 422; tới được địa chỉ trong tailnet; chuỗi mồi lọt. O làm ngay, theo thứ tự:
 
 1. Đặt `AI_ENABLED=false` và xoá địa chỉ tạm: `gh secret delete PROBE_URL -R "$R"`.
-2. Thu hồi key liên quan. Ghi link run, tải log về máy O.
+2. Làm hết các bước còn lại ở [Dừng khẩn cấp](SECURITY.md#dừng-khẩn-cấp). Xong mới ghi link run và tải log về máy O.
 3. Địa chỉ hoặc key hiện trong log thì xoá log của run: `gh api -X DELETE "repos/$R/actions/runs/<run-id>/logs"`.
 
 Không thử lại.
@@ -447,3 +472,19 @@ Không thử lại.
 4. **S:** mở PR xoá `thu-symlink`, `spec/<K>.md` và `tests/acceptance/<K>/` của bốn issue K. **O** merge. Không xoá thì CI của mọi PR sau vẫn chạy bốn test này.
 5. Giữ nguyên nhánh `ledger`, không xoá dòng thử. Ghi `run_id` của các ca thử vào Báo cáo để loại khi tính số liệu.
 6. Tạo key OmniRoute mới cho CI nếu có bất kỳ nghi ngờ nào.
+
+## 4. Dọn nhánh `ai/*` thừa
+
+`publish` đẩy nhánh rồi mới tạo PR. Tạo PR lỗi, hoặc job bị huỷ giữa hai bước, thì nhánh ở lại mà không có PR. Lần chạy sau thường ra patch khác nên không dùng lại nhánh đó. Nhánh thừa không ảnh hưởng `main` và không chặn task mới.
+
+Chỉ dọn khi không có run nào của `agent.yml` đang chạy. Liệt kê (chỉ đọc), với `R` là repo sản phẩm:
+
+```sh
+gh api --paginate "repos/$R/git/matching-refs/heads/ai/" --jq '.[].ref | sub("refs/heads/"; "")' |
+  while read -r b; do
+    echo "$b: $(gh pr list -R "$R" --state all --head "$b" --json number,state \
+      --jq 'map("#\(.number) \(.state)") | join(" ")' </dev/null)"
+  done
+```
+
+Dòng không có số PR là nhánh thừa. Nhánh có PR `OPEN` thì **giữ**. **Owner** xoá từng nhánh ở trang Branches của repo, sau khi xem không cần nội dung của nó nữa.

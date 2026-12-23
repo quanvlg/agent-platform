@@ -570,7 +570,9 @@ build_forbids() {
 @test "build: tên gần giống mục cấm vẫn được" {
   build_good; put src/ai/model.ts; put src/spec/parse.ts; mkpatch
   accepted
-  build_good; put src/scripts/run.ts; mkpatch
+  build_good; put src/scripts/run.ts; put packages/a/tools/x.ts; mkpatch
+  accepted
+  build_good; put tools.ts; put toolset/x.ts; mkpatch
   accepted
   build_good; put docs/package.json.md; put src/tsconfig.ts; mkpatch
   accepted
@@ -591,8 +593,8 @@ build_forbids() {
     CLAUDE.local.md AGENTS.override.md
 }
 
-@test "build cấm: scripts và ai ở gốc" {
-  build_forbids scripts/ai/x.sh scripts/db-migrate.ts ai/models.json
+@test "build cấm: scripts, tools và ai ở gốc" {
+  build_forbids scripts/ai/x.sh scripts/db-migrate.ts tools/lint.mjs tools/docs/build.ts ai/models.json
 }
 
 @test "build cấm: khai báo thư viện, lockfile, script cài đặt" {
@@ -613,7 +615,7 @@ build_forbids() {
 }
 
 @test "build: hoa thường khác vẫn bị cấm" {
-  for f in .GitHub/workflows/x.yml Spec/9.md TESTS/Acceptance/4/test_b.py Package.JSON src/claude.MD AI/x VITEST.config.ts; do
+  for f in .GitHub/workflows/x.yml Spec/9.md TESTS/Acceptance/4/test_b.py Package.JSON src/claude.MD AI/x Tools/x.mjs VITEST.config.ts; do
     build_good
     index_patch 100644 "$(git -C "$W" hash-object -w "$W/src/app.ts")" "$f"
     rejected "chế độ build cấm sửa: $f"
@@ -635,6 +637,13 @@ build_forbids() {
   rejected 'cấm sửa: spec/4.md'
   build_good; git -C "$W" mv src/app.ts conftest.py; mkpatch
   rejected 'cấm sửa: conftest.py'
+  build_good; mkdir "$W/tools"; git -C "$W" mv src/app.ts tools/app.ts; mkpatch
+  grep -q '^rename to tools/app.ts' "$P"
+  rejected 'cấm sửa: tools/app.ts'
+  mkdir "$R/tools"; seq 1 9 > "$R/tools/lint.mjs"; commit_base
+  build_good; git -C "$W" mv tools/lint.mjs src/lint.mjs; mkpatch
+  grep -q '^rename from tools/lint.mjs' "$P"
+  rejected 'cấm sửa: tools/lint.mjs'
 }
 
 @test "build: các chốt chung vẫn áp dụng" {

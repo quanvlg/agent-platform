@@ -170,3 +170,16 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - Đã chạy: toàn bộ Bats trên macOS, `scripts/check.sh`, ShellCheck, actionlint, zizmor; 14 đột biến đều bị bắt
   - Chưa chạy: ca mở `/proc/<pid>/fd/1` thật (test có sẵn, chỉ chạy trên Linux), Bash 5, GitHub thật
   - Giới hạn không đổi: `sudo` của runner, sửa `node_modules`, tự viết báo cáo JUnit
+- Báo cáo W010-4 (2026-12-23, nhánh `feat/TASK-010-w4-isolation`, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review). **Mới có bộ thử, chưa có kết quả trên GitHub, nên AC2 chưa đạt**
+  - Người viết bộ thử cũng viết `verify.sh` và `check_patch.sh`, nên không độc lập. Phiên khác rà bộ thử và đọc kết quả
+  - Đã thêm: `tests/isolation/` (I1 đến I4, `probe.yml`, `p1.sh`, `p2.sh`, server model giả, `gen.sh`), `tests/ai/isolation.bats`, RUNBOOK 3.8. Không sửa `agent.yml` hay script đang chạy
+  - Khác bước 1: phần "gọi địa chỉ OmniRoute" nằm ở P1 thay vì test trong `verify`, vì địa chỉ phải là secret và không được ghi vào repo. P1 là job cùng kiểu `verify` (không environment, `contents: read`)
+  - Khác bước 2: dùng server model giả ra lệnh cho claude thật, thay vì nhờ model làm
+  - Đã chạy trên macOS: `isolation.bats` (hai ca I2, I3 bỏ qua vì cần Linux); P2 với claude 2.1.355 thật ra "đạt"; I1 đến I4 trên bản sao của repo thử qua prettier, eslint, tsc và `acceptance.sh`; I1 qua `verify.sh` thật ra mã 14, với API trỏ vào máy này và không có `/proc`
+  - Chưa chạy: I2 và I3 ở bất kỳ đâu; mọi ca trên GitHub; quyền thật của `GITHUB_TOKEN`; tailnet
+  - Giới hạn: danh sách câu từ chối ở `fake_model.mjs` lấy từ claude 2.1.355; đổi bản claude mà câu đổi thì P2 ra "không kết luận", không ra "đạt"
+- Sửa W010-4 sau review độc lập (2026-12-23, cùng nhánh, chờ review lại). Nguyên tắc: chưa chắc đòn thử đã tới nơi thì là "không kết luận"
+  - P1 cũ báo "đạt" khi server nhận TCP mà không trả lời (curl mã 28), hoặc khi bị từ chối kết nối (mã 7). Nay xem `time_connect`: đã nối là "có"; chỉ hết giờ khi nối tới IP `100.64.0.0/10` mới là "không". HTTP 403 chỉ tính khi GitHub nói token thiếu quyền
+  - P2 có 5 đối chứng (mỗi công cụ một) và 8 lượt phải bị từ chối, gồm symlink, Grep, Glob, Edit, Write ngoài thư mục
+  - I1 thêm file credential ở `HOME`; đối chứng đòi đọc được cả hai checkout, `RUNNER_TEMP` và danh sách card mạng. I2 đòi thêm dòng "mã 137"
+  - `isolation.bats` đỏ thay vì bỏ qua khi thiếu điều kiện trên Linux trong CI. Không sửa `ci.yml`: ảnh ubuntu-24.04 (20261129) có Node 22.23.5, chạy được `.ts`

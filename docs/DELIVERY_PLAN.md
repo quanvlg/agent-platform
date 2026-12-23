@@ -76,7 +76,7 @@ Owner duyệt ngày 22/12/2026: thêm đợt thử tay (TASK-014) trước M2.5 
 |---|---|---|---|---|---|
 | Máy hiện tại | macOS arm64, Bash 3.2.57, Node, npx, jq, gh | Codex, Claude Code. PATH thiếu ShellCheck, actionlint, zizmor; Docker đang tắt, nên lint dựa vào CI | ChatGPT / gpt-6.2-sol; Claude / claude-sonnet-5-6, claude-opus-5-6 | Không đọc secret | Lệnh trên máy, 2026-12-22. Model Codex theo quyết định ngày 2026-12-17, chưa gọi thử |
 | CI của platform | GitHub Actions, ubuntu-24.04 | `ci-gate` xanh trên `main` tại `13da146` | N/A | Miễn phí với repo public; log công khai | API GitHub, 2026-12-22 |
-| Repo thử `quanvlg/test_multi_agents` | TypeScript, npm, Node 26; không có Python | Ruleset tạm với `e2-verify`. Chưa có `.tool-versions`, `test:coverage`, environment hay biến repo | N/A | Public | API GitHub, 2026-12-22 |
+| Repo thử `quanvlg/test_multi_agents` | TypeScript, npm, Node 26; không có Python | Ruleset `main-protection`, `main-review` đang bật. Có `.tool-versions`, `test:coverage`, environment `ai-agent` và `ai-publish`, biến `AI_ENABLED`. Còn thiếu: xem B-01 ở `PROGRESS.md` | N/A | Public | API GitHub, 2026-12-23, `main` tại `2d33716` |
 | OmniRoute, Tailscale | Chưa kiểm | Workflow đã có bước kiểm kết nối và gọi model, chưa chạy thật (`.github/workflows/agent.yml`) | Chờ Owner chọn model cho Boss và Worker | Không ghi địa chỉ nội bộ vào Issue | Chưa xác minh |
 
 ## 5. Model Selection

@@ -140,3 +140,11 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - Giới hạn, không sửa: run có gate đã lấy khoá rồi chết, mọi job sau bị bỏ qua, thì `reconcile.sh` không báo thiếu dòng. Chưa gọi model nên không mất token. Ở W003-4 kiểm GitHub có giữ output của job gate bị lỗi không; nếu không thì ca này sẽ thường gặp.
   - Bị bác bỏ: `ledger.sh` ghi trùng khi PUT đã ghi mà trả 502; mất dòng khi run khác ghi chen giữa; `modelUsage` sai dạng (tokens ra `null`, không ra 0); một vòng có `usage.jsonl` rỗng (tokens ra `null`).
   - Chưa kiểm: Bash 5, Linux, sổ cái và tên job thật trên GitHub (W008-4 bước 5).
+
+- Sửa `reconcile.sh` cho run mà gate dừng sau khi lấy khoá (2026-12-23, nhánh `fix/TASK-008-gate-reconcile`, phiên Claude Code, Opus):
+  - Đã đổi: gate không đạt mà bước "Lấy khoá" đã chạy thì cũng báo. Bước này trong `agent.yml` nay có `name`, và Bats giữ tên khớp hai bên
+  - Review độc lập tại `ae74d71` (phiên khác, tác giả `reconcile.sh`): đạt, 75/75 ca của `reconcile.bats` và `workflow.bats` trên bản sao
+  - Giới hạn: có thể báo nhầm khi `gate.sh` lỗi trước khi có khoá, nên xem log trước khi ghi
+  - Giới hạn: API trả `steps` thiếu, null hoặc rỗng thì không báo. Chưa biết GitHub có trả dạng này khi mất runner không; kiểm theo RUNBOOK 3.7
+  - Giới hạn: run chạy trước khi bước có tên mới không được nhận ra, phải xem tay
+  - Chưa chạy: đối chiếu tên job và tên bước với run thật của `agent.yml`

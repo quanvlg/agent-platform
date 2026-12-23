@@ -350,6 +350,8 @@ gh api "repos/$R/actions/runs/<run-id>/attempts/1/jobs" \
   --jq '.jobs[] | select(.name | endswith("gate")) | .name, (.steps[] | "  \(.name): \(.conclusion)")'
 ```
 
+Gặp run mà `gate` mất runner hoặc bị huỷ cưỡng bức thì chạy lệnh trên với run đó: không in bước nào nghĩa là `reconcile.sh` bỏ sót loại này. Xem tay log và sổ cái của run, rồi báo.
+
 Dòng thiếu của một run mà `gate` không đạt có thể là báo nhầm: xem log `gate`, chỉ ghi vào sổ khi run đó đã lấy khoá.
 
 ### 3.8. Chứng minh cách ly (W010-4)

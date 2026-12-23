@@ -5,6 +5,8 @@
 # Người vận hành xem rồi tự gọi: ledger.sh '<dòng>'.
 # Gate không đạt mà bước lấy khoá đã chạy thì cũng báo, vì có thể đã lấy khoá rồi chết và finalize bị bỏ qua.
 # Loại này có thể báo nhầm (gate.sh lỗi trước khi có khoá): xem log của gate trước khi ghi.
+# Giới hạn, phải xem tay: gate không đạt mà API trả steps thiếu, null hoặc rỗng thì không báo; run chạy
+# trước khi bước này có tên "Lấy khoá" cũng không được nhận ra.
 # Khoá so khớp là (run_id, attempt); dòng cũ thiếu attempt coi là 1. ledger.sh chọn file theo
 # .ts của dòng, có thể khác tháng tạo run, nên đọc mọi file từ tháng được hỏi tới tháng này.
 # GitHub chỉ trả tối đa 1000 run cho một bộ lọc `created`; thiếu run thì thoát 1.

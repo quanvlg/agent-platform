@@ -52,7 +52,8 @@ Sau sự cố hoặc khi chạy lại, không bao giờ có hai run cùng giữ 
 | W007-4 | `pr.sh`: tìm hoặc tạo PR | Vừa | TASK-003, TASK-014 | Xong · #21 (main). Thử trên GitHub ở W007-5 |
 | W007-5 | Kiểm trên repo thử, review, bug hunt | Khó | W007-1 đến W007-4 | Đang làm · review độc lập lần 1 xong. Còn: các ca trên repo thử, kể cả "Re-run failed jobs" |
 | W007-6 | Sửa các lỗi do review lần 1 tìm ra | Khó | W007-1 đến W007-4 | Xong · #32, #33 (main). Thử trên GitHub ở W007-5 |
-| W007-7 | Sửa các lỗi do bug hunt tìm ra | Vừa | W007-6 | Chờ review |
+| W007-7 | Sửa các lỗi do bug hunt tìm ra | Vừa | W007-6 | Xong · #49 (testing). Review: chưa đạt, sửa ở W007-8 |
+| W007-8 | Sửa các lỗi do review PR #49 tìm ra | Khó | W007-7 | Chờ review |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
@@ -199,4 +200,37 @@ Hành vi cần có:
     - Danh sách PR có thể chưa có PR vừa tạo; khi đó `pr.sh` vẫn báo lỗi.
     - Gate bị giết trước khi gỡ nhãn kích hoạt mà `finalize` vẫn chạy: nhãn kích hoạt nằm lại cạnh `ai:failed` (có test). Gỡ rồi gắn lại nhãn để chạy lại.
     - Gỡ `ai:done` cũ bị lỗi API và `finalize` cũng không chạy: issue còn `ai:done` của lần trước.
+  - Chưa chạy: Linux, Bash 5, GitHub thật (W007-5).
+
+- Review PR #49 (2026-12-23, phiên Claude Code, bản `486927e`): **Chưa đạt** vì F1 và thiếu test ở F5. 21 đột biến: 18 bị bắt, 1 là F5, 2 tương đương.
+  - F1: gate chết trước khi gắn `ai:running`, janitor nhả khoá rồi đọc lại khoá lỗi: issue kẹt, không có thông báo. Lỗi này do #49 mở ra.
+  - F2: `finalize` thành công nhưng gỡ `ai:running` lỗi: janitor đổi `ai:done` thành `ai:failed`.
+  - F3: xoá khoá thật sự xong mà API trả 502: kẹt như F1.
+  - F4: khoá chỉ được đọc lại một lần cho nhiều issue.
+  - F5: thiếu test gate dừng giữa chừng khi issue còn `ai:failed` cũ.
+  - Phần không độc lập: người review đã viết `pr.sh` (W007-4) và sửa `gate.sh`, `janitor.sh`, `lock.sh`, `finalize.sh` ở W007-6; không viết `486927e`. Cùng phiên đó viết W007-8, nên W007-8 cần phiên khác review.
+
+- Báo cáo W007-8 (2026-12-23, phiên Claude Code, Opus; chờ review):
+  - Đã đổi: `scripts/ai/janitor.sh`, `tests/ai/{janitor,gate}.bats`, `tests/ai/fixtures/gh` (`run_attempt`, GET comments, comment của người dùng), `docs/DOMAIN.md`. Không sửa `finalize.sh`, `lock.sh`, `gate.sh`, workflow.
+  - F1, F3: với khoá mồ côi, janitor comment, đổi nhãn, rồi mới nhả khoá. Bước nào lỗi thì giữ khoá để lần sau làm lại; quá TTL thì vẫn nhả và báo lỗi. Issue 404 hoặc 410 thì nhả luôn.
+  - Khoá và run (trạng thái, attempt) được kiểm trước khi comment và kiểm lại ngay trước khi đổi nhãn; đã khác thì để lần sau.
+  - Mỗi khoá một comment, nhận ra bằng marker theo sha khoá. Chỉ tính marker trong comment của bot, vì trên repo công khai ai cũng đọc được sha và đăng sẵn marker được.
+  - F2: `ai:running` cạnh đúng một kết quả thì chỉ gỡ `ai:running`. F4: đọc nhãn và khoá trước từng issue. F5: thêm test.
+  - Sáu test cũ bị bỏ, commit riêng. Ca của chúng nay nằm ở:
+    - "chuyển sang ai:failed thì gỡ ai:done" chốt đúng hành vi sai F2. Nay `ai:running` cùng `ai:done` thì giữ `ai:done` (test "ai:running cùng một kết quả…"). Việc gỡ `ai:done` cũ kiểm ở "issue mất hết nhãn hoặc còn kết quả cũ…" và "ai:running cùng cả hai kết quả…".
+    - "lỗi khi gỡ ai:done: khoá đã nhả…": nay lỗi thì giữ khoá, ở "API lỗi trước hạn TTL…"; ca không có khoá ở "issue kẹt không có khoá, gỡ ai:done lỗi…".
+    - Bốn test "vừa nhả khoá mồ côi…" và "xoá khoá mồ côi bị lỗi: không đổi nhãn…" của #49 dựa trên thứ tự nhả khoá trước. Nay ở "đổi nhãn xong mới nhả khoá…", "finalize chạy lại hoặc run mới vào…" (hai test), "không đọc lại được khoá trước khi dọn…", "xoá khoá mồ côi bị lỗi, đã xoá thật hay chưa…".
+  - Đã chạy (macOS): `janitor.bats` 42/42 và `gate.bats` 21/21; trên script cũ `janitor.bats` đỏ 13/42. `bash scripts/check.sh`: đạt với ShellCheck 0.11.0; actionlint và zizmor SKIP vì máy chưa cài (gói này không sửa workflow).
+  - 34 đột biến ở `janitor.sh`: 32 bị bắt, 2 tương đương (gỡ nhãn kích hoạt trước khi gắn `ai:failed`; bỏ một lần kiểm `ai:running` thừa).
+  - Tiêm lỗi API vào từng lời gọi (chưa làm, hoặc đã làm mà trả 502), rồi chạy janitor thêm hai lần: khoá mồ côi 0/220 ca sai; không có khoá 3/26 ca sai, nêu ở giới hạn.
+  - Chen tác nhân khác vào trước từng lời gọi của janitor, thử mọi lịch ba bước:
+    - `finalize` đang chạy dở: 0/455 sai. Khoá mồ côi, run mới vào: 0/1540. Không có khoá, run mới vào: 31/680.
+    - Chạy lại riêng `finalize` khi khoá mồ côi còn: 4/1540.
+    - Tách gate thành bốn bước, chỉ lấy mẫu 400 lịch mỗi kịch bản: khoá mồ côi 0, không có khoá 14.
+  - Giới hạn còn lại:
+    - Giữa lần kiểm cuối và lúc đổi nhãn còn một đến hai lời gọi API. Run mới lấy khoá đúng lúc đó (không có khoá mồ côi) thì mang nhầm `ai:failed`; `finalize` chạy lại xong đúng lúc đó thì issue mang cả `ai:done` và `ai:failed`, và janitor không tự sửa.
+    - `finalize` chạy lại hoặc run mới vào sau khi janitor đã comment nhưng trước lần kiểm cuối: nhãn không bị đụng, nhưng comment "chuyển task sang ai:failed" nằm lại dù không đúng. Comment kết quả của `finalize` đăng sau đó mới là kết quả thật.
+    - Issue không có khoá: gỡ `ai:running` xong mà gắn `ai:failed` lỗi, hoặc lệnh gỡ trả 502 dù đã làm, thì issue mất nhãn trạng thái; comment lỗi thì không đăng lại.
+    - `finalize` mất hơn 30 giây từ lúc nhả khoá tới lúc gỡ `ai:running` thì vẫn bị đánh dấu nhầm.
+    - Nhãn hoặc comment lỗi kéo dài thì khoá bị giữ, hàng đợi dừng tới hết TTL.
   - Chưa chạy: Linux, Bash 5, GitHub thật (W007-5).

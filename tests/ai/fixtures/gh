@@ -6,6 +6,7 @@
 #   perms/<user>                    admin | write | read | none
 #   labels/<issue>                  mỗi dòng một nhãn
 #   comments/<issue>                nội dung comment, nối tiếp nhau
+#   comments/<issue>.user           như trên nhưng do người dùng viết (user.type User, không phải Bot)
 #   runs/<run_id>                   status của run (queued | in_progress | completed), thêm " <attempt>" nếu khác 1
 #   open_issues                     mỗi dòng một số issue đang mở
 #   files/<branch>/<path>           nội dung file trên nhánh (cho contents API)
@@ -136,7 +137,10 @@ case "$method $rest" in
 
   "GET issues/"*/comments)
     n="${rest#issues/}"; n="${n%/comments}"
-    respond "$({ cat "$S/comments/$n" 2>/dev/null || true; } | jq -Rsc '[split("\n---\n")[] | select(. != "") | {body:.}]')" ;;
+    respond "$(for t in Bot User; do
+      f="$S/comments/$n"; [[ $t == Bot ]] || f+=.user
+      { cat "$f" 2>/dev/null || true; } | jq -Rsc --arg t "$t" '[split("\n---\n")[] | select(. != "") | {body:., user:{type:$t}}]'
+    done | jq -sc add)" ;;
 
   "POST issues/"*/comments)
     n="${rest#issues/}"; n="${n%/comments}"

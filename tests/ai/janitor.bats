@@ -334,10 +334,13 @@ comments() { { cat "$FAKE_GH_STATE/comments/7" 2>/dev/null || true; } | grep -c 
 @test "khoá mồ côi: đổi nhãn xong mới nhả khoá, run mới vào sau đó không bị đụng" {
   seed_running 9000
   echo completed > "$FAKE_GH_STATE/runs/111"
+  in_wait :
+  echo 7 > "$FAKE_GH_STATE/open_issues"
   after_call "$LOCK_DEL" "cp '$FAKE_GH_STATE/labels/7' '$BATS_TEST_TMPDIR/at_release'; take_lock 7; echo ai:running > '$FAKE_GH_STATE/labels/7'"
   run "$AI/janitor.sh"
   [ "$status" -eq 0 ]
   [ "$(cat "$BATS_TEST_TMPDIR/at_release")" = ai:failed ]
+  [ ! -f "$BATS_TEST_TMPDIR/slept" ]
   [ "$(lock_field run_id)" = 222 ]
   [ "$(labels 7)" = ai:running ]
 }
@@ -568,4 +571,32 @@ comments() { { cat "$FAKE_GH_STATE/comments/7" 2>/dev/null || true; } | grep -c 
   run "$AI/janitor.sh"
   [ "$status" -eq 0 ]
   [ "$(labels 7)" = ai:running ]
+}
+
+@test "finalize chạy lại hoặc run mới vào đúng lúc janitor comment: không đụng nhãn, không nhả khoá" {
+  local c want
+  D="$FAKE_GH_STATE"
+  for c in "echo 'queued 2' > '$D/runs/111'" \
+    "echo 'completed 2' > '$D/runs/111'; rm '$D/refs/locks_ai'; echo ai:done > '$D/labels/7'" \
+    "take_lock 7"; do
+    seed_running 9000
+    rm -f "$D/comments/7" "$D/calls"
+    echo completed > "$D/runs/111"
+    after_call 'POST repos/o/r/issues/7/comments' "$c"
+    run "$AI/janitor.sh"
+    [ "$status" -eq 0 ]
+    [ -f "$BATS_TEST_TMPDIR/hit" ]
+    if [[ "$c" == *ai:done* ]]; then want=ai:done; else want=ai:running; fi
+    [ "$(labels 7)" = "$want" ] || { echo "$c: $(labels 7)"; return 1; }
+    run grep -c "^$LOCK_DEL" "$D/calls"
+    [ "$output" = 0 ]
+  done
+}
+
+@test "người ngoài đăng sẵn marker của khoá: janitor vẫn comment lý do" {
+  orphan plan ai:plan
+  printf '%s\n---\n' '<!-- ai-janitor:clock -->' > "$FAKE_GH_STATE/comments/7.user"
+  run "$AI/janitor.sh"
+  [ "$status" -eq 0 ]
+  [ "$(labels 7),$(comments)" = ai:failed,1 ]
 }

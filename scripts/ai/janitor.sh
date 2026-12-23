@@ -77,11 +77,13 @@ still_orphan() {
   [[ "$now_state" == "$state" ]] || return 4
 }
 
-# tell_orphan: comment lý do, mỗi khoá một lần dù janitor phải làm lại nhiều lần.
+# tell_orphan: comment lý do, mỗi khoá một lần dù janitor phải làm lại nhiều lần. Sha khoá ai cũng đọc
+# được, nên chỉ tin marker trong comment của bot.
 tell_orphan() {
   local marker="<!-- ai-janitor:$sha -->" since bodies
   since="$(jq -r '.started_at | todate' <<<"$info")" || return 1
-  bodies="$(api "repos/$REPO/issues/$issue/comments?since=$since&per_page=100" --jq '.[].body')" || return 1
+  bodies="$(api "repos/$REPO/issues/$issue/comments?since=$since&per_page=100" \
+    --jq '.[] | select(.user.type == "Bot") | .body')" || return 1
   if grep -qF "$marker" <<<"$bodies"; then return 0; fi
   comment "$issue" "janitor: chuyển task sang ai:failed. Lý do: $reason. Gắn lại nhãn để chạy lại.
 
@@ -114,6 +116,8 @@ mark_orphan() {
   tell_orphan || rc=1
   # Comment lỗi thì để nguyên nhãn cho lần sau, trừ khi đã hết hạn chờ.
   (( rc == 0 )) || overdue || return 1
+  # Comment mất vài lời gọi: kiểm lại sát lúc đổi nhãn.
+  still_orphan || return $?
   if has "$labels" ai:done; then drop "$issue" ai:done || return 1; fi
   if has "$labels" ai:running; then drop "$issue" ai:running || return 1; fi
   label_add "$issue" ai:failed || return 1

@@ -6,7 +6,7 @@ Ngày 22/12/2026 · [Tiến độ thực tế](../PROGRESS.md) · [Thiết kế]
 
 ## 1. Business Analysis
 
-Owner giao một issue nhỏ, duyệt bảng tiêu chí của SPEC rồi merge PR đã qua kiểm chứng. Code đã nối cả `ai:plan` và `ai:build` tới bước mở PR (`.github/workflows/agent.yml`), nhưng chưa chạy trên GitHub thật.
+Trên repo sản phẩm, Owner giao một issue nhỏ, duyệt bảng tiêu chí của SPEC rồi merge PR đã qua kiểm chứng. Code đã nối cả `ai:plan` và `ai:build` tới bước mở PR (`.github/workflows/agent.yml`), nhưng chưa chạy trên GitHub thật.
 
 | Yêu cầu | Đầu vào và hành động | Kết quả cần chứng minh |
 |---|---|---|
@@ -43,6 +43,7 @@ Chưa có Issue nào được tạo; cột cuối là tiêu đề đề xuất.
 | TASK-017 | Full / F-04 | `review.yml` tư vấn, tách job giữ key và job ghi | M6 / High | Reviewer khác hãng |
 | TASK-018 | Full / F-05 | Job tư vấn trong CI dùng chung | M6 / Medium | Mutation testing |
 | TASK-019 | Full / F-02, F-03 | Môi trường chạy test cách ly giữa phiên model | M5 / High | run_checks |
+| TASK-020 | Quy trình platform | Phân quyền hai tầng PR và báo cáo trước khi vào main | M1 / Low | Tài liệu vận hành |
 
 ## 3. Execution Order
 
@@ -118,6 +119,7 @@ Owner duyệt ngày 22/12/2026: thêm đợt thử tay (TASK-014) trước M2.5 
 | TASK-017 | File | 12 | P2 | TASK-016 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | High | Ngoài MVP; chỉ làm khi được chọn |
 | TASK-018 | File | 13 | P2 | TASK-017 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | Medium | Ngoài MVP; chỉ làm khi được chọn |
 | TASK-019 | File | 14 | P2 | TASK-018 | No | Máy hiện tại / macOS | Claude Code hoặc Codex | TBD | Theo §5 | High | Ngoài MVP; rủi ro nhất, làm sau cùng |
+| TASK-020 | File | 2 | P0 | - | No | Máy hiện tại / macOS | Codex | ChatGPT | GPT-6 | TBD | Owner giao trực tiếp, chỉ sửa tài liệu |
 
 ## 7. Verification
 
@@ -143,16 +145,21 @@ Test với `gh` giả không chứng minh được hành vi thật của GitHub.
 | TASK-017 | GitHub Actions ubuntu-24.04 | PR có lỗi gieo sẵn, prompt injection, tỷ lệ báo động giả | Reviewer độc lập và Owner |
 | TASK-018 | GitHub Actions ubuntu-24.04 | Dự án mẫu có kết quả biết trước, thời gian CI | Reviewer độc lập và Owner |
 | TASK-019 | GitHub Actions ubuntu-24.04 | Ca cách ly W010-4, so sánh trên cùng bộ issue | Reviewer độc lập và Owner |
+| TASK-020 | macOS và GitHub Actions ubuntu-24.04 | Kiểm tra tiến độ, diff và báo cáo thử main…testing | Tự review tài liệu, CI xanh |
 
 ## 8. Dispatch Prompts
 
 Chỉ giao gói khi task đã Ready và các gói cần trước đã xong. Nội dung chi tiết nằm trong file task; câu lệnh giao việc chỉ cần:
 
-> Bạn nhận gói **W002-1**. Đọc `docs/tasks/WORKER_GUIDE.md`, rồi mục W002-1 trong `docs/tasks/TASK-002.md`. Chỉ sửa file trong "Được sửa". Làm đúng thứ tự bước, viết test trước khi gói yêu cầu. Kết quả khác mô tả thì dừng và báo. Xong thì điền Báo cáo và mở PR; không merge.
+> Bạn nhận gói **W002-1**. Đọc `docs/tasks/WORKER_GUIDE.md`, rồi mục W002-1 trong `docs/tasks/TASK-002.md`. Chỉ sửa file trong "Được sửa". Làm đúng thứ tự bước, viết test trước khi gói yêu cầu. Kết quả khác mô tả thì dừng và báo. Xong thì điền Báo cáo và mở PR vào `testing`. Tự merge khi đạt AGENTS §5 rồi báo người điều phối.
 
 Câu lệnh giao review, dùng phiên khác và model mạnh hơn:
 
 > Review PR của gói **W002-1** theo `templates/REVIEW.md`. Đối chiếu từng bước và mục "Kiểm" của gói. Tự chạy lại test. Kiểm không có file ngoài "Được sửa". Không sửa code, không merge.
+
+### TASK-020
+
+Đối chiếu quy tắc PR của platform và kiểm thử báo cáo theo RUNBOOK §1. Không mở PR vào `main` trong task này.
 
 ### TASK-002
 

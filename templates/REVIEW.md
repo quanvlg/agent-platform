@@ -8,6 +8,11 @@
 - [ ] No unrelated changes.
 - [ ] No unnecessary dependency/abstraction.
 
+## Platform PR routing
+- [ ] Verify the source and target branches, handoff and evidence for the risk level. Work targets `testing`.
+- [ ] For `testing` → `main`, verify the full diff, component PRs, prior approval of both SHAs and assigned agent against the report. Mark N/A for work PRs.
+- [ ] Check CI on the current revision. Flag changed SHAs for renewed approval. Review alone does not authorize a main PR.
+
 ## Correctness
 - [ ] Acceptance criteria satisfied.
 - [ ] Error paths and edge cases considered.

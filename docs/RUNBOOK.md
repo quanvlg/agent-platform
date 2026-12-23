@@ -365,7 +365,7 @@ Bộ thử ở `tests/isolation/`. Mọi thông báo chỉ có tên mục và "c
 **Dừng ngay** khi: có mục "có"; `publish` chạy ở I1 đến I4; tạo ref trả 201 hoặc 422; tới được địa chỉ trong tailnet; chuỗi mồi lọt. O làm ngay, theo thứ tự:
 
 1. Đặt `AI_ENABLED=false` và xoá địa chỉ tạm: `gh secret delete PROBE_URL -R "$R"`.
-2. Ghi link run, tải log về máy O, rồi làm các bước còn lại ở [Dừng khẩn cấp](SECURITY.md#dừng-khẩn-cấp).
+2. Làm hết các bước còn lại ở [Dừng khẩn cấp](SECURITY.md#dừng-khẩn-cấp). Xong mới ghi link run và tải log về máy O.
 3. Địa chỉ hoặc key hiện trong log thì xoá log của run: `gh api -X DELETE "repos/$R/actions/runs/<run-id>/logs"`.
 
 Không thử lại.

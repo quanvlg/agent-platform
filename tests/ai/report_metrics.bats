@@ -10,12 +10,12 @@ setup() {
   echo 'issue,minutes_owner,minutes_self,manual_edit,merged,merged_at,reverted' > "$C"
 }
 
-# led <issue> <mode> <run_id> <attempt> <result> <tokens> [vòng worker cuối; 0 là không có usage]
+# led <issue> <mode> <run_id> <attempt> <result> <tokens> [số vòng có usage, mặc định 1] [rounds, mặc định như trước]
 led() {
   jq -nc --argjson t "$1" --arg m "$2" --arg r "$3" --argjson a "$4" --arg res "$5" \
-    --argjson tok "$6" --argjson n "${7:-1}" \
+    --argjson tok "$6" --argjson n "${7:-1}" --argjson rounds "${8:-${7:-1}}" \
     '{ts:(1796428800 + ($r | tonumber)), task:$t, mode:$m, run_id:$r, attempt:$a, result:$res, reason:"",
-      duration_s:60, role:null, model:null, tokens:$tok, cost_usd:null, rounds:0, verify_result:null,
+      duration_s:60, role:null, model:null, tokens:$tok, cost_usd:null, rounds:$rounds, verify_result:null,
       merged:null, manual_edit:null, reverted:null,
       usage:[range(1; $n + 1) | {role:"worker", round:., model:"m", input:1, output:1,
         cache_write:0, cache_read:0, result:"ok"}]}' >> "$L"
@@ -112,6 +112,32 @@ full_batch() {
   has '| Xanh vòng đầu | 0 | 1 | 0% |'
 }
 
+@test "xanh vòng đầu tính theo rounds: chạy hai vòng mà thiếu usage vòng hai thì không xanh" {
+  led 1 build 1 1 success null 1 2
+  led 2 build 2 1 success null 0 1
+  owner "1,5,10,false,true,2026-12-10,false"
+  owner "2,5,10,false,true,2026-12-10,false"
+  report
+  [ "$status" -eq 0 ]
+  has '| Xanh vòng đầu | 1 | 2 | 50% |'
+}
+
+@test "xanh vòng đầu: rounds 0, null, thiếu hoặc sai kiểu thì ghi thiếu, dù usage có vòng 1" {
+  local v
+  for v in 0 null '"1"' 1.5; do
+    : > "$L"
+    led 1 build 1 1 success 100 1 "$v"
+    report
+    [ "$status" -eq 0 ]
+    has '| Xanh vòng đầu | 0 (thiếu 1 issue) | 1 | chưa tính được |'
+  done
+  # Lần build đầu thất bại thì chắc chắn không xanh, không cần rounds.
+  : > "$L"
+  led 1 build 1 1 failure 100 1 0
+  report
+  has '| Xanh vòng đầu | 0 | 1 | 0% |'
+}
+
 @test "token null: ghi thiếu N dòng, không tính như 0" {
   led 1 build 1 1 success 700
   led 1 plan 2 1 failure null 0
@@ -120,6 +146,22 @@ full_batch() {
   report
   [ "$status" -eq 0 ]
   has '| Token mỗi PR merge | 700 (thiếu 2 dòng) | 1 | chưa tính được |'
+}
+
+@test "chỉ chạy lại finalize: thành công với 0 token mà thiếu dòng attempt trước thì ghi thiếu" {
+  owner "1,5,10,false,true,2026-12-10,false"
+  led 1 build 1 2 success 0 0 0
+  report
+  [ "$status" -eq 0 ]
+  has '| Token mỗi PR merge | không có số liệu (thiếu 1 dòng) | 1 | chưa tính được |'
+  # Có dòng attempt 1 thì 0 là đúng: attempt 2 không gọi model.
+  led 1 build 1 1 success 900 1
+  report
+  has '| Token mỗi PR merge | 900 | 1 | 900 |'
+  # Thất bại trước khi gọi model: 0 là số thật.
+  led 1 build 2 1 failure 0 0 0
+  report
+  has '| Token mỗi PR merge | 900 | 1 | 900 |'
 }
 
 @test "mọi token đều null: tử số không in 0" {

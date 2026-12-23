@@ -137,12 +137,13 @@ got() {
   ' "$GITHUB_OUTPUT"
 }
 
-@test "build chưa tạo PR: publish chỉ làm thật ở plan, agent và verify chạy cho cả hai" {
-  for name in 'Tải patch' 'Checkout platform' 'Checkout repo sản phẩm' 'Lấy token App' 'Tạo PR'; do
-    step publish "$name" | grep -qxF "        if: needs.gate.outputs.mode == 'plan'" || { echo "$name"; return 1; }
-  done
-  step publish 'Publish giả (ai:build)' | grep -qxF "        if: needs.gate.outputs.mode == 'build'"
-  step publish 'Publish giả (ai:build)' | grep -qF 'chưa tạo PR'
+@test "publish làm thật cho cả plan và build, không bước nào bị bỏ qua theo chế độ" {
+  [ -n "$(step publish 'Tạo PR')" ]
+  # Bước bị bỏ qua vẫn để job xanh, và issue sẽ có ai:done mà không có PR.
+  ! job publish | grep -qE '^      (- |  )if:|continue-on-error' || return 1
+  step publish 'Tạo PR' | grep -qxF '          MODE: ${{ needs.gate.outputs.mode }}'
+  step publish 'Tạo PR' | grep -qxF '          ROUND: ${{ steps.pick.outputs.round }}'
+  step publish 'Tải patch' | grep -qxF '          artifact-ids: ${{ steps.pick.outputs.artifact_id }}'
   for j in agent_1 verify_1 agent_2 verify_2; do
     [ "$(job "$j" | awk '/^    steps:/ {s=1} s' | grep -c "outputs.mode == 'plan'")" = 0 ] || return 1
   done
@@ -444,6 +445,17 @@ LIST
     [ "$(got reason)" = "${c#*:}" ]
   done
   [ "$(cat called)" = 'plan 7 S out repo' ]
+  MODE=build ISSUE_NUMBER=7 run_step publish 'Tạo PR'
+  [ "$(cat called)" = 'build 7 S out repo' ]
+}
+
+@test "publish: script thoát 0 mà không in số PR thì bước đỏ" {
+  cd "$BATS_TEST_TMPDIR"
+  for out in '' 0 abc '12 13'; do
+    stub publish.sh "echo '$out'"
+    ISSUE_NUMBER=7 run_step publish 'Tạo PR'
+    [ "$status" -eq 1 ] || { echo "nhận: '$out'"; return 1; }
+  done
 }
 
 @test "agent, verify, publish: job xuất reason, lỗi mạng hay cài đặt là infra" {
@@ -761,7 +773,10 @@ cp "$FEEDBACK_DIFF" diff-seen; cp "$FEEDBACK_LOG" log-seen; mkdir -p "$OUT"; ech
   step verify_2 'Tải patch' | grep -qxF '          artifact-ids: ${{ needs.agent_2.outputs.artifact_id }}'
 }
 
-@test "nối bằng script thật: build hai vòng, từ prompt tới sổ cái" {
+# build_run <vòng đạt: 1|2>: cả run ai:build bằng script thật, từ prompt tới PR và sổ cái.
+build_run() {
+  local rounds="$1" want
+  want="$([ "$rounds" = 1 ] && echo hai || echo ba)"
   root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   load helper
   setup_fake_github
@@ -770,7 +785,7 @@ cp "$FEEDBACK_DIFF" diff-seen; cp "$FEEDBACK_LOG" log-seen; mkdir -p "$OUT"; ech
   mkdir platform
   cp -R "$root/scripts" "$root/ai" platform/
   stub verify.sh 'mkdir -p "$OUT"; echo "AC1 đỏ: mong 200 nhận 500" >"$OUT/verify.log"
-if grep -q "^+ba" "$3"; then echo pass; else echo fail_code; exit 14; fi'
+if grep -q "^+'"$want"'" "$3"; then echo pass; else echo fail_code; exit 14; fi'
   git init -q origin
   mkdir -p origin/spec origin/src origin/tests/acceptance/7
   printf -- '---\nid: 7\nstatus: approved\nsize: S\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: x\n' >origin/spec/7.md
@@ -778,6 +793,9 @@ if grep -q "^+ba" "$3"; then echo pass; else echo fail_code; exit 14; fi'
   echo một >origin/src/a.ts
   git -C origin add -A
   git -C origin -c user.name=t -c user.email=t@t commit -qm one
+  # Remote thật mà publish.sh đẩy nhánh lên; main của API giả trỏ vào base.
+  mkdir -p srv/o
+  git clone -q --bare origin srv/o/r.git
   base="$(git -C origin rev-parse HEAD)"
   # claude giả: mỗi lần gọi ghi giá trị mới, giữ lại prompt nhận được.
   mkdir bin
@@ -790,7 +808,7 @@ SH
   chmod +x bin/claude
   export PATH="$PWD/bin:$PATH" ISSUE_NUMBER=7 MODE=build AI_ENABLED=true ANTHROPIC_BASE_URL=http://x ANTHROPIC_AUTH_TOKEN=k
   ok() { run_step "$@"; [ "$status" -eq 0 ] || { echo "$*: $output"; return 1; }; }
-  for r in 1 2; do
+  for (( r = 1; r <= rounds; r++ )); do
     export ROUND=$r BASE_SHA="$base"
     # Mỗi job là một máy mới.
     mkdir "agent$r" "verify$r"
@@ -808,28 +826,89 @@ SH
     ok "agent_$r" 'Chuẩn bị prompt'
     ok "agent_$r" 'Gọi model'
     ok "agent_$r" 'Tạo patch'
+    sha[r]="$(got patch_sha256)"
     cp -R out "../agent-output-$r"
     cp -R out "../verify$r/out"
     cd "../verify$r"
     ok "verify_$r" 'Kiểm patch'
     ok "verify_$r" 'Chạy verify.sh'
     result[r]="$(got result)"
-    [ "$r" = 2 ] || ok verify_1 'Cắt log cho vòng hai'
+    [ "$r" = 2 ] || [ "${result[r]}" = pass ] || ok verify_1 'Cắt log cho vòng hai'
     cd ..
   done
+  # publish: ID artifact giả là số vòng, nên tải nhầm vòng thì patch cũng nhầm.
+  mkdir publish
+  git clone -q --depth 1 "file://$PWD/origin" publish/repo
+  ln -s ../platform publish/platform
+  echo "$base" >"$FAKE_GH_STATE/refs/heads_main"
+  export PR_AUTHOR=bot GITHUB_SERVER_URL="file://$PWD/srv" GITHUB_RUN_ID=111 GITHUB_RUN_ATTEMPT=1
+  cd publish
+  RESULT_1="${result[1]}" RESULT_2="${result[2]:-}" ARTIFACT_1=1 ARTIFACT_2=2 \
+    SHA_1="${sha[1]}" SHA_2="${sha[2]:-}" ok publish 'Chọn vòng đạt'
+  PATCH_SHA256="$(got patch_sha256)" ROUND="$(got round)"
+  export PATCH_SHA256 ROUND
+  cp -R "../agent-output-$(got artifact_id)" out
+  ok publish 'Tạo PR'
+  [[ "$output" == *"PR #501"* ]] || return 1
+  cd ..
+
+  # PR: đúng một nhánh trên base, đúng patch của vòng đạt, SPEC chỉ đổi status.
+  pr="$FAKE_GH_STATE/pulls/501.json"
+  [ "$(ls "$FAKE_GH_STATE/pulls")" = 501.json ]
+  branch="$(jq -r .head.ref "$pr")"
+  [ "$branch" = ai/build-7-111-1 ]
+  remote() { git -C srv/o/r.git "$@"; }
+  [ "$(remote rev-parse "$branch^")" = "$base" ]
+  [ "$(remote diff --name-only "$base" "$branch" | paste -sd , -)" = spec/7.md,src/a.ts ]
+  [ "$(remote show "$branch:src/a.ts")" = "$want" ]
+  [ "$(remote diff -U0 "$base" "$branch" -- spec/7.md | grep '^[-+][^-+]' | paste -sd , -)" = '-status: approved,+status: done' ]
+  body="$(jq -r .body "$pr")"
+  [[ "$body" == *"Số vòng: $rounds"$'\n'* ]] || return 1
+  [[ "$body" == *'| AC1 | `x` |'* ]] || return 1
+  [[ "$body" == *"<!-- ai-patch:${sha[rounds]} base:$base -->" ]] || return 1
+
+  # finalize: nhãn và sổ cái.
+  seed_lock 111 7 1796083000 3000
+  export NOW=1796083200 RUN_ID=111 RUN_ATTEMPT=1 RUN_URL=u
+  needs="$(jq -nc --arg one "${result[1]}" --arg two "${result[2]:-}" '
+    {result: "success"} as $ok | {result: "skipped"} as $skip
+    | {gate: $ok, agent_1: $ok, verify_1: ($ok + {outputs: {result: $one}}), publish: $ok}
+    + if $two == "" then {agent_2: $skip, verify_2: $skip}
+      else {agent_2: $ok, verify_2: ($ok + {outputs: {result: $two}})} end')"
+  NEEDS="$needs" ok finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái'
+  has_label 7 ai:done
+  [ "$(jq -c '[.result,.rounds,.tokens,(.usage|length)]' "$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl")" = \
+    "[\"success\",$rounds,$((rounds * 10)),$rounds]" ]
+}
+
+@test "nối bằng script thật: build đạt vòng một, từ prompt tới PR và sổ cái" {
+  build_run 1
+  [ ! -e prompt-2 ]
+}
+
+@test "nối bằng script thật: build đạt vòng hai, PR mang patch vòng hai" {
+  build_run 2
   [ "${result[1]},${result[2]}" = fail_code,pass ]
   [ "$(grep -c 'mong 200 nhận 500' prompt-1)" = 0 ]
   grep -q 'mong 200 nhận 500' prompt-2
   grep -q '^+hai' prompt-2
-  # Patch vòng hai đứng một mình trên base.
-  git -C origin apply --index "$PWD/agent-output-2/patch.diff"
-  [ "$(cat origin/src/a.ts)" = ba ]
-  # finalize gộp usage hai vòng.
-  seed_lock 111 7 1796083000 3000
-  export NOW=1796083200 RUN_ID=111 RUN_ATTEMPT=1 RUN_URL=u
-  NEEDS='{"gate":{"result":"success"},"agent_1":{"result":"success"},"verify_1":{"result":"success","outputs":{"result":"fail_code"}},"agent_2":{"result":"success"},"verify_2":{"result":"success","outputs":{"result":"pass"}},"publish":{"result":"success"}}' \
-    ok finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái'
-  [ "$(jq -c '[.result,.rounds,.tokens,(.usage|length)]' "$FAKE_GH_STATE/files/ledger/ledger/2026-12.jsonl")" = '["success",2,20,2]' ]
+  [ "${sha[1]}" != "${sha[2]}" ]
+}
+
+@test "build: publish không tạo được PR thì không có ai:done" {
+  load helper
+  setup_fake_github
+  cd "$BATS_TEST_TMPDIR"
+  ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd)" platform
+  export MODE=build ISSUE_NUMBER=7 NOW=1796083200 RUN_ID=111 RUN_ATTEMPT=1 RUN_URL=u
+  for r in failure skipped; do
+    seed_lock 111 7 1796083000 3000
+    NEEDS='{"gate":{"result":"success"},"agent_1":{"result":"success"},"verify_1":{"result":"success","outputs":{"result":"pass"}},"agent_2":{"result":"skipped"},"verify_2":{"result":"skipped"},"publish":{"result":"'$r'","outputs":{"reason":"base_moved"}}}' \
+      run_step finalize 'Nhả khoá, gắn nhãn kết quả, ghi sổ cái'
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    has_label 7 ai:failed
+    lacks_label 7 ai:done
+  done
 }
 
 @test "model_called: true được ghi trước khi gọi model; false khi chắc chắn không gọi" {

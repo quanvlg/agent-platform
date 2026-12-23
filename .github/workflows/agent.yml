@@ -1,7 +1,7 @@
 # Reusable: vòng đời một task AI, kích hoạt bởi nhãn ai:plan / ai:build trên issue.
 # gate → agent_1 → verify_1 → (agent_2 → verify_2) → publish → finalize.
 #   ai:plan   Boss viết SPEC, một vòng, mở PR.
-#   ai:build  Worker viết code; verify_1 ra fail_code thì có vòng hai. Chưa tạo PR (W011-3).
+#   ai:build  Worker viết code; verify_1 ra fail_code thì có vòng hai; mở PR.
 # Các bước của hai vòng là bản chép; workflow.bats bắt hai bản phải giống nhau.
 #
 # Ba vùng tin cậy (docs/DESIGN_v2.md):
@@ -797,7 +797,6 @@ jobs:
 
       - name: Tải patch
         id: download
-        if: needs.gate.outputs.mode == 'plan'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.pick.outputs.artifact_id }}
@@ -805,7 +804,6 @@ jobs:
 
       - name: Checkout platform
         id: platform
-        if: needs.gate.outputs.mode == 'plan'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.platform_repository }}
@@ -816,7 +814,6 @@ jobs:
       # Chỉ để lấy object git; không file nào ở đây được chạy.
       - name: Checkout repo sản phẩm
         id: repo
-        if: needs.gate.outputs.mode == 'plan'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.agent_1.outputs.base_sha }}
@@ -825,7 +822,6 @@ jobs:
 
       - name: Lấy token App
         id: app
-        if: needs.gate.outputs.mode == 'plan'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.APP_CLIENT_ID }}
@@ -835,8 +831,9 @@ jobs:
 
       - name: Tạo PR
         id: publish
-        if: needs.gate.outputs.mode == 'plan'
         env:
+          MODE: ${{ needs.gate.outputs.mode }}
+          ROUND: ${{ steps.pick.outputs.round }}
           AI_ENABLED: ${{ vars.AI_ENABLED }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR_AUTHOR: ${{ steps.app.outputs.app-slug }}[bot]
@@ -847,9 +844,17 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           rc=0 reason=""
-          number="$(platform/scripts/ai/publish.sh plan "$ISSUE_NUMBER" S out repo)" || rc=$?
+          # Job này xanh thì issue được gắn ai:done, nên chỉ xanh khi có số PR.
+          number="$(platform/scripts/ai/publish.sh "$MODE" "$ISSUE_NUMBER" S out repo)" || rc=$?
           case "$rc" in
-            0) echo "::notice::PR #$number" ;;
+            0)
+              if [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+                echo "::notice::PR #$number (vòng $ROUND)"
+              else
+                echo "::error::publish.sh không trả về số PR" >&2
+                rc=1
+              fi
+              ;;
             6) reason=pr_exists ;;
             7) reason=patch_forbidden ;;
             8) reason=base_moved ;;
@@ -858,12 +863,6 @@ jobs:
           esac
           echo "reason=$reason" >>"$GITHUB_OUTPUT"
           exit "$rc"
-
-      - name: Publish giả (ai:build)
-        if: needs.gate.outputs.mode == 'build'
-        env:
-          ROUND: ${{ steps.pick.outputs.round }}
-        run: echo "::notice::ai:build đạt ở vòng $ROUND nhưng chưa tạo PR (W011-3)"
 
   finalize:
     needs: [gate, agent_1, verify_1, agent_2, verify_2, publish]

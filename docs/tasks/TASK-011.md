@@ -118,10 +118,28 @@ Sau đó review độc lập và bug hunt.
   - Test đỏ trước khi sửa: 7 test chế độ build; 18 test cũ giữ nguyên và xanh
   - SPEC ở base không có hoặc không phải `approved`: thoát 13 `spec_invalid`, cùng mã với `prepare_build.sh`, chưa đẩy gì. Kiểm `git diff --cached` không đạt: thoát 1, vì `check_patch.sh` đáng ra đã chặn
   - Phép đổi status là cùng một đoạn awk với `verify.sh`; có test so hai đoạn, tự bỏ qua khi `verify.sh` chưa có trên nhánh. Khác một điểm: publish giữ nguyên file thiếu xuống dòng cuối, bản tạm của `verify.sh` thì thêm vào
-  - `publish.sh build` không tự biết kết quả kiểm: workflow chỉ được gọi khi `verify.sh` in `pass`
+  - `publish.sh build` không tự biết kết quả kiểm: workflow chỉ được gọi khi `verify.sh` thoát 0
 - Sửa theo review độc lập (2026-12-22, cùng nhánh W011-2; chờ Supervisor review):
   - Bảng AC trong PR lấy bằng `read_acs` của `acceptance_report.py`; hàm này tách ra từ `read_spec`, cách chấm không đổi. AC quá 300 ký tự ghi "đã cắt, đọc SPEC"; quá 50 AC thì ghi số AC bị bỏ phía trên bảng
   - Ký tự điều khiển và `\|` trong AC phải đổi để không thoát khỏi code span; ô đó ghi "đã đổi ký tự, đọc SPEC". Backtick được giữ nguyên
   - Bảng lập trước khi đẩy nhánh; SPEC không phải UTF-8 thì thoát 13
   - `pr.sh` chỉ xoá dòng khớp trọn marker. Dòng nhắc tới marker được giữ, vì chỉ dòng cuối của thân PR được tin
   - `publish.sh` tắt `bash -x` để token không ra log
+- Báo cáo W011-3, phần offline (2026-12-23, phiên Claude Code, Opus; chờ Supervisor review):
+  - Đã đổi: `.github/workflows/agent.yml`, `scripts/ai/report.sh`, `tests/ai/{workflow,report_metrics}.bats`, ghi chú W012-1 trong TASK-012
+  - `publish` làm thật cho cả `plan` và `build`, với artifact, sha256 và `meta.json` của vòng đạt. Bước "Tạo PR" chỉ xanh khi có số PR; job này không xanh thì `finalize` không gắn `ai:done`
+  - `report.sh`: "xanh vòng đầu" là lần build đầu tiên thành công với `rounds` 1. Build thành công mà `rounds` là 0, null hoặc sai kiểu thì ghi thiếu dữ liệu
+  - Test đỏ trước khi sửa: 5 test ở `workflow.bats`, 2 test ở `report_metrics.bats`. Test "build chưa tạo PR" bị thay vì hành vi đó hết đúng; dữ liệu mẫu của `report_metrics.bats` nay ghi `rounds` thật thay vì luôn 0
+  - Đã chạy: Bats 490 test trên macOS (một ca bỏ qua vì chỉ dành cho Linux), 12/12 đột biến bị bắt, `scripts/check.sh`, ShellCheck 0.11.0, actionlint, zizmor. Hai test nối cả run (đạt vòng một, đạt vòng hai) dùng script thật và remote git tạm; `claude`, `gh` và `verify.sh` là giả
+  - Chưa chạy: workflow trên GitHub, model thật, sáu ca của gói; `README.md` (bảng kiểm chứng GĐ4) chưa điền vì cần link các ca đó
+  - Diễn giải: lần build đầu thất bại luôn tính là không xanh, kể cả khi chưa gọi model
+- Bug hunt thủ công W011-3 (2026-12-23, phiên Claude Code, Opus; chính người viết tự săn nên không tính là độc lập):
+  - Chưa chạy skill `bug-hunter`. Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23; Owner chưa xác nhận riêng việc này
+  - Phạm vi: `report.sh`. Phần `publish`, `publish.sh`, `pr.sh` giao phiên khác săn
+  - Đã xác nhận: 1, đã sửa. `finalize` chết ở attempt 1 rồi được chạy lại lẻ thì sổ cái chỉ có dòng attempt 2 với 0 token; báo cáo coi là đủ số liệu. Nay ghi thiếu một dòng
+  - Còn hở: attempt chạy lại mà thất bại thì không phân biệt được 0 token thật với dòng attempt trước bị mất. Chạy `reconcile.sh` trước khi lập báo cáo
+- Bug hunt thủ công W011-3, phần `publish` trong `agent.yml`, `publish.sh`, `pr.sh`, `reconcile.sh` (2026-12-23, tại `f6a83a4`, phiên khác làm; người săn đã viết `check_patch.sh` và review `publish.sh` ở TASK-009). Chưa chạy skill `bug-hunter`; Supervisor chấp nhận theo uỷ quyền chung của Owner ngày 2026-12-23, Owner chưa xác nhận riêng:
+  - Đã xác nhận: thân PR ghi "Các AC đạt trong job agent", đúng ra là job `verify`; đã sửa. Lỗi giả kết quả `verify` (TASK-010, sửa ở nhánh riêng) cũng làm hở vế đầu của AC1
+  - Kiểm offline: SHA lệch, AI tắt, `main` đổi và 9 kiểu patch cấm đều không có nhánh, không có PR; SPEC khớp từng byte trừ giá trị `status` với 6 kiểu `.gitattributes`
+  - Bị bác bỏ: thân PR quá dài; `reconcile.sh` làm ghi trùng khi danh sách run lặp giữa hai trang
+  - Chưa kiểm: GitHub thật, sáu ca của gói này

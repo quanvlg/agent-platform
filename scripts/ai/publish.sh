@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Đưa patch của job agent thành nhánh và PR (docs/tasks/TASK-009.md W009-4, TASK-011.md W011-2).
-# Chế độ build đổi thêm status của SPEC đích từ approved sang done; chỉ gọi khi verify.sh in pass.
+# Chế độ build đổi thêm status của SPEC đích từ approved sang done; chỉ gọi khi verify.sh thoát 0.
 #
 #   publish.sh <plan|build> <issue> <S|M> <out-dir> <repo-dir>
 #     out-dir  artifact của job agent: patch.diff, meta.json
@@ -225,7 +225,7 @@ round="$(jq -r '.round // empty' "$out/meta.json" 2>/dev/null || true)"
 {
   printf 'Issue: #%s\n' "$issue"
   if [[ "$mode" == build ]]; then
-    printf 'SPEC: %s/%s/blob/%s/%s\n\nCác AC đạt trong job agent, CI của PR này chạy lại:\n' \
+    printf 'SPEC: %s/%s/blob/%s/%s\n\nCác AC đạt trong job verify, CI của PR này chạy lại:\n' \
       "$server" "$REPO" "$commit" "$spec"
   fi
   cat "$tmp/table"

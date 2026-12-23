@@ -91,5 +91,5 @@ Owner duyệt bảng ngưỡng trong DESIGN và chọn 10 issue cỡ S liên ti�
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
 - Báo cáo W012-1 (2026-12-22, phiên Claude Code; Supervisor claude-opus-5-6 review và chạy lại test 21/21): `report.sh <sổ-cái.jsonl>... <owner.csv>` in bảy chỉ số.
   - Tổng issue là hợp của CSV và sổ cái, nên phải lọc trước những issue ngoài đợt thử.
-  - "Xanh vòng đầu" suy từ `usage[].round` của lần build đầu tiên; lần đầu lỗi hạ tầng cũng tính là không xanh. Cần đối chiếu lại khi có dòng build thật.
+  - "Xanh vòng đầu" là lần build đầu tiên thành công với `rounds` 1 (đổi ở W011-3, trước đó suy từ `usage[].round`); build thành công mà `rounds` là 0 hoặc null thì ghi thiếu dữ liệu; lần đầu lỗi hạ tầng cũng tính là không xanh. Cần đối chiếu lại khi có dòng build thật.
   - Token mỗi PR và revert luôn ghi "Chưa đủ dữ liệu": đợt đầu chưa có mốc so sánh, và DESIGN không đặt ngưỡng revert.

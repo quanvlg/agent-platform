@@ -141,6 +141,21 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - Bị bác bỏ: `ledger.sh` ghi trùng khi PUT đã ghi mà trả 502; mất dòng khi run khác ghi chen giữa; `modelUsage` sai dạng (tokens ra `null`, không ra 0); một vòng có `usage.jsonl` rỗng (tokens ra `null`).
   - Chưa kiểm: Bash 5, Linux, sổ cái và tên job thật trên GitHub (W008-4 bước 5).
 
+- Review độc lập (2026-12-23, phiên Claude Code, Opus, tại `df91ab1`). Người review đã viết #42 (usage `null` khi model không trả JSON, luật tên model) và `run_model.sh`, nên hai phần đó không tính là độc lập. Chưa tick AC nào
+  - AC1: đạt với dữ liệu giả. Chưa kiểm với token thật
+  - AC2: đạt một phần. Trong cùng tháng: dòng trùng bị bỏ qua, dòng thiếu được phát hiện và bổ sung đúng một lần. Còn hở ở hai mục "Giới hạn" đầu dưới đây
+  - AC3: không đạt cho tới khi bản sửa ở mục sau vào `testing`. Claude 2.1.355 thật với server luôn trả 429 đã gọi 11 lần trong 175 giây rồi mới dừng với `quota`
+  - Job bị huỷ, output trống (giả lập): thiếu usage của vòng nào thì `tokens` là `null`, không ra 0. Sổ cái không phân biệt được quá giờ với Owner bấm huỷ
+  - Giới hạn, đang chờ quyết định: gate lấy khoá rồi bị huỷ hoặc quá giờ mà output `locked` trống thì `finalize` không chạy, và `reconcile.sh` không báo. Chưa chứng minh được GitHub bỏ output khi job quá giờ
+  - Giới hạn, không sửa: `ledger.sh` chỉ tìm trùng trong file tháng của `.ts`, nên bổ sung tay cùng `run_id` và `attempt` với `.ts` khác tháng sẽ thành hai dòng
+  - Giới hạn, không sửa: một dòng hỏng trong sổ làm `reconcile.sh` thoát 1 cho cả tháng và không nêu số dòng; `ledger.sh` vẫn ghi tiếp
+  - Chưa kiểm: ghi sổ thật, artifact và tên job trên GitHub; OmniRoute có trả đúng 429 khi hết lượt không (mã khác thì ra `model_error`)
+
+- Sửa AC3 (2026-12-23, nhánh `fix/TASK-008-no-retry`, tách từ nhánh của #56 nên merge sau #56; chờ phiên khác rà, vì người sửa cũng viết `run_model.sh`):
+  - Đã đổi: `run_model.sh` đặt `CLAUDE_CODE_MAX_RETRIES=0`; thêm `tests/isolation/p2_retry.sh` và một bước trong job `isolation` của `ci.yml`, để nâng bản claude mà hành vi đổi thì CI đỏ
+  - Trước khi sửa: 429 và 500 đều gọi 7 lần trong 60 giây. Sau khi sửa: mỗi loại một lần, thoát 10 và 12
+  - Đánh đổi: lỗi mạng hoặc 5xx thoáng qua cũng làm run dừng, Owner gắn lại nhãn
+  - Đã chạy trên macOS với claude thật. Chưa chạy trên Linux (CI)
 ### Đối chiếu AC (2026-12-23, chờ Supervisor quyết định)
 
 Đọc từng test tại `testing` (`df91ab1`). Người lập bảng đã viết W008-3, nên bảng này không thay cho review độc lập. Mã ca A và D nằm ở [RUNBOOK mục 3](../RUNBOOK.md#3-thử-trên-github-thật).

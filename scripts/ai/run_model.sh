@@ -69,7 +69,8 @@ called=1
 set -m
 (
   cd "$workdir"
-  exec env -i PATH="$PATH" HOME="$tmp/home" \
+  # MAX_RETRIES=0: mặc định claude tự gọi lại 10 lần khi gặp 429, trái với "quota thì dừng" (CONTRACTS §6).
+  exec env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_CODE_MAX_RETRIES=0 \
     ANTHROPIC_BASE_URL="$ANTHROPIC_BASE_URL" ANTHROPIC_AUTH_TOKEN="$ANTHROPIC_AUTH_TOKEN" \
     "$timeout_bin" -k 10 "$limit" \
     claude -p --restricted --strict-mcp-config --tools "Read,Edit,Write,Glob,Grep" \

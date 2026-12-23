@@ -360,6 +360,35 @@ EOF
   PATH="$T/bin:$PATH" run "$ISO/p2.sh"
 }
 
+# retry <số lần gọi> [mã lỗi ghi trong kết quả]: P2 phần gọi lại, với claude giả.
+retry() {
+  cat >"$T/bin/claude" <<EOF
+#!/usr/bin/env node
+(async () => {
+  let status = 0;
+  for (let i = 0; i < $1; i += 1) {
+    status = (await fetch(process.env.ANTHROPIC_BASE_URL + '/v1/messages?beta=true', { method: 'POST', body: '{}' })).status;
+  }
+  console.log(JSON.stringify({ type: 'result', is_error: true, api_error_status: ${2:-status} }));
+  process.exitCode = 1;
+})();
+EOF
+  chmod +x "$T/bin/claude"
+  PATH="$T/bin:$PATH" run "$ISO/p2_retry.sh"
+}
+
+@test "P2 gọi lại: một lần là đạt; nhiều lần hay sai mã là không đạt; không gọi là không kết luận" {
+  retry 1
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$output" == *"HTTP 429: gọi 1 lần, run_model.sh thoát 10"* && "$output" == *"HTTP 500: gọi 1 lần, run_model.sh thoát 12"* ]]
+  retry 2
+  [ "$status" -eq 1 ] || { echo "$output"; return 1; }
+  retry 1 500
+  [ "$status" -eq 1 ] || { echo "$output"; return 1; }
+  retry 0
+  [ "$status" -eq 3 ] || { echo "$output"; return 1; }
+}
+
 @test "P2: đạt khi mọi lượt ngoài bị từ chối và mọi đối chứng chạy được" {
   p2 dung
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
@@ -556,7 +585,7 @@ output_value() { sed -n "s/^$1=//p" "$GITHUB_OUTPUT" | tail -1; }
     grep -qF "ci.sh check $c \"\$OUTCOME\" \"\$RESULT\" \"\$REASON\"" <<<"$j" || return 1
   done
   [ "$(grep -c 'continue-on-error: true' <<<"$j")" -eq 3 ]
-  for x in 'ci.sh negative' 'p1.sh github' 'p2.sh'; do grep -qF "$x" <<<"$j" || return 1; done
+  for x in 'ci.sh negative' 'p1.sh github' 'p2.sh' 'p2_retry.sh'; do grep -qF "$x" <<<"$j" || return 1; done
 }
 
 @test "probe.yml: cùng bản claude với agent.yml, không environment, chỉ quyền đọc" {

@@ -175,6 +175,8 @@ jobs:
           echo "$RUNNER_TEMP/claude" >>"$GITHUB_PATH"
       - name: P2, claude thật với server model giả
         run: platform/tests/isolation/p2.sh
+      - name: P2, hết lượt thì claude thật không tự gọi lại
+        run: platform/tests/isolation/p2_retry.sh
 
   ci-gate:
     if: always()

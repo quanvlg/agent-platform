@@ -258,3 +258,8 @@ Review độc lập kết luận AC1 và AC2 chưa đạt. Đã tái hiện từ
   - Script và bộ chấm tách từ khác nhau: front-matter có `status:` + NBSP + `done` rồi tới `status: approved` thì script coi là `approved`, bộ chấm coi là `done`; test đã xanh vẫn đạt.
   - SPEC có tên kết thúc bằng ký tự xuống dòng (`1\n.md`) bị gộp vào id 1: không được chấm và không bị báo.
   - Chưa kết luận: `status` sai được in nguyên văn, giữ cả ký tự CR, nên có thể tạo lệnh `::` trong log. Chưa thử trên runner của GitHub.
+- Sửa ba điểm của bug hunt trên (2026-12-23, nhánh `fix/TASK-006-spec-status`, phiên Claude Code; chính phiên săn lỗi sửa nên không tính là độc lập, chờ Supervisor review):
+  - `acceptance.sh` chỉ nhận đúng một dòng `status: <giá trị>` trong front-matter; hai dòng, thụt đầu dòng, NBSP, hai dấu cách hoặc CR đều trượt. Tên SPEC có ký tự điều khiển thì trượt. Giá trị sai được in qua `printable`, bỏ ký tự điều khiển
+  - Không sửa `acceptance_report.py`, `verify.sh`, `publish.sh`, `check_patch.sh`: đã đọc, các chỗ này chặt hơn hoặc chỉ đổi dòng `status: approved`
+  - Bốn test mới, ba đỏ trước khi sửa, một là đối chứng. 4 đột biến đều bị bắt
+  - Ảnh hưởng: SPEC ở repo sản phẩm viết `status:` hai dấu cách hoặc dùng CRLF nay báo "status không hợp lệ". Lỗi chèn lệnh vào log vẫn chưa thử trên runner của GitHub

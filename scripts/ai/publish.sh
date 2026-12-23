@@ -157,14 +157,17 @@ commit="$(g rev-parse HEAD)"
 table='
 import re, runpy, sys, unicodedata
 
-ROWS, CHARS = 50, 300
+ROWS, CHARS, LISTED = 50, 300, 20
 sys.stdout.reconfigure(encoding="utf-8")
-read_acs = runpy.run_path(sys.argv[1])["read_acs"]
+grader = runpy.run_path(sys.argv[1])
 try:
     with open(sys.argv[2], encoding="utf-8") as f:
-        acs = read_acs(f.read().split("\n"))
+        lines = f.read().split("\n")
 except UnicodeError:
     sys.exit(13)
+acs = grader["read_acs"](lines)
+# AC nhiều dòng, câu dẫn...: bộ chấm không xét và bảng không có. Chỉ in số dòng, không in nội dung.
+outside = [n for n, line in grader["ac_section"](lines) if line.strip() and not grader["AC_LINE"].match(line)]
 
 
 def cell(rest):
@@ -183,6 +186,10 @@ def cell(rest):
     return fence + pad + safe.replace("|", "\\|") + pad + fence + note
 
 
+if outside:
+    listed = ", ".join(map(str, outside[:LISTED])) + (", ..." if len(outside) > LISTED else "")
+    print("\nSPEC có %d dòng trong mục Acceptance criteria không nằm trong bảng (dòng %s): đọc SPEC trước khi duyệt."
+          % (len(outside), listed))
 if len(acs) > ROWS:
     print("\nSPEC có %d AC, bảng dưới bỏ %d AC cuối: đọc SPEC." % (len(acs), len(acs) - ROWS))
 print("\n| AC | Nội dung |\n| --- | --- |")

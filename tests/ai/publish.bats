@@ -531,6 +531,60 @@ $(for i in $(seq 53); do echo "- [ ] **AC$i**: x"; done)"
   pr_body | sed '/^| AC | /q' | grep -qF 'bỏ 3 AC'
 }
 
+# outside: ghi chú về dòng ngoài bảng, chỉ lấy phần phía trên bảng.
+outside() { pr_body | sed '/^| AC | /q' | grep 'không nằm trong bảng' || true; }
+
+@test "AC nhiều dòng, câu dẫn, dòng sai chỗ: ghi số dòng phía trên bảng, không in nội dung" {
+  publish_spec <<'MD'
+## Acceptance criteria
+
+Câu dẫn BIMAT0.
+
+- [ ] **AC1**: Trả về 200
+  và xoá BIMAT1
+
+  Ngoại lệ: BIMAT2
+### BIMAT3
+- [ ] **AC2**: Ghi log
+
+## Khác
+
+Ngoài mục, không tính.
+MD
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  # Số dòng của cả file: front-matter và dòng trống sau nó chiếm 6 dòng.
+  [ "$(outside)" = "SPEC có 4 dòng trong mục Acceptance criteria không nằm trong bảng (dòng 9, 12, 14, 15): đọc SPEC trước khi duyệt." ] || { pr_body; return 1; }
+  for n in 9:BIMAT0 12:BIMAT1 14:BIMAT2 15:BIMAT3; do
+    sed -n "${n%%:*}p" "$BATS_TEST_TMPDIR/spec.md" | grep -qF "${n#*:}"
+  done
+  [ "$(pr_body | grep -c BIMAT)" = 0 ]
+  [ "$(table_acs)" = "1 2 " ]
+}
+
+@test "SPEC chuẩn: không có ghi chú dòng ngoài bảng; dòng trống không tính" {
+  printf '## Acceptance criteria\n\n \t \n- [ ] **AC1**: a\n\n- [ ] **AC2**: b\n   \n## Khác\nx\n' >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(table_acs)" = "1 2 " ]
+  [ -z "$(outside)" ]
+}
+
+@test "nhiều dòng ngoài bảng: đếm đủ, chỉ liệt kê 20 số dòng đầu" {
+  publish_spec <<<"## Acceptance criteria
+- [ ] **AC1**: a
+$(for i in $(seq 21); do echo "  dòng $i"; done)"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$(outside)" == "SPEC có 21 dòng "*"(dòng 9, 10, "*", 28, ...): đọc SPEC trước khi duyệt." ]] || { pr_body; return 1; }
+  [ "$(outside | grep -oE '[0-9]+(,|\))' | wc -l | tr -d ' ')" = 20 ]
+}
+
+@test "build: ghi chú dòng ngoài bảng cũng có" {
+  build_base '---\nid: 42\nstatus: approved\nsize: S\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: a\n  tiếp\n'
+  build
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$(outside)" == "SPEC có 1 dòng "*"(dòng 10)"* ]] || { pr_body; return 1; }
+}
+
 @test "backtick, backslash trước dấu |, ký tự điều khiển không thoát khỏi code span" {
   printf '## Acceptance criteria\n- [ ] **AC1**: gọi `f` và ``g``\n- [ ] **AC2**: a \\| @org/team\n- [ ] **AC3**: x\001\xe2\x80\xaey\n' >"$BATS_TEST_TMPDIR/s"
   publish_spec <"$BATS_TEST_TMPDIR/s"

@@ -408,3 +408,19 @@ Không thử lại.
 4. **S:** mở PR xoá `thu-symlink`, `spec/<K>.md` và `tests/acceptance/<K>/` của bốn issue K. **O** merge. Không xoá thì CI của mọi PR sau vẫn chạy bốn test này.
 5. Giữ nguyên nhánh `ledger`, không xoá dòng thử. Ghi `run_id` của các ca thử vào Báo cáo để loại khi tính số liệu.
 6. Tạo key OmniRoute mới cho CI nếu có bất kỳ nghi ngờ nào.
+
+## 4. Dọn nhánh `ai/*` thừa
+
+`publish` đẩy nhánh rồi mới tạo PR. Tạo PR lỗi, hoặc job bị huỷ giữa hai bước, thì nhánh ở lại mà không có PR. Lần chạy sau thường ra patch khác nên không dùng lại nhánh đó. Nhánh thừa không ảnh hưởng `main` và không chặn task mới.
+
+Chỉ dọn khi không có run nào của `agent.yml` đang chạy. Liệt kê (chỉ đọc), với `R` là repo sản phẩm:
+
+```sh
+gh api --paginate "repos/$R/git/matching-refs/heads/ai/" --jq '.[].ref | sub("refs/heads/"; "")' |
+  while read -r b; do
+    echo "$b: $(gh pr list -R "$R" --state all --head "$b" --json number,state \
+      --jq 'map("#\(.number) \(.state)") | join(" ")' </dev/null)"
+  done
+```
+
+Dòng không có số PR là nhánh thừa. Nhánh có PR `OPEN` thì **giữ**. **Owner** xoá từng nhánh ở trang Branches của repo, sau khi xem không cần nội dung của nó nữa.

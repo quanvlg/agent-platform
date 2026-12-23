@@ -46,6 +46,21 @@ setup() {
   [ ! -f "$FAKE_GH_STATE/refs/locks_ai" ]
 }
 
+@test "cancelled: comment nói rõ có thể do job quá giờ; failure thì không có câu này" {
+  export RESULT=cancelled REASON="agent_1: cancelled"
+  run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  grep -qxF 'Lý do: agent_1: cancelled' "$FAKE_GH_STATE/comments/7"
+  grep -qxF 'Run bị huỷ hoặc có job quá giờ; xem run để biết.' "$FAKE_GH_STATE/comments/7"
+  [ "$(jq -r .reason "$L")" = 'agent_1: cancelled' ]
+  rm "$FAKE_GH_STATE/comments/7"
+  seed_lock 111 7 1796083000 3000
+  RESULT=failure run "$AI/finalize.sh"
+  [ "$status" -eq 0 ]
+  grep -qF 'Lý do: ' "$FAKE_GH_STATE/comments/7"
+  ! grep -qF 'quá giờ' "$FAKE_GH_STATE/comments/7" || return 1
+}
+
 # Không giữ khoá thì không đổi nhãn, không comment.
 untouched() {
   has_label 7 ai:running && lacks_label 7 ai:done && lacks_label 7 ai:failed \

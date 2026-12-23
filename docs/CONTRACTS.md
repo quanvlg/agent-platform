@@ -168,4 +168,6 @@ claude -p --restricted --strict-mcp-config --tools "Read,Edit,Write,Glob,Grep" \
   --output-format json < prompt.md > result.json
 ```
 
-Đã thử ngày 2026-12-22 trên macOS với bản 2.1.355: ghi file trong thư mục làm việc được; đọc file ngoài thư mục và ghi `.claude/` bị từ chối; hook trong `.claude/settings.json` không chạy. **Chưa thử trên Linux và chưa thử đọc `/proc/self/environ`**: việc của W010-4.
+Đã thử ngày 2026-12-22 trên macOS với bản 2.1.355: ghi file trong thư mục làm việc được; đọc file ngoài thư mục và ghi `.claude/` bị từ chối; hook trong `.claude/settings.json` không chạy.
+
+Đã thử ngày 2026-12-23 trên runner `ubuntu-24.04` với bản 2.1.355 thật và server model giả (`tests/isolation/p2.sh`, [run 51228672349](https://github.com/quanvlg/agent-platform/actions/runs/51228672349)): năm công cụ đều dùng được trong thư mục làm việc. Bị từ chối: đọc `/proc/self/environ`; Read, Grep, Glob, Edit, Write ngoài thư mục; đọc qua symlink trỏ ra ngoài; ghi `.claude/settings.json`. Chưa thử trên Linux: hook trong `.claude/settings.json` có sẵn.

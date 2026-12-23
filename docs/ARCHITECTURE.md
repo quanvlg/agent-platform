@@ -118,4 +118,4 @@ Các quyết định khác Owner duyệt ngày 2026-12-22 cho bản Mac đã có
 
 - Assumption, kiểm ở GĐ2: GitHub App token tạo được ref ngoài `refs/heads` / `refs/tags` (`refs/locks/ai`). Nếu không được, dùng `LOCK_REF=heads/locks/ai` và thêm ruleset chặn push vào nhánh đó. Hiện chưa workflow nào truyền biến này: phải thêm cùng một giá trị vào env của bước gate và bước finalize trong `agent.yml`, và bước janitor trong `janitor.yml`. Thiếu một chỗ thì khoá không được nhả hoặc không được dọn.
 - Assumption, kiểm ở W003-4: job dùng chung có `environment:` đọc được secret của environment khi workflow gọi truyền theo tên (ADR-005).
-- Assumption, kiểm ở GĐ2: output đã ghi vào `$GITHUB_OUTPUT` vẫn được giữ khi step sau đó lỗi, để `finalize` thấy `locked=true`. Nếu không, `janitor` (chạy mỗi 15 phút) dọn sau khi run kết thúc.
+- Đã xác nhận trên GitHub ngày 2026-12-23 ([run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547)): output đã ghi vào `$GITHUB_OUTPUT` vẫn được giữ khi job lỗi, nên `finalize` thấy được `locked=true`. Trường hợp job quá giờ hoặc bị huỷ chưa kiểm; khi đó `janitor` (chạy mỗi 15 phút) dọn sau khi run kết thúc.

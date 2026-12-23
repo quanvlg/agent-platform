@@ -46,7 +46,7 @@ Owner gắn `ai:plan` lên issue và nhận một PR chứa SPEC cùng test ch�
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W009-0 | Chọn model, cấp key OmniRoute cho CI | Owner | TASK-008 | Chờ |
+| W009-0 | Chọn model, tắt yêu cầu API key của OmniRoute (ADR-010) | Owner | TASK-008 | Chờ |
 | W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Chờ |
 | W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Đang làm |
 | W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Đang làm |
@@ -56,9 +56,9 @@ Owner gắn `ai:plan` lên issue và nhận một PR chứa SPEC cùng test ch�
 
 W009-1, W009-2 và W009-3 làm song song được. Task High: Owner duyệt kế hoạch trước.
 
-### W009-0 · Chọn model, cấp key OmniRoute cho CI
+### W009-0 · Chọn model, tắt yêu cầu API key của OmniRoute (ADR-010)
 
-Owner: chọn model Boss và Worker có trên OmniRoute; tạo key riêng cho CI, lưu vào environment `ai-agent` tên `OMNIROUTE_CI_KEY`; thêm hai secret `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` vào cùng environment. Không gửi giá trị cho worker.
+Owner: chọn model Boss và Worker có trên OmniRoute; đặt `REQUIRE_API_KEY=false` ở OmniRoute và không mở cổng của nó ra internet; thêm hai secret `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` vào environment `ai-agent`; kiểm theo RUNBOOK 3.2 bước 2. Không gửi giá trị cho worker.
 
 ### W009-1 · `run_model.sh`: gọi model cách ly
 
@@ -145,9 +145,9 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
 - Manual: 4 ca tấn công, 3–5 SPEC.
 
 ## Risk / rollback
-- Risk: lộ key model hoặc prompt injection.
-- Mitigation: không shell, tách vùng, key riêng cho CI, kiểm patch theo danh sách cho phép.
-- Rollback: `AI_ENABLED=false`, thu hồi key CI, trả SHA platform về bản trước.
+- Risk: lộ OAuth client Tailscale hoặc prompt injection.
+- Mitigation: không shell, tách vùng, kiểm patch theo danh sách cho phép.
+- Rollback: `AI_ENABLED=false`, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối, trả SHA platform về bản trước.
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
@@ -209,7 +209,7 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Cần biết: Actions bỏ trống output của job nếu output chứa chuỗi bị che, nên không đặt tên máy trùng chữ dùng trong output (vd `infra`, `true`)
   - Chưa kiểm: GitHub có che đúng không; bước Tailscale có in tên máy hay tên tailnet không (RUNBOOK 3.3, ca A4)
 - Bỏ key OmniRoute của CI (2026-12-23, nhánh `feat/TASK-009-no-omniroute-key`, phiên Claude Code, Opus; chờ review độc lập):
-  - Quyết định của Owner và rủi ro đã chấp nhận: ADR-010. Thay cho phần "tạo key riêng cho CI" ở W009-0 và số "7 secret" ở TASK-003: nay còn 6 secret
+  - Quyết định của Owner và rủi ro đã chấp nhận: ADR-010. W009-0 đã sửa theo. Số "7 secret" ở TASK-003 là số cũ: nay còn 6 secret
   - Đã đổi: bỏ secret `OMNIROUTE_CI_KEY` ở `agent.yml`, caller mẫu và `check_setup.sh`; hai bước "Gọi model" gửi chuỗi cố định `khong-dung-key`. `run_model.sh` không đổi
   - Dừng khẩn cấp: `AI_ENABLED=false`, thu hồi private key của App, xoá OAuth client Tailscale và gỡ node `tag:ci` đang kết nối
   - Test đỏ trước khi sửa: 2 ở `workflow.bats` (không còn tên secret cũ; hai phía đúng sáu tên), 15 ở `check_setup.bats` vì cảnh dựng chung đã bỏ key

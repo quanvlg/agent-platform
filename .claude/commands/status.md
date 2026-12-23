@@ -7,6 +7,7 @@ description: Tóm tắt tiến độ dự án: milestone, task, blocker, việc 
 3. Tóm tắt trong không quá 15 dòng:
    - Milestone hiện tại.
    - Task đang chạy, kèm owner.
-   - Blocker và quyết định đang chờ Human.
+   - Phần đã vào `testing`, phần đã vào `main`, bằng chứng PR và CI nếu có. Nêu rõ dữ liệu chưa xác minh.
+   - Blocker, đợt cần `/prepare-main-pr` và quyết định chờ Owner hoặc Boss Control.
    - Việc nên làm tiếp: chỉ chọn File Ready có tiền nhiệm Done và đủ tài nguyên theo §3. Nêu máy, OS test, agent, model và việc chạy song song an toàn. Nếu chưa có việc đủ điều kiện, báo điều cần mở khóa.
 4. Chỉ đọc, không sửa file nào.

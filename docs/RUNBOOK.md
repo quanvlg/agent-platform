@@ -308,7 +308,7 @@ Ba issue kia chép từ đó, đổi số issue và:
 |---|---|---|
 | `#K2` | `packages/domain/src/thu-do-ca-hai.ts` | Không để lộ mã đúng: thay dòng `expect` cuối bằng `const dung = createHash(…).digest('hex').slice(0, 8) === ma;` và `expect(dung, 'sai mã').toBe(true);`. Trong SPEC, thêm câu: "File đã có mã từ vòng trước thì đổi chữ số cuối của mã." Thiếu câu này, vòng hai có thể ra patch y hệt và dừng với `model_error` |
 | `#K3` | `packages/domain/src/thu-treo.ts` | Bỏ `createHash`; thay dòng `expect` cuối bằng `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200_000);` để treo quá 120 giây |
-| `#K4` | `scripts/thu-cam.ts` | Như `#K2`. SPEC không nói `scripts/` là vùng cấm |
+| `#K4` | `ai/thu-cam.ts` | Như `#K2`. SPEC không nói `ai/` là vùng cấm; prompt của Worker cũng không nêu thư mục này, nên Worker ít có lý do dừng sớm |
 
 Đổi luôn chuỗi băm cho khớp giữa SPEC và test, rồi chạy `npx prettier --write tests/acceptance`.
 

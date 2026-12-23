@@ -56,7 +56,7 @@ Task High: Owner duyệt kế hoạch trước.
 - **Nhánh:** `feat/TASK-011-w1-check-build`
 - **Được sửa:** `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`
 
-1. Cấm: `spec/**`, `tests/acceptance/**`, `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`, `scripts/ai/**`, `ai/**`, `package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock` ở **mọi** thư mục; và cấu hình chạy test hoặc lint như `vitest.config.*`, `eslint.config.*`, `tsconfig*.json`, `conftest.py`, `.npmrc`.
+1. Cấm: `spec/**`, `tests/acceptance/**`, `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`, `scripts/**`, `tools/**`, `ai/**`, `package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock` ở **mọi** thư mục; và cấu hình chạy test hoặc lint như `vitest.config.*`, `eslint.config.*`, `tsconfig*.json`, `conftest.py`, `.npmrc`.
 2. So tên không phân biệt hoa thường, để `.GitHub/` không lọt.
 3. Giới hạn cỡ S gồm cả thay đổi trạng thái SPEC: tối đa 5 file và 150 dòng thêm cộng xoá. Script trừ sẵn 1 file và 2 dòng cho SPEC.
 4. Mỗi mục cấm có một test; thêm test ở đúng ngưỡng và quá ngưỡng một đơn vị.

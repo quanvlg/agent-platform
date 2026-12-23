@@ -33,7 +33,13 @@ Task chỉ được `Done` khi:
 - [ ] Không còn thay đổi ngoài scope chưa được giải thích, không còn dead code hay debug artifact.
 - [ ] `PROGRESS.md` và task file đã cập nhật trạng thái.
 
-**Kích thước PR:** mặc định ≤ ~400 dòng diff, không tính lock file và file sinh tự động. Vượt ngưỡng thì tách PR, hoặc giải thích trong PR vì sao không tách được. Ngưỡng có thể chỉnh theo dự án, phải ghi lại thành quyết định trong `PROGRESS.md`.
+### Điều kiện theo nhánh đích của agent-platform
+
+- **Vào `testing`**. Kiểm AC của phần việc đã giao, Handoff hoặc báo cáo gói, review theo mức rủi ro và `ci-gate` xanh trên PR hiện tại. Medium/High phải có review độc lập theo CLAUDE §6. Giữ nguyên các bước cần Owner. Có thể merge một gói đủ điều kiện khi task còn gói khác.
+- **Vào `main`**. Kiểm toàn bộ diff từ `testing`, bằng chứng tích hợp và rủi ro giữa các PR. Trước khi mở PR cần CI xanh trên `testing`, [báo cáo](templates/MAIN_PR_REPORT.md), phê duyệt và phân công theo [AGENTS §5](AGENTS.md). Trước merge kiểm lại hai SHA, review và CI của chính PR tổng hợp. Task `Done` chưa chứng minh thay đổi đã vào `main`.
+- CI thiếu, đang chạy, bị hủy hoặc thất bại đều chưa đạt. Không dùng kết quả của SHA cũ. Không bỏ qua quy tắc nhánh hay check bắt buộc.
+
+**Kích thước PR:** mặc định ≤ ~400 dòng diff, không tính lock file và file sinh tự động. Vượt ngưỡng thì tách PR, hoặc giải thích trong PR vì sao không tách được. PR tổng hợp vượt ngưỡng phải giải thích vì sao cần đưa cùng đợt và dẫn đủ PR thành phần đã review. Ngưỡng có thể chỉnh theo dự án, phải ghi lại thành quyết định trong `PROGRESS.md`.
 
 Không đề xuất merge khi còn lỗi nghiêm trọng, CI fail hoặc chưa chạy, thay đổi bảo mật/dữ liệu chưa được review, hoặc có tuyên bố kiểm chứng mà không có bằng chứng.
 Ngoại lệ chỉ do Human Owner duyệt, phải ghi rõ lý do và rủi ro. Không được gọi ngoại lệ là "pass".

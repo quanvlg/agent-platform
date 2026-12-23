@@ -588,7 +588,7 @@ cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
     printf '## Acceptance criteria\n- [ ] **AC1**: a\n%s\nBIMAT\n' "$h" >"$BATS_TEST_TMPDIR/s"
     publish_spec <"$BATS_TEST_TMPDIR/s"
     [ "$status" -eq 0 ] || { echo "[$h] $output"; return 1; }
-    [ "$(cut_note)" = "Mục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng (dòng 9), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt." ] || { echo "[$h]"; pr_body; return 1; }
+    [ "$(cut_note)" = "Mục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng hoặc quá dài (dòng 9), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt." ] || { echo "[$h]"; pr_body; return 1; }
     [ "$(pr_body | grep -c BIMAT)" = 0 ]
   done
 }
@@ -603,6 +603,20 @@ cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
     [ "$(table_acs)" = "1 " ]
     [ -z "$(cut_note)" ] || { echo "[$rest]"; pr_body; return 1; }
   done
+}
+
+@test "tiêu đề quá 1000 ký tự: báo mục bị ngắt mà không chạy regex; đúng 1000 thì không báo" {
+  printf '## Acceptance criteria\n- [ ] **AC1**: a\n## %01000d\n' 0 >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(table_acs)" = "1 " ]
+  [ -z "$(cut_note)" ]
+  rm -f "$FAKE_GH_STATE"/pulls/*.json
+  export GITHUB_RUN_ATTEMPT=2
+  printf '## Acceptance criteria\n- [ ] **AC1**: a\n## %01001d\n' 0 >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$(cut_note)" == *"(dòng 9)"* ]]
 }
 
 @test "build: ghi chú dòng ngoài bảng cũng có" {

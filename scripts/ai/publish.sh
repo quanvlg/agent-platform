@@ -171,6 +171,9 @@ outside = [n for n, line in grader["ac_section"](lines) if line.strip() and not 
 
 
 def blank(title):
+    # Regex chậm theo bình phương khi có nhiều <!-- không đóng, nên tiêu đề dài bất thường thì báo luôn.
+    if len(title) > 1000:
+        return True
     # Bỏ chú thích và thẻ HTML, giải mã &nbsp;: không còn chữ hay số thì người đọc không thấy tiêu đề.
     text = html.unescape(re.sub(r"<!--.*?-->|<[^>]*>", "", title))
     return not any(unicodedata.category(c)[0] in "LN" for c in text)
@@ -206,7 +209,7 @@ def numbers(found):
 
 
 if cuts:
-    print("\nMục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng (dòng %s), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt."
+    print("\nMục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng hoặc quá dài (dòng %s), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt."
           % numbers(cuts))
 if outside:
     print("\nSPEC có %d dòng trong mục Acceptance criteria không nằm trong bảng (dòng %s): đọc SPEC trước khi duyệt."

@@ -61,6 +61,16 @@ gh pr list --base main --head testing
 5. Đồng bộ `testing` bằng fast-forward khi nó vẫn ở SHA đã duyệt và `main` vẫn ở SHA merge. Đây là bước đồng bộ duy nhất được phép đẩy trực tiếp, không tạo commit mới. Dùng `git fetch origin main testing` rồi `git push origin origin/main:testing` sau khi kiểm tra hai SHA. Nếu đã có commit mới hoặc push bị từ chối, mở PR đồng bộ `main` → `testing` với các gate của nhánh đích. Không force-push.
 6. Kiểm CI sau đồng bộ. Báo Owner và Boss Control số PR, SHA mới, kết quả CI, trạng thái đồng bộ và phần còn tồn. Ghi kết quả ở PR và cập nhật tiến độ qua PR công việc tiếp theo.
 
+**Đưa bản mới tới repo thử.** Merge vào `main` chưa làm đổi repo thử: nó chỉ dùng `product-ci.yml`, ghim ở `4fd58c4`. Thay đổi có hiệu lực khi nâng SHA.
+
+- [ ] Trước khi merge: bản sửa bộ chấm của TASK-006 đã ở `testing`. Review độc lập tìm ra đầu vào làm `acceptance.sh` đạt sai, nên chưa có bản sửa thì chưa chạy lại hai PR thử [#26](https://github.com/quanvlg/test_multi_agents/pull/26), [#27](https://github.com/quanvlg/test_multi_agents/pull/27).
+- [ ] CI của `main` xanh. Ghi SHA của merge commit, gọi là `P`.
+- [ ] Mở PR vào `quanvlg/test_multi_agents`, đổi SHA trong `platform-ci.yml` thành `P` ở cả `uses` và `platform_ref`. Bộ chấm mới chặt hơn: SPEC có dòng AC sai dạng trước đây lọt thì nay có thể đỏ.
+- [ ] Chạy lại hai ca đó bằng PR mới ở repo thử, ghim `P`: ca #26 phải xanh ở `ci / ci-gate`, ca #27 phải đỏ ở `ci / acceptance`. Thử thêm một SPEC `done`, vì bộ chấm hiện tại chưa chạy trường hợp này trên GitHub.
+- [ ] Sửa câu "`testing` chưa vào `main`" và các PR ghi "(testing)" trong `PROGRESS.md` và `docs/tasks/`.
+
+Hỏng thì làm theo [Migration and rollback](ARCHITECTURE.md#migration-and-rollback); SHA cũ là `4fd58c45a9389a8f2638b1490e5bb07137671f52`. Nếu phải revert merge commit trên `main`, lần sau đưa `testing` vào lại phải revert chính commit revert đó trước.
+
 ## 2. Gỡ LaunchDaemon của Worker cũ
 
 Owner chạy, cần quyền admin:

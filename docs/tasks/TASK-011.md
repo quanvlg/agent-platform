@@ -45,9 +45,11 @@ Patch đã đạt kiểm tra trở thành một PR code đúng phạm vi, SPEC c
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W011-1 | `check_patch.sh` chế độ build | Vừa | TASK-009 | Chờ |
-| W011-2 | `publish.sh` chế độ build | Khó | W011-1, TASK-010 | Chờ |
-| W011-3 | Nối vào workflow và chạy đủ ca | Khó | W011-2 | Chờ |
+| W011-1 | `check_patch.sh` chế độ build | Vừa | TASK-009 | Xong · #36 (main) |
+| W011-2 | `publish.sh` chế độ build | Khó | W011-1, TASK-010 | Xong · #43 (testing) |
+| W011-3 | Nối vào workflow và chạy đủ ca | Khó | W011-2 | Đang làm · phần offline: #51 (testing). Còn: sáu ca trên GitHub |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 Task High: Owner duyệt kế hoạch trước.
 

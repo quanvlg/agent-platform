@@ -103,7 +103,9 @@ Hai cách bố trí sau bị trượt dù test đúng (đã tái hiện): cấu 
 
 **Test bị bỏ trong file đã chạy** không bị phát hiện, vì việc so chỉ tới mức file (đã tái hiện với pytest):
 
-- `pytest.exit(returncode=0)` trong teardown của fixture ở SPEC `done`, hoặc `session.shouldfail` ở SPEC `approved`: các test sau trong file không chạy.
+- Test pytest cố ý dừng phiên bằng một mã thoát trùng với mã được nhận ở bảng trên: các test sau trong file không chạy. Ví dụ, trong teardown của fixture:
+  - `pytest.exit(returncode=0)` khi SPEC `done`, hoặc khi SPEC `approved` có cả Vitest và pytest.
+  - `pytest.exit(returncode=1)` khi SPEC `approved` chỉ có pytest. `session.shouldfail` ở SPEC `approved` cũng vậy.
 - `addopts = "-k ..."` trong cấu hình repo: test không khớp bị loại.
 - Class test có `__init__`: pytest bỏ qua cả class, chỉ in cảnh báo.
 

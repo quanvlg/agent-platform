@@ -532,7 +532,8 @@ $(for i in $(seq 53); do echo "- [ ] **AC$i**: x"; done)"
 }
 
 @test "backtick, backslash trước dấu |, ký tự điều khiển không thoát khỏi code span" {
-  printf '## Acceptance criteria\n- [ ] **AC1**: gọi `f` và ``g``\n- [ ] **AC2**: a \\| @org/team\n- [ ] **AC3**: x\001\xc2\x85y\n' >"$BATS_TEST_TMPDIR/s"
+  stub_check 0 # bản thật đã chặn U+202E bằng mã 7; ở đây kiểm lớp sau
+  printf '## Acceptance criteria\n- [ ] **AC1**: gọi `f` và ``g``\n- [ ] **AC2**: a \\| @org/team\n- [ ] **AC3**: x\001\xe2\x80\xaey\n' >"$BATS_TEST_TMPDIR/s"
   publish_spec <"$BATS_TEST_TMPDIR/s"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   pr_body | grep -qxF '| AC1 | ``` gọi `f` và ``g`` ``` |'

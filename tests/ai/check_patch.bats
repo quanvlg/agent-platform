@@ -703,7 +703,7 @@ EOF
 # Ký tự viết bằng byte vì Bash 3.2 không có \u.
 
 LS=$'\xe2\x80\xa8' PS_=$'\xe2\x80\xa9' RLO=$'\xe2\x80\xae' ZWJ=$'\xe2\x80\x8d' BOM=$'\xef\xbb\xbf'
-KELVIN=$'\xe2\x84\xaa' LONG_S=$'\xc5\xbf' TAG_A=$'\xf3\xa0\x81\x81'
+VS15=$'\xef\xb8\x8e' VS16=$'\xef\xb8\x8f' KELVIN=$'\xe2\x84\xaa' LONG_S=$'\xc5\xbf' TAG_A=$'\xf3\xa0\x81\x81'
 
 # add_blob <đường dẫn>: thêm mục vào index của bản làm việc, không cần file trên đĩa.
 add_blob() {
@@ -813,14 +813,51 @@ pad() {
 }
 
 @test "ký tự không hiển thị trong code: từ chối" {
-  # Lần lượt U+00AD 034F 115F 1160 17B4 180B 180E 3164 FE00 FE0D FFA0 FFF9 1BCA0 1D173.
+  # Lần lượt U+00AD 034F 115F 1160 17B4 180B 180E 3164 FE00 FE0D FFA0 FFF9 1BCA0 1D173 13430 13441 13455 16FE4.
   # U+3164 là tên biến hợp lệ trong JavaScript.
   for c in $'\xc2\xad' $'\xcd\x8f' $'\xe1\x85\x9f' $'\xe1\x85\xa0' $'\xe1\x9e\xb4' $'\xe1\xa0\x8b' \
     $'\xe1\xa0\x8e' $'\xe3\x85\xa4' $'\xef\xb8\x80' $'\xef\xb8\x8d' $'\xef\xbe\xa0' $'\xef\xbf\xb9' \
-    $'\xf0\x9b\xb2\xa0' $'\xf0\x9d\x85\xb3'; do
+    $'\xf0\x9b\xb2\xa0' $'\xf0\x9d\x85\xb3' $'\xf0\x93\x90\xb0' $'\xf0\x93\x91\x81' $'\xf0\x93\x91\x95' $'\xf0\x96\xbf\xa4'; do
     build_good; printf 'const a%s = 1;\n' "$c" > "$W/src/x.ts"; mkpatch
-    hides 'src/x.ts' "$c" || return 1
+    hides 'src/x.ts' "$c" || { printf '%s' "$c" | od -An -tx1; return 1; }
   done
+}
+
+@test "U+FE0E, U+FE0F ngoài emoji: từ chối" {
+  # Hai ký tự này không hiển thị mà hợp lệ trong tên biến, nên ok và ok + U+FE0F là hai biến khác nhau.
+  # Các ca: sau chữ, sau số, đầu dòng, sau khoảng trắng, hai ký tự liền nhau, keycap thiếu U+20E3.
+  heart=$'\xe2\x9d\xa4'
+  for vs in "$VS15" "$VS16"; do
+    for text in "const ok$vs = 1;" "const a1$vs = 1;" "$vs// a" "// $vs" "// $heart$vs$vs" "// 1$vs a"; do
+      build_good; printf 'const a = 1;\n%s\n' "$text" > "$W/src/x.ts"; mkpatch
+      hides 'src/x.ts' "$vs" || { echo "$text"; return 1; }
+    done
+  done
+  build_good; { printf '// a'; for ((i = 0; i < 1500; i++)); do printf '%s' "$VS15$VS16"; done; echo; } > "$W/src/x.ts"; mkpatch
+  hides 'U+FE0E: src/x.ts' "$VS15" || return 1
+  build_good; printf '%s// đầu file\n' "$VS16" > "$W/src/x.ts"; mkpatch
+  hides 'U+FE0F: src/x.ts' "$VS16" || return 1
+  build_good; put "src/a$VS16.ts"; mkpatch
+  rejected 'đường dẫn có ký tự ẩn U+FE0F'
+}
+
+@test "chữ i thông tin (U+2139) đi cùng U+FE0F: từ chối, vì U+2139 dùng được trong tên biến" {
+  build_good; put docs/a.md; printf '\xe2\x84\xb9%s Ghi chú\n' "$VS16" > "$W/docs/a.md"; mkpatch
+  hides 'U+FE0F: docs/a.md' "$VS16"
+}
+
+@test "emoji cần U+FE0F và cờ Việt Nam: chấp nhận" {
+  build_good
+  {
+    # Tim; cảnh báo; keycap 1 và #; cờ cầu vồng; hai dấu chấm than; mũi tên hai chiều; ô vuông nhỏ
+    printf '// \xe2\x9d\xa4%s \xe2\x9a\xa0%s 1%s\xe2\x83\xa3 #%s\xe2\x83\xa3' "$VS16" "$VS16" "$VS16" "$VS16"
+    printf ' \xf0\x9f\x8f\xb3%s%s\xf0\x9f\x8c\x88' "$VS16" "$ZWJ"
+    printf ' \xe2\x80\xbc%s \xe2\x86\x94%s \xe2\x97\xbc%s' "$VS16" "$VS16" "$VS16"
+    # Cờ Việt Nam; tim dạng chữ (U+FE0E)
+    printf ' \xf0\x9f\x87\xbb\xf0\x9f\x87\xb3 \xe2\x9d\xa4%s\n' "$VS15"
+  } > "$W/src/x.ts"
+  mkpatch
+  accepted
 }
 
 @test "ký tự định dạng ẩn trong tên file: từ chối, không in lại" {

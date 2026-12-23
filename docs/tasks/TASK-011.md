@@ -162,5 +162,15 @@ Sau đó review độc lập và bug hunt.
   - Thử đột biến: 37/38 bị bắt. Con còn lại bỏ chốt kiểm số trường của `git diff --raw`; chốt này phòng output git hỏng, không dựng được bằng patch
   - Patch thật của issue 901, 902, 903: đạt ở cả chế độ build và plan
   - NOT-RUN: Linux (Docker không chạy, chờ CI); ShellCheck, actionlint, zizmor (máy chưa cài, `check.sh` báo SKIP)
-  - Giới hạn: một dòng dài vẫn tính là 1 dòng, tới trần 64 KiB, nên người duyệt PR phải để ý; U+FE0E và U+FE0F được phép ở mọi chỗ vì emoji cần, nên vẫn giấu được một ít dữ liệu; các ký tự điều khiển khác (vd ESC, U+0085) không bị chặn
+  - Giới hạn: một dòng dài vẫn tính là 1 dòng, tới trần 64 KiB, nên người duyệt PR phải để ý; U+FE0E và U+FE0F được phép ở mọi chỗ (đã siết ở mục dưới); các ký tự điều khiển khác (vd ESC, U+0085) không bị chặn
   - Người viết bản sửa cũng là người săn lỗi, nên lượt này không tính là độc lập
+- Sửa sau review `c9afd4f` (2026-12-23, nhánh `fix/TASK-011-patch-content`, phiên Claude Code khác phiên viết; chờ Supervisor review):
+  - Lỗi: `ok` và `ok` + U+FE0F là hai biến khác nhau trong JavaScript và Python mà người duyệt không thấy; chuỗi 3000 ký tự loại này cũng lọt. Nay U+FE0E, U+FE0F chỉ được đứng ngay sau emoji (nhóm So, hoặc U+203C, U+2049, U+2194, U+3030, U+25FB đến U+25FE), hoặc trong phím số (`0-9 # *` + ký tự đó + U+20E3)
+  - Test đỏ trước khi sửa: "U+FE0E, U+FE0F ngoài emoji: từ chối". Đối chứng xanh cả trước và sau. 5 đột biến ở phần mới đều bị bắt
+  - `publish.bats`: trả lại mẫu U+202E cũ, dùng `check_patch` giả, để vẫn kiểm nhóm Cf ở `publish.sh`
+  - Giới hạn, không sửa: script đọc cả file sau patch, nên file có sẵn U+200B, CR lẻ hoặc không phải UTF-8 thì AI không sửa được, kể cả ở dòng khác
+  - Giới hạn, không sửa: chặn nhầm cờ England, Scotland, Wales (ký tự tag), U+200C trong tiếng Ba Tư. Emoji chữ i thông tin (U+2139 + U+FE0F) cũng bị chặn với mã 7, kể cả trong tài liệu, vì U+2139 dùng được trong tên biến; có test chốt
+  - Giới hạn, không sửa: chữ dễ nhầm như `а` Cyrillic trong tên biến và tên file vẫn lọt; người duyệt PR phải để ý
+  - Bug hunt (bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng; `check_patch.sh`): 1 phát hiện được xác nhận, mức thấp: vài ký tự chữ cổ khó thấy dùng được trong tên biến. Đã sửa, test đỏ trước: thêm U+13430 đến U+13455 (điều khiển và khoảng trống Ai Cập) và U+16FE4 (Khiết Đan) vào danh sách chặn
+  - Giới hạn, không sửa: dấu nối chữ cổ U+2D7F, U+1107F, U+113D0, U+11A47, U+11A99, U+11F42, U+1BC9D vẫn dùng được trong tên biến. Chưa kiểm GitHub hiển thị chúng ra sao
+  - Đã chạy trên WSL2, trước khi đồng bộ `testing`: `check_patch.bats` 91/91, `publish.bats` 34/34; `thu_check_patch.py`: ba ca giấu tên biến và chuỗi dài nay mã 7, các ca khác không đổi

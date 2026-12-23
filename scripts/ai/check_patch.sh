@@ -35,13 +35,17 @@ unicode_check='
 import re, subprocess, sys, unicodedata
 
 # Người duyệt không thấy nhưng model và trình biên dịch đọc được: Default_Ignorable_Code_Point của
-# Unicode, thêm U+FFF9-FFFB. ZWJ xét riêng; U+FE0E và U+FE0F được phép vì emoji thường cần.
+# Unicode, thêm U+FFF9-FFFB, điều khiển chữ Ai Cập và U+16FE4 (hợp lệ trong tên biến). ZWJ, U+FE0E và U+FE0F xét riêng vì emoji cần.
 HIDDEN = ("\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200c\u200e\u200f"
           "\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffb"
-          "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff")
+          "\U00013430-\U00013455\U00016fe4\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff")
 BAD = re.compile("\0|\r(?!\n)|[\u2028\u2029%s]" % HIDDEN)
 UNSAFE = re.compile("[\0-\x1f\x7f-\x9f\u200d\u2028\u2029\ud800-\udfff%s]" % HIDDEN)
 ZWJ = "\u200d"
+VS = "[\ufe0e\ufe0f]"
+# Emoji ngoài nhóm So đi cùng U+FE0F: hai dấu chấm than, chấm than hỏi, mũi tên hai chiều, gạch sóng, ô vuông.
+# Không thêm chữ, số hay dấu dùng được trong tên biến.
+OTHER_EMOJI = "\u203c\u2049\u2194\u3030\u25fb\u25fc\u25fd\u25fe"
 # Màu da và cách hiển thị đứng giữa emoji và ZWJ.
 MODIFIER = "\ufe0e\ufe0f\U0001f3fb\U0001f3fc\U0001f3fd\U0001f3fe\U0001f3ff"
 
@@ -65,7 +69,8 @@ def is_emoji(c):
 
 
 def bad_char(text):
-    """Ký tự bị cấm đầu tiên, hoặc None. ZWJ chỉ được nằm giữa hai emoji."""
+    """Ký tự bị cấm đầu tiên, hoặc None. ZWJ chỉ được nằm giữa hai emoji; U+FE0E, U+FE0F chỉ được
+    đứng ngay sau emoji hoặc trong phím số (1 + U+FE0F + U+20E3)."""
     found = BAD.search(text)
     if found:
         return found.group()
@@ -75,6 +80,11 @@ def bad_char(text):
             i -= 1
         if i < 0 or not is_emoji(text[i]) or not is_emoji(text[m.end():m.end() + 1] or "x"):
             return ZWJ
+    for m in re.finditer(VS, text):
+        before = text[m.start() - 1:m.start()] or "x"
+        keycap = before in "0123456789#*" and text[m.end():m.end() + 1] == "\u20e3"
+        if not (keycap or before in OTHER_EMOJI or is_emoji(before)):
+            return m.group()
     return None
 
 

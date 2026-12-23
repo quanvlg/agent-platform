@@ -45,9 +45,11 @@ Patch đã đạt kiểm tra trở thành một PR code đúng phạm vi, SPEC c
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W011-1 | `check_patch.sh` chế độ build | Vừa | TASK-009 | Chờ |
-| W011-2 | `publish.sh` chế độ build | Khó | W011-1, TASK-010 | Chờ |
-| W011-3 | Nối vào workflow và chạy đủ ca | Khó | W011-2 | Chờ |
+| W011-1 | `check_patch.sh` chế độ build | Vừa | TASK-009 | Xong · #36 (main) |
+| W011-2 | `publish.sh` chế độ build | Khó | W011-1, TASK-010 | Xong · #43 (testing) |
+| W011-3 | Nối vào workflow và chạy đủ ca | Khó | W011-2 | Đang làm · phần offline: #51 (testing). Còn: sáu ca trên GitHub |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 Task High: Owner duyệt kế hoạch trước.
 
@@ -56,7 +58,7 @@ Task High: Owner duyệt kế hoạch trước.
 - **Nhánh:** `feat/TASK-011-w1-check-build`
 - **Được sửa:** `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`
 
-1. Cấm: `spec/**`, `tests/acceptance/**`, `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`, `scripts/ai/**`, `ai/**`, `package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock` ở **mọi** thư mục; và cấu hình chạy test hoặc lint như `vitest.config.*`, `eslint.config.*`, `tsconfig*.json`, `conftest.py`, `.npmrc`.
+1. Cấm: `spec/**`, `tests/acceptance/**`, `.github/**`, `.claude/**`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `CODEOWNERS`, `.tool-versions`, `scripts/**`, `tools/**`, `ai/**`, `package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock` ở **mọi** thư mục; và cấu hình chạy test hoặc lint như `vitest.config.*`, `eslint.config.*`, `tsconfig*.json`, `conftest.py`, `.npmrc`.
 2. So tên không phân biệt hoa thường, để `.GitHub/` không lọt.
 3. Giới hạn cỡ S gồm cả thay đổi trạng thái SPEC: tối đa 5 file và 150 dòng thêm cộng xoá. Script trừ sẵn 1 file và 2 dòng cho SPEC.
 4. Mỗi mục cấm có một test; thêm test ở đúng ngưỡng và quá ngưỡng một đơn vị.
@@ -156,3 +158,10 @@ Sau đó review độc lập và bug hunt.
   - Test đỏ trước khi sửa: 3 test. Chưa chạy trên GitHub
   - Sửa sau review của phiên khác: tiêu đề `## ` rỗng, hoặc chỉ có chú thích hay thẻ HTML, làm bộ chấm coi mục Acceptance criteria đã hết trong khi người đọc không thấy chỗ ngắt. Nay phía trên bảng ghi số dòng của tiêu đề đó. Tiêu đề dài quá 1000 ký tự cũng được báo, để khỏi chạy regex chậm trên dữ liệu không tin cậy. Bộ chấm không đổi. Test đỏ trước khi sửa: 1; 6 đột biến đều bị bắt
   - Giới hạn, không sửa: `## x` nằm trong code fence hoặc trong chú thích HTML nhiều dòng cũng ngắt mục sớm. Dòng mở fence hay chú thích vẫn được đếm nên cảnh báo vẫn có, nhưng số dòng thiếu
+- Báo cáo chặn `tools/` ở chế độ build (2026-12-23, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ tác giả `check_patch.sh` review):
+  - Đã đổi: `scripts/ai/check_patch.sh`, `tests/ai/check_patch.bats`, `bootstrap/product/AGENTS.md`, `ai/prompts/worker.md`
+  - Tái hiện trước khi sửa, với `check_patch.sh` và `verify.sh` thật trên bản sao tạm: code sai vẫn được `verify` cho đạt khi patch sửa file `setupFiles` tên lạ, plugin pytest tên lạ, hoặc script lint trong `tools/`. Không có phần gian thì cùng code đó bị `fail_code`. Repo thử hiện không có cấu hình kiểu này
+  - Nay cấm `tools/**` ở gốc, giống `scripts/**`. File cấu hình trỏ tới bằng tên lạ thì chỉ có quy ước trong `AGENTS.md`: đặt trong `scripts/`, `tools/`, hoặc dùng tên đã cấm sẵn. Script không kiểm quy ước này
+  - **Còn hở, đã tái hiện:** code sản phẩm import `vitest` rồi ghi đè `toBe` thì `verify` vẫn đạt, không cần sửa file cấu hình nào, vì code đó chạy cùng tiến trình với test. Chặn theo đường dẫn không kín được; **người duyệt PR phải đọc diff**
+  - Đánh đổi: AI không làm được việc hợp lệ trong `tools/`. Ở repo thử, Owner phải tự sửa `tools/docs-builder`
+  - Test đỏ trước khi sửa: 3 test

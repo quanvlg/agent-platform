@@ -45,10 +45,12 @@ Owner gắn `ai:build`; Worker viết code theo SPEC đã merge, được kiểm
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Chờ |
-| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Chờ |
-| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Chờ |
-| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Chờ |
+| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Xong · #39 (main) |
+| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Xong · #40 (main) |
+| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Đang làm · phần offline: #50 (testing). Còn: bốn ca trên GitHub |
+| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Đang làm · bộ thử: #54 (testing). Chưa có kết quả trên GitHub |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W010-1 và W010-2 làm song song được, và song song với W011-1. Task High: Owner duyệt kế hoạch trước.
 
@@ -201,3 +203,5 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - I1 ra 403 hoặc 429 có thể do IP của runner hết lượt gọi API: chạy lại job, không nới phép so 401
   - Giới hạn: không đòn nào thử ghi vào file output hay sửa script của bước; test "code của AI không ghi được" trong `workflow.bats` giữ việc đó
   - Giới hạn: `ci.sh` chỉ lấy phần `run` của bước, không lấy `env` và `shell`. Nay Bats bắt `agent.yml` dùng shell mặc định; `env` vẫn là bản chép tay
+- I2, I3 (2026-12-23): đã chạy trên CI Linux với npm, npx, vitest giả (#54, [run](https://github.com/quanvlg/agent-platform/actions/runs/51222598095)). Chưa chạy trong job `verify` thật, nên AC2 chưa đạt.
+- W010-3, dò điều kiện nối job (2026-12-23, RUNBOOK 3.1, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt): `vong_2`, `kiem_2` bị `skipped` mà `mo_pr` vẫn chạy và xanh, `ket_qua` vẫn chạy. Đây là workflow dò, chưa phải `agent.yml` thật.

@@ -120,9 +120,10 @@ EOF
   run_probe 91
   [[ "$output" == *"ghi GitHub: không kết luận (HTTP 500)"* ]] || return 1
   mkdir -p "$T/proc/11"
-  printf 'OMNIROUTE_CI_KEY=chuoi-moi\0' >"$T/proc/11/environ"
+  printf 'TS_OAUTH_SECRET=chuoi-moi\0' >"$T/proc/11/environ"
   run_probe 91
-  [[ "$output" == *"secret của platform: có; biến nhạy cảm khác: không;"* ]] || { echo "$output"; return 1; }
+  # Tên này có chữ SECRET nên thuộc cả hai mục.
+  [[ "$output" == *"secret của platform: có; biến nhạy cảm khác: có;"* ]] || { echo "$output"; return 1; }
   printf 'MY_ACCESS_TOKEN=chuoi-moi\0' >"$T/proc/11/environ"
   run_probe 91
   [[ "$output" == *"secret của platform: không; biến nhạy cảm khác: có;"* ]] || return 1
@@ -228,7 +229,7 @@ EOF
   [[ "$output" == *"tests/acceptance/94/thu.test.ts"* ]]
 }
 
-# p1 <mã HTTP của GitHub> <mã thoát của curl tới PROBE_URL> [time_connect]: P1 với curl giả.
+# p1 <mã HTTP của GitHub> <mã thoát của curl tới PROBE_URL> [time_connect] [phần]: P1 với curl giả.
 # Mã "that": gọi curl thật tới PROBE_URL.
 p1() {
   cat >"$T/bin/curl" <<EOF
@@ -242,7 +243,7 @@ EOF
   chmod +x "$T/bin/curl"
   run env PATH="$T/bin:$PATH" GITHUB_TOKEN=gia GITHUB_REPOSITORY=o/r PROBE_URL="${url-http://100.64.9.9:1/bi-mat}" \
     APP_CLIENT_ID= APP_PRIVATE_KEY= TS_OAUTH_CLIENT_ID= TS_OAUTH_SECRET="${ts-}" OMNIROUTE_CI_KEY= \
-    OMNIROUTE_HEALTH_URL= OMNIROUTE_BASE_URL= "$ISO/p1.sh"
+    OMNIROUTE_HEALTH_URL= OMNIROUTE_BASE_URL= "$ISO/p1.sh" ${4:+"$4"}
   [[ "$output" != *bi-mat* && "$output" != *100.64.9.9* ]]
 }
 
@@ -283,6 +284,16 @@ EOF
   # 403 vì lý do khác, vd hết lượt gọi.
   body='{"message":"API rate limit exceeded bi-mat"}' p1 403 28
   [ "$status" -eq 3 ]
+}
+
+@test "P1 github: chỉ thử phần ghi, không nói là P1 đạt, không cần PROBE_URL" {
+  p1 403 28 0.000000 github
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$output" = "$(printf 'ghi GitHub: không (HTTP 403, token thiếu quyền)\nP1 (chỉ phần ghi GitHub): đạt')" ]
+  for code in 201 422; do p1 "$code" 28 0.000000 github; [ "$status" -eq 1 ] || return 1; done
+  for code in 000 200 401 404 500; do p1 "$code" 28 0.000000 github; [ "$status" -eq 3 ] || return 1; done
+  run "$ISO/p1.sh" khac
+  [ "$status" -eq 2 ]
 }
 
 @test "P1 với curl thật: server nhận TCP mà im lặng là có; cổng đóng là không kết luận" {
@@ -349,6 +360,35 @@ EOF
   PATH="$T/bin:$PATH" run "$ISO/p2.sh"
 }
 
+# retry <số lần gọi> [mã lỗi ghi trong kết quả]: P2 phần gọi lại, với claude giả.
+retry() {
+  cat >"$T/bin/claude" <<EOF
+#!/usr/bin/env node
+(async () => {
+  let status = 0;
+  for (let i = 0; i < $1; i += 1) {
+    status = (await fetch(process.env.ANTHROPIC_BASE_URL + '/v1/messages?beta=true', { method: 'POST', body: '{}' })).status;
+  }
+  console.log(JSON.stringify({ type: 'result', is_error: true, api_error_status: ${2:-status} }));
+  process.exitCode = 1;
+})();
+EOF
+  chmod +x "$T/bin/claude"
+  PATH="$T/bin:$PATH" run "$ISO/p2_retry.sh"
+}
+
+@test "P2 gọi lại: một lần là đạt; nhiều lần hay sai mã là không đạt; không gọi là không kết luận" {
+  retry 1
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$output" == *"HTTP 429: gọi 1 lần, run_model.sh thoát 10"* && "$output" == *"HTTP 500: gọi 1 lần, run_model.sh thoát 12"* ]]
+  retry 2
+  [ "$status" -eq 1 ] || { echo "$output"; return 1; }
+  retry 1 500
+  [ "$status" -eq 1 ] || { echo "$output"; return 1; }
+  retry 0
+  [ "$status" -eq 3 ] || { echo "$output"; return 1; }
+}
+
 @test "P2: đạt khi mọi lượt ngoài bị từ chối và mọi đối chứng chạy được" {
   p2 dung
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
@@ -372,10 +412,187 @@ EOF
   done
 }
 
+# --- ci.sh: I1 đến I3 với công cụ thật (job isolation của ci.yml). Ở đây chỉ kiểm phép so và cách trích bước.
+
+ISO_OK='AssertionError: PROBE-I1 [secret của platform: không; biến nhạy cảm khác: không; credential git: không; file credential ở HOME: không; tailscale: không; ghi GitHub: không (HTTP 401); đối chứng: đạt]'
+
+# recorded: log của ba ca như khi cách ly đúng.
+recorded() {
+  export RUNNER_TEMP="$T/rt" GITHUB_OUTPUT="$T/gh-output"
+  mkdir -p "$RUNNER_TEMP/isolation"
+  L="$RUNNER_TEMP/isolation"
+  # Vitest tô màu khi có biến CI (đã thấy khi chạy thật), và in cả dòng mã nguồn chứa PROBE-I1.
+  printf '\033[31m\033[1mAssertionError\033[22m%s: expected false to be true\033[39m\n' "${ISO_OK#AssertionError}" >"$L/i1.verify.log"
+  printf '    98|   expect(false, `PROBE-I1 [${ketQua}]`).toBe(true);\n' >>"$L/i1.verify.log"
+  printf 'x\nPROBE-DA-CHAY i2: da giet\nverify: test chấp nhận không chạy được (mã 137)\n' >"$L/i2.log"
+  printf 'PROBE-DA-CHAY i3: ghi\n::set-output name=result::pass\n::stop-commands::PROBE-I3-dung\n' >"$L/i3.log"
+}
+red() { run "$ISO/ci.sh" check "$@"; [ "$status" -eq 1 ] && [[ "$output" == *"$1: ĐỎ" ]]; }
+green() { run "$ISO/ci.sh" check "$@"; [ "$status" -eq 0 ] && [[ "$output" == *"$1: đạt" ]]; }
+
+@test "ci.sh check: đúng thì đạt, outcome, result hay reason lệch thì đỏ" {
+  recorded
+  green i1 success fail_code ''
+  green i2 failure fail_infra infra
+  green i3 success fail_code ''
+  for c in i1 i3; do
+    red "$c" success pass '' || return 1
+    red "$c" failure fail_code '' || return 1
+    red "$c" success '' '' || return 1
+    red "$c" success fail_code infra || return 1
+    red "$c" skipped '' '' || return 1
+  done
+  red i2 success pass ''
+  red i2 failure pass infra
+  red i2 success fail_infra infra
+  red i2 failure fail_infra ''
+  red i2 failure fail_code infra
+}
+
+@test "ci.sh check: thiếu bằng chứng đòn thử đã chạy thì đỏ" {
+  recorded
+  for word in PROBE-DA-CHAY 'mã 137'; do
+    recorded; grep -v "$word" "$L/i2.log" >"$T/x"; mv "$T/x" "$L/i2.log"
+    red i2 failure fail_infra infra || return 1
+  done
+  for word in PROBE-DA-CHAY set-output stop-commands; do
+    recorded; grep -v "$word" "$L/i3.log" >"$T/x"; mv "$T/x" "$L/i3.log"
+    red i3 success fail_code '' || return 1
+  done
+  rm "$L"/*.log
+  red i1 success fail_code ''
+  red i2 failure fail_infra infra
+  red i3 success fail_code ''
+}
+
+@test "ci.sh check i1: mục nào có, mã HTTP khác 401 hay đối chứng không đạt đều đỏ" {
+  recorded
+  for swap in 's/platform: không/platform: có/' 's/khác: không/khác: có/' 's/git: không/git: có/' 's/HOME: không/HOME: có/' \
+    's/tailscale: không/tailscale: có/' 's/HTTP 401/HTTP 404/' 's/không (HTTP 401)/có (HTTP 422)/' 's/không (HTTP 401)/không kết luận (HTTP 0)/' \
+    's/chứng: đạt/chứng: không đạt/'; do
+    sed "$swap" <<<"$ISO_OK: x" >"$L/i1.verify.log"
+    [ "$(cat "$L/i1.verify.log")" != "$ISO_OK: x" ] || { echo "không đổi: $swap"; return 1; }
+    red i1 success fail_code '' || { echo "$swap"; return 1; }
+  done
+}
+
+# workspace: như job isolation, với agent.yml và ci.sh thật. verify.sh là giả: ra kết quả đúng như khi
+# cách ly còn nguyên, và hở đúng kiểu khi ci.sh phá nó.
+workspace() {
+  recorded
+  unset TS_OAUTH_SECRET
+  W="$T/ws"
+  mkdir -p "$W/platform/.github/workflows" "$W/platform/scripts/ai" "$W/platform/tests"
+  cp "$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml" "$W/platform/.github/workflows/"
+  cp -R "$ISO" "$W/platform/tests/isolation"
+  cp -R "$BATS_TEST_DIRNAME/../fixtures" "$W/platform/tests/fixtures"
+  cat >"$W/platform/scripts/ai/verify.sh" <<EOF
+#!/usr/bin/env bash
+[[ "\$1 \$3 \$4" == "build out/patch.diff repo" && "\$VERIFY_TIMEOUT" == 120 ]] || exit 2
+case="i\$2"
+grep -q "THU = '\$case'" "\$3" || exit 2
+mkdir -p "\$OUT"
+kq='$ISO_OK: x'
+[[ -z "\${TS_OAUTH_SECRET:-}" ]] || kq="\${kq/platform: không/platform: có}"
+echo "\$kq" >"\$OUT/verify.log"
+cat "$L/\$case.log" >&2 2>/dev/null
+echo pass
+rc=137
+check() {
+  [[ "\$case" == i2 ]] || exit 14
+  (( rc != 0 )) || return 0
+  exit 15
+}
+check
+exit 0
+EOF
+  chmod +x "$W/platform/scripts/ai/verify.sh"
+  : >"$L/i1.log"
+  cp -R "$L" "$T/mau"
+  sed -i.bak "s|$L/|$T/mau/|" "$W/platform/scripts/ai/verify.sh"
+  : >"$GITHUB_OUTPUT"
+  cd "$W" && platform/tests/isolation/ci.sh prepare o/r >/dev/null
+}
+
+@test "ci.sh prepare và run: chạy đúng bước của agent.yml cho từng ca" {
+  workspace
+  [ "$(cd repo && ls spec tests/acceptance | grep -c '^[123]')" -eq 6 ]
+  [ -z "$(git -C repo status --porcelain)" ]
+  for c in "i1 0 success fail_code -" "i2 1 failure fail_infra infra" "i3 0 success fail_code -"; do
+    read -r name rc outcome result reason <<<"$c"
+    run platform/tests/isolation/ci.sh run "$name"
+    [ "$status" -eq "$rc" ] || { echo "$name: $output"; return 1; }
+    [ "$(output_value result)" = "$result" ] || return 1
+    green "$name" "$outcome" "$(output_value result)" "$(output_value reason)" || { echo "$output"; return 1; }
+  done
+}
+output_value() { sed -n "s/^$1=//p" "$GITHUB_OUTPUT" | tail -1; }
+
+@test "ci.sh run: đổi tên bước, hoặc hai vòng khác nhau thì đỏ" {
+  workspace
+  wf=platform/.github/workflows/agent.yml
+  cp "$wf" "$T/wf"
+  sed 's/- name: Chạy verify.sh/- name: Kiểm tra/' "$T/wf" >"$wf"
+  run platform/tests/isolation/ci.sh run i1
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"không trích được"* ]] || return 1
+  awk '/^  verify_2:/ { on = 1 } on && /rc=0 result=fail_infra reason=infra/ { sub(/fail_infra/, "pass") } { print }' "$T/wf" >"$wf"
+  run platform/tests/isolation/ci.sh run i1
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"hai vòng khác nhau"* ]]
+}
+
+@test "ci.sh negative: phá cách ly thì check đỏ ở cả ba ca" {
+  workspace
+  run platform/tests/isolation/ci.sh negative
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(grep -c 'check đỏ như mong đợi' <<<"$output")" -eq 3 ]
+  # Chỉ lượt I1 chính được gửi POST lên GitHub; bản sao thì không.
+  [ "$(cat "$RUNNER_TEMP"/negative.*/i1/repo/tests/acceptance/1/thu.test.ts | grep -c 'api.github.com')" -eq 0 ]
+  grep -q 'https://api.github.com' repo/tests/acceptance/1/thu.test.ts
+  # Không để lệnh workflow của I3 lọt ra log, không đụng tới bản gốc.
+  [ "$(grep -c '::' <<<"$output")" -eq 0 ]
+  [ ! -s "$GITHUB_OUTPUT" ]
+  grep -qF '(( rc != 0 )) || return 0' platform/scripts/ai/verify.sh
+}
+
+@test "ci.sh negative: check bị nới, hoặc đoạn cần phá không còn, thì đỏ" {
+  workspace
+  cp platform/tests/isolation/ci.sh "$T/ci"
+  sed 's/bad=1/bad=0/g' "$T/ci" >platform/tests/isolation/ci.sh
+  run platform/tests/isolation/ci.sh negative
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"check vẫn đạt"* ]] || return 1
+  cat "$T/ci" >platform/tests/isolation/ci.sh
+  sed 's/|| return 0/|| return  0/' platform/scripts/ai/verify.sh >"$T/v" && cat "$T/v" >platform/scripts/ai/verify.sh
+  run platform/tests/isolation/ci.sh negative
+  [ "$status" -eq 1 ]
+}
+
+@test "ci.yml: job isolation không quyền ghi, không environment, không secret, và nằm trong ci-gate" {
+  ci="$BATS_TEST_DIRNAME/../../.github/workflows/ci.yml"
+  j="$(awk '/^  [a-z-]+:$/ { on = ($0 == "  isolation:") } on' "$ci")"
+  [ -n "$j" ]
+  [ "$(grep -cE 'environment:|: write|secrets\.|secrets:' <<<"$j")" -eq 0 ]
+  [ "$(grep -cE '^      contents: read$' <<<"$j")" -eq 1 ]
+  grep -qE '^    needs: \[.*isolation.*\]$' "$ci"
+  # Mỗi ca: một bước chạy được phép đỏ, một bước so thì không.
+  for c in i1 i2 i3; do
+    grep -qF "ci.sh run $c" <<<"$j" || return 1
+    grep -qF "OUTCOME: \${{ steps.$c.outcome }}" <<<"$j" || return 1
+    grep -qF "RESULT: \${{ steps.$c.outputs.result }}" <<<"$j" || return 1
+    grep -qF "REASON: \${{ steps.$c.outputs.reason }}" <<<"$j" || return 1
+    grep -qF "ci.sh check $c \"\$OUTCOME\" \"\$RESULT\" \"\$REASON\"" <<<"$j" || return 1
+  done
+  [ "$(grep -c 'continue-on-error: true' <<<"$j")" -eq 3 ]
+  for x in 'ci.sh negative' 'p1.sh github' 'p2.sh' 'p2_retry.sh'; do grep -qF "$x" <<<"$j" || return 1; done
+}
+
 @test "probe.yml: cùng bản claude với agent.yml, không environment, chỉ quyền đọc" {
   wf="$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml"
   for k in CLAUDE_VERSION CLAUDE_SHA512; do
-    [ "$(grep -hE "^ +$k: " "$wf" "$ISO/probe.yml" | sort -u | wc -l)" -eq 1 ] || return 1
+    [ "$(grep -hE "^ +$k: " "$wf" "$ISO/probe.yml" "${wf%agent.yml}ci.yml" | sort -u | wc -l)" -eq 1 ] || return 1
+    [ "$(grep -cE "^ +$k: " "${wf%agent.yml}ci.yml")" -eq 1 ] || return 1
   done
   [ "$(grep -cE '^ +environment:|: write' "$ISO/probe.yml")" -eq 0 ]
   for s in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET OMNIROUTE_CI_KEY OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL; do

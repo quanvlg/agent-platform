@@ -173,3 +173,5 @@ W003-1 và W003-2 làm song song được.
 - Báo cáo W003-1 (2026-12-22): README GĐ2 và lịch janitor, PR #13. Chưa mở giao diện GitHub để kiểm nhãn nút.
 
 - W003-3 (2026-12-22, theo uỷ quyền của Owner): Supervisor đã tạo environment `ai-publish` và `ai-agent` (chỉ nhánh `main`), biến `AI_ENABLED=false`, nhánh `ledger`. `check_setup.sh` còn FAIL hai mục: 4 secret và biến `OMNIROUTE_HEALTH_URL`. Owner phải tự làm phần App, Tailscale và secret. Đổi `AI_ENABLED` thành `true` sau khi mọi mục PASS.
+
+- W003-4, giả định thứ ba (2026-12-23): đúng. Workflow dò ở RUNBOOK 3.1, nhánh `probe/hanh-vi` của repo thử, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt cùng kết quả: bước ghi output rồi lỗi thì job `failure` và job sau (`ket_qua`, đóng vai `finalize`) vẫn đọc được output. Hai giả định kia và 8 kịch bản chưa chạy.

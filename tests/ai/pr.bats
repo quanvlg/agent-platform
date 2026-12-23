@@ -176,3 +176,52 @@ body_of() { jq -r .body "$FAKE_GH_STATE/pulls/$1.json"; }
   [ "$status" -eq 6 ]
   [ "$(posts)" -eq 0 ]
 }
+
+# lost <0|1>: POST tạo PR trả 502; 1 là server đã tạo xong rồi mới mất phản hồi.
+lost() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/gh" <<SH
+#!/usr/bin/env bash
+if [[ "\$*" == *"POST repos/o/r/pulls"* ]]; then
+  [[ $1 == 0 ]] || "$BATS_TEST_DIRNAME/fixtures/gh" "\$@" > /dev/null
+  touch "$BATS_TEST_TMPDIR/posted"
+  echo "gh: Bad Gateway (HTTP 502)" >&2
+  exit 1
+fi
+[[ ! -f "$BATS_TEST_TMPDIR/posted" || -z "\${FAIL_AFTER:-}" ]] || export FAKE_GH_FAIL="GET repos/o/r/pulls?state=open&per_page=100=500"
+exec "$BATS_TEST_DIRNAME/fixtures/gh" "\$@"
+SH
+  chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+# ensure mà chỉ giữ stdout: nơi gọi đọc số PR từ đó.
+number() { run bash -c 'bash "$@" 2>/dev/null' _ "$AI/pr.sh" ensure build 42 ai/build-42-9001-1 "$P" "$B" T "$BODY"; }
+
+@test "tạo xong nhưng phản hồi 502: tìm lại và trả số PR" {
+  lost 1
+  number
+  [ "$status" -eq 0 ]
+  [ "$output" = 501 ]
+  [ "$(posts)" -eq 1 ]
+}
+
+@test "502 mà chưa tạo, hoặc không tìm lại được: thoát 1, không in gì, không tạo lại" {
+  lost 0
+  number
+  [ "$status" -eq 1 ]
+  [ -z "$output" ]
+  rm -f "$BATS_TEST_TMPDIR/posted"
+  lost 1
+  FAIL_AFTER=1 number
+  [ "$status" -eq 1 ]
+  [ -z "$output" ]
+  [ "$(posts)" -eq 1 ]
+}
+
+@test "502 rồi tìm lại thấy PR khác nội dung: thoát 1" {
+  lost 0
+  sed -i.bak "s|touch|echo '{\"number\":9,\"state\":\"open\",\"body\":\"khac\",\"user\":{\"login\":\"bot\"},\"head\":{\"ref\":\"ai/build-42-8000-1\",\"repo\":{\"full_name\":\"o/r\"}}}' > '$FAKE_GH_STATE/pulls/9.json'; touch|" "$BATS_TEST_TMPDIR/bin/gh"
+  number
+  [ "$status" -eq 1 ]
+  [ -z "$output" ]
+}

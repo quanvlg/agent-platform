@@ -35,24 +35,32 @@ marker="<!-- ai-patch:$patch base:$base -->"
 tmp="$(mktemp -d)"
 trap 'rm -r "$tmp"; rm -f "$API_STATUS_FILE"' EXIT
 
-api --paginate "repos/$REPO/pulls?state=open&per_page=100" >"$tmp/pages" || exit 1
-# Một PR khớp: "<số> <true nếu đúng tác giả và dòng cuối đúng marker>".
-matches="$(jq -rs --arg repo "$REPO" --arg prefix "ai/$mode-$issue-" \
-  --arg author "$PR_AUTHOR" --arg marker "$marker" '
-  if length == 0 or any(.[]; type != "array") then error("phản hồi lạ") else add end
-  | .[]
-  | select(.head.repo.full_name == $repo and (.head.ref | startswith($prefix)))
-  | "\(.number) \(.user.login == $author
-      and ((.body // "") | gsub("\r"; "") | sub("\\s+$"; "") | split("\n") | last) == $marker)"
-' "$tmp/pages")" || exit 1
-
-if [[ -n "$matches" ]]; then
+# find_pr: in số PR trùng, hoặc không in gì nếu chưa có. Trả 6 nếu PR mở khác nội dung, 1 nếu lỗi.
+find_pr() {
+  local matches
+  api --paginate "repos/$REPO/pulls?state=open&per_page=100" >"$tmp/pages" || return 1
+  # Một PR khớp: "<số> <true nếu đúng tác giả và dòng cuối đúng marker>".
+  matches="$(jq -rs --arg repo "$REPO" --arg prefix "ai/$mode-$issue-" \
+    --arg author "$PR_AUTHOR" --arg marker "$marker" '
+    if length == 0 or any(.[]; type != "array") then error("phản hồi lạ") else add end
+    | .[]
+    | select(.head.repo.full_name == $repo and (.head.ref | startswith($prefix)))
+    | "\(.number) \(.user.login == $author
+        and ((.body // "") | gsub("\r"; "") | sub("\\s+$"; "") | split("\n") | last) == $marker)"
+  ' "$tmp/pages")" || return 1
+  [[ -n "$matches" ]] || return 0
   if [[ "$matches" != *$'\n'* && "$matches" == *" true" ]]; then
     echo "${matches% *}"
-    exit 0
+    return 0
   fi
   echo "Đã có PR mở cho $mode của issue $issue với nội dung khác: $(cut -d' ' -f1 <<<"$matches" | tr '\n' ' ')" >&2
-  exit 6
+  return 6
+}
+
+number="$(find_pr)" || exit $?
+if [[ -n "$number" ]]; then
+  echo "$number"
+  exit 0
 fi
 [[ "$1" == ensure ]] || exit 0
 
@@ -64,6 +72,10 @@ fi
 } >"$tmp/body"
 
 number="$(api -X POST "repos/$REPO/pulls" -f title="$title" -f head="$branch" \
-  -f base="${DEFAULT_BRANCH:-main}" -F body="@$tmp/body" --jq .number)" || exit 1
+  -f base="${DEFAULT_BRANCH:-main}" -F body="@$tmp/body" --jq .number)" || {
+  # Lỗi (vd 502) có thể đến sau khi PR đã tạo: tìm lại một lần.
+  number="$(find_pr)" || exit 1
+  [[ -z "$number" ]] || echo "GitHub báo lỗi nhưng PR #$number đã được tạo" >&2
+}
 [[ "$number" =~ ^[0-9]+$ ]] || exit 1
 echo "$number"

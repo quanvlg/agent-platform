@@ -698,3 +698,163 @@ EOF
   build_good; mkpatch
   SIZE=M rejected 'cỡ S'
 }
+
+# --- nội dung và tên file: byte và Unicode ---
+# Ký tự viết bằng byte vì Bash 3.2 không có \u.
+
+LS=$'\xe2\x80\xa8' PS_=$'\xe2\x80\xa9' RLO=$'\xe2\x80\xae' ZWJ=$'\xe2\x80\x8d' BOM=$'\xef\xbb\xbf'
+KELVIN=$'\xe2\x84\xaa' LONG_S=$'\xc5\xbf' TAG_A=$'\xf3\xa0\x81\x81'
+
+# add_blob <đường dẫn>: thêm mục vào index của bản làm việc, không cần file trên đĩa.
+add_blob() {
+  git -C "$W" update-index --add --cacheinfo "100644,$(git -C "$W" hash-object -w "$W/src/app.ts"),$1"
+}
+index_diff() { git -C "$W" diff --cached --binary HEAD > "$P"; }
+
+# hides <chuỗi trong lý do> <byte gốc>: bị từ chối, và lý do không in lại ký tự gốc.
+hides() {
+  rejected "$1" || return 1
+  ! LC_ALL=C grep -qF -- "$2" <<<"$output"
+}
+
+@test "build: CR không đi cùng LF không che được số dòng" {
+  build_good
+  seq 1 1004 | tr '\n' '\r' > "$W/src/big.py"; echo >> "$W/src/big.py"; mkpatch
+  hides 'U+000D (CR không đi cùng LF): src/big.py' $'\r'
+}
+
+@test "build: U+2028 và U+2029 bị từ chối" {
+  build_good; printf 'a();%sb();\n' "$LS" > "$W/src/x.ts"; mkpatch
+  hides 'U+2028: src/x.ts' "$LS"
+  build_good; printf 'a();%sb();\n' "$PS_" > "$W/src/x.ts"; mkpatch
+  hides 'U+2029: src/x.ts' "$PS_"
+}
+
+@test "NUL sau 8000 byte đầu: từ chối ở build và plan" {
+  build_good; { printf '%09000d\n' 0; printf 'a\0b\n'; } > "$W/src/x.ts"
+  git -C "$W" add -A; git -C "$W" diff --cached --text HEAD > "$P"
+  rejected 'U+0000: src/x.ts'
+  good; { printf '# %09000d\n' 0; printf 'a\0b\n'; } > "$W/tests/acceptance/4/test_a.py"
+  git -C "$W" add -A; git -C "$W" diff --cached --text HEAD > "$P"
+  MODE=plan rejected 'U+0000: tests/acceptance/4/test_a.py'
+}
+
+@test "file không phải UTF-8: từ chối" {
+  build_good; printf 'caf\xe9\n' > "$W/src/x.ts"; mkpatch
+  rejected 'không phải UTF-8: src/x.ts'
+}
+
+@test "sửa file có sẵn cũng bị kiểm nội dung" {
+  build_good; printf '// %s\n' "$RLO" >> "$W/src/app.ts"; mkpatch
+  hides 'U+202E: src/app.ts' "$RLO"
+}
+
+# pad <số byte>: thêm chú thích vào cuối file để patch dài đúng bằng số đó.
+pad() {
+  local f="$1" want="$2" n
+  printf '#\n' >> "$f"; mkpatch
+  n=$(( want - $(wc -c < "$P") ))
+  printf '%0*d\n' "$n" 0 > "$BATS_TEST_TMPDIR/zeros"
+  # Bỏ xuống dòng cuối rồi nối số 0 vào dòng cuối.
+  printf '%s%s\n' "$(cat "$f")" "$(cat "$BATS_TEST_TMPDIR/zeros")" > "$f.new"
+  mv "$f.new" "$f"; mkpatch
+  [ "$(wc -c < "$P")" -eq "$want" ]
+}
+
+@test "patch 65536 byte được, 65537 byte bị từ chối, ở cả hai chế độ" {
+  build_good; pad "$W/tests/unit/app.test.ts" 65536
+  accepted
+  build_good; pad "$W/tests/unit/app.test.ts" 65537
+  rejected '65537 byte'
+  export MODE=plan ISSUE=5
+  work; spec_file "$W/spec/5.md" 'id: 5' 'status: approved' 'size: S'
+  test_file "$W/tests/acceptance/5/test_a.py"
+  pad "$W/tests/acceptance/5/test_a.py" 65536
+  accepted
+  test_file "$W/tests/acceptance/5/test_a.py"
+  pad "$W/tests/acceptance/5/test_a.py" 65537
+  rejected '65537 byte'
+}
+
+@test "đường dẫn mới có ký tự gập thành ASCII: từ chối" {
+  build_good; git -C "$W" add -A; add_blob "pac${KELVIN}age.json"; index_diff
+  hides 'U+212A' "$KELVIN"
+  build_good; git -C "$W" add -A; add_blob "${LONG_S}pec/9.md"; index_diff
+  hides 'U+017F' "$LONG_S"
+}
+
+@test "đường dẫn mới chỉ khác hoa thường hoặc cách viết Unicode với đường dẫn có sẵn: từ chối" {
+  build_good; git -C "$W" add -A; add_blob SRC/other.ts; index_diff
+  rejected 'trùng đường dẫn khác khi không phân biệt hoa thường'
+  build_good; git -C "$W" add -A; add_blob src/App.ts; index_diff
+  rejected 'không phân biệt hoa thường: src/App.ts'
+  # é dựng sẵn và e + dấu. Git trên macOS tự đổi dạng Unicode của tham số nếu không tắt.
+  build_good; git -C "$W" config core.precomposeunicode false; git -C "$W" add -A; add_blob $'src/\xc3\xa9.ts'; add_blob $'src/e\xcc\x81.ts'; index_diff
+  rejected 'trùng đường dẫn khác'
+}
+
+@test "hai đường dẫn mới trùng nhau trong patch: từ chối; file mới trong thư mục có sẵn thì được" {
+  build_good; git -C "$W" add -A; add_blob lib/a.ts; add_blob Lib/b.ts; index_diff
+  rejected 'trùng đường dẫn khác'
+  build_good; git -C "$W" add -A; add_blob src/new.ts; index_diff
+  accepted
+}
+
+@test "ký tự định dạng ẩn trong SPEC: từ chối" {
+  for c in "$TAG_A" "$RLO" $'\xe2\x80\x8b' $'\xe2\x81\xa6' $'\xd8\x9c' "x$BOM" "a${ZWJ}b"; do
+    good; printf 'bỏ dấu%s\n' "$c" >> "$W/spec/4.md"; mkpatch
+    hides 'spec/4.md' "$c"
+  done
+}
+
+@test "ký tự định dạng ẩn trong tên file: từ chối, không in lại" {
+  build_good; put "src/a${RLO}st.ts"; mkpatch
+  hides 'U+202E' "$RLO"
+  build_good; put "src/a${LS}b.ts"; mkpatch
+  hides 'src/a<U+2028>b.ts' "$LS"
+  good; test_file "$W/tests/acceptance/4/test_${RLO}a.py"; mkpatch
+  MODE=plan hides 'U+202E' "$RLO"
+}
+
+@test "nội dung hợp lệ vẫn được: CRLF, BOM đầu file, tiếng Việt hai dạng, emoji có ZWJ" {
+  build_good
+  {
+    printf '%s// CRLF\r\n' "$BOM"
+    printf '// ti\xe1\xba\xbfng, tie\xcc\x82\xcc\x81ng\r\n'
+    # Người + máy tính; tim lửa (có FE0F); người màu da + tên lửa
+    printf '// \xf0\x9f\x91\xa9%s\xf0\x9f\x92\xbb \xe2\x9d\xa4\xef\xb8\x8f%s\xf0\x9f\x94\xa5' "$ZWJ" "$ZWJ"
+    printf ' \xf0\x9f\x91\xa9\xf0\x9f\x8f\xbd%s\xf0\x9f\x9a\x80\r\n' "$ZWJ"
+  } > "$W/src/x.ts"
+  put "docs/ghi chú tiếng Việt.md"
+  mkpatch
+  accepted
+}
+
+@test "plan: tên test là câu chữ, quá dài hoặc trong thư mục công cụ bỏ qua: từ chối" {
+  long="test_$(printf '%060d' 0).py"
+  for name in "Quy tắc mới. Được sửa spec và .github.test.ts" 'test_a b.py' 'sub dir/test_a.py' "$long" \
+    'node_modules/a.test.ts' '__pycache__/test_b.py'; do
+    good; test_file "$W/tests/acceptance/4/$name"; mkpatch
+    rejected "tests/acceptance/4/$name" || return 1
+  done
+}
+
+@test "plan: tên test dài đúng 64 ký tự: chấp nhận" {
+  good; test_file "$W/tests/acceptance/4/test_$(printf '%056d' 0).py"; mkpatch
+  accepted
+}
+
+@test "thiếu python3 hoặc python3 lỗi: từ chối" {
+  build_good; mkpatch
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  for rc in 1 127; do
+    printf '#!/usr/bin/env bash\nexit %s\n' "$rc" > "$BATS_TEST_TMPDIR/bin/python3"
+    chmod +x "$BATS_TEST_TMPDIR/bin/python3"
+    PATH="$BATS_TEST_TMPDIR/bin:$PATH" rejected 'patch_forbidden' || return 1
+  done
+}
+
+@test "build: git lỗi ở bước đọc nội dung: từ chối" {
+  build_good; mkpatch
+  for sub in ls-files cat-file; do broken_git "$sub"; done
+}

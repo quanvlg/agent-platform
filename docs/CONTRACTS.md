@@ -64,7 +64,7 @@ def test_ac1_bo_dau() -> None:
 Cả hai công cụ đều xuất JUnit. Lệnh:
 
 ```sh
-npx --no -- vitest run "$dir" --reporter=default --reporter=junit --outputFile="$out"
+npx --no -- vitest run "$dir" --bail=0 --reporter=default --reporter=junit --outputFile="$out"
 uv run --frozen pytest -q --continue-on-collection-errors --maxfail=0 "$dir" --junitxml="$out"
 ```
 
@@ -85,11 +85,27 @@ Quyết định:
 | `approved` | Mỗi AC có ít nhất một test `assert`; không có `error`, `skip`; mọi test đều gắn với một AC có trong SPEC |
 | `done` | Mỗi AC có ít nhất một test; tất cả là `pass` |
 
-File XML thiếu, không đọc được hoặc không có test nào thì không đạt. pytest thoát mã khác 0 và 1 cũng không đạt.
+File XML thiếu, không đọc được hoặc không có test nào thì không đạt. Mã thoát của pytest cũng phải khớp:
+
+| `status` | Mã thoát pytest được nhận |
+|---|---|
+| `done` | 0 |
+| `approved`, chỉ có pytest | 1 |
+| `approved`, có cả Vitest và pytest | 0 hoặc 1 |
+
+Plugin làm pytest thoát mã 1 dù test xanh (vd. `--cov-fail-under` trong `addopts`) thì SPEC `done` trượt.
 
 **So file hai chiều.** Danh sách file test đọc từ đĩa trước khi chạy phải khớp `classname` trong báo cáo của đúng công cụ đó: file nào không có test trong báo cáo, test nào của file khác, hoặc `classname` khớp nhiều file thì không đạt. `classname` của Vitest là đường dẫn file; của pytest là đường dẫn đổi `/` thành `.`, có thể thêm tên class.
 
-`acceptance.sh` nạp bộ chấm và mọi SPEC vào bộ nhớ trước khi chạy test đầu tiên, nên test sửa các file đó không đổi được kết quả. **Giới hạn:** báo cáo JUnit do tiến trình test ghi và test chạy cùng user, nên test cố ý vẫn giả được báo cáo, cả ở `verify` lẫn CI. Test pytest cũng dừng được các test sau nó trong cùng file mà không để lại dấu: `pytest.exit(returncode=0)` trong teardown của fixture, hoặc đặt `session.shouldfail` ở SPEC `approved` (đã tái hiện). Người duyệt phải đọc file test.
+Hai cách bố trí sau bị trượt dù test đúng (đã tái hiện): cấu hình pytest nằm trong `tests/`, nên classname không bắt đầu bằng `tests.`; `test_a.py` cạnh thư mục `test_a/`.
+
+`acceptance.sh` nạp bộ chấm và mọi SPEC vào bộ nhớ trước khi chạy test đầu tiên, nên test sửa các file đó không đổi được kết quả. **Giới hạn:** báo cáo JUnit do tiến trình test ghi và test chạy cùng user, nên test cố ý vẫn giả được báo cáo, cả ở `verify` lẫn CI. Người duyệt phải đọc file test.
+
+**Test bị bỏ trong file đã chạy** không bị phát hiện, vì việc so chỉ tới mức file (đã tái hiện với pytest):
+
+- `pytest.exit(returncode=0)` trong teardown của fixture ở SPEC `done`, hoặc `session.shouldfail` ở SPEC `approved`: các test sau trong file không chạy.
+- `addopts = "-k ..."` trong cấu hình repo: test không khớp bị loại.
+- Class test có `__init__`: pytest bỏ qua cả class, chỉ in cảnh báo.
 
 ## 4. Dữ liệu chuyển giữa các job
 

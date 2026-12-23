@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Chạy test chấp nhận trong tests/acceptance/<id>/ theo trạng thái của spec/<id>.md.
 # Đạt hay không do acceptance_report.py quyết định từ báo cáo JUnit (CONTRACTS §3),
-# không dựa vào mã thoát của công cụ test.
+# mã thoát của công cụ test không đủ để đạt. Riêng pytest: mã thoát trái với báo cáo thì trượt.
 #
 # Front-matter của SPEC phải có dòng `status:` với một trong các giá trị:
 #   approved  SPEC đã duyệt, chưa có code   -> test PHẢI đỏ (chặn test tự xác nhận)
@@ -64,7 +64,7 @@ add_id() {
   if [[ "$1" =~ ^[1-9][0-9]*$ ]]; then
     ids+="$1"$'\n'
   else
-    failures+=("tên không hợp lệ '$(printable "$1")' (id phải là số), không có 0 ở đầu")
+    failures+=("tên không hợp lệ '$(printable "$1")' (id phải là số, không có 0 ở đầu)")
   fi
 }
 
@@ -172,13 +172,15 @@ main() {
     all_green=true
     bad_error=false
     missing=false
+    py_odd=""   # mã thoát của pytest khi nó trái với một báo cáo đạt
 
     if [[ -n "$ts" ]]; then
       out="$tmp/$id-vitest.xml"
       # Vitest lọc theo chuỗi con: dấu / cuối để 1 không khớp 10, --exclude để
       # không chạy thư mục tests/acceptance lồng ở nơi khác (vd. apps/x/, e2e-tests/acceptance/).
+      # --bail=0 thắng bail trong cấu hình repo: test bị bail bỏ qua được ghi trong báo cáo như test pass.
       # shellcheck disable=SC2086  # cố ý tách lệnh thành từ
-      run_tool $VITEST_CMD "--exclude=**/?*$ACCEPT_DIR/**" "--exclude=**/*/$ACCEPT_DIR/**" \
+      run_tool $VITEST_CMD --bail=0 "--exclude=**/?*$ACCEPT_DIR/**" "--exclude=**/*/$ACCEPT_DIR/**" \
         "$dir/" --reporter=default --reporter=junit "--outputFile=$out"
       echo "vitest $dir -> $rc"
       [[ "$rc" == 0 ]] || all_green=false
@@ -196,9 +198,10 @@ main() {
       # shellcheck disable=SC2086
       run_tool $PYTEST_CMD --continue-on-collection-errors --maxfail=0 "$dir" "--junitxml=$out"
       echo "pytest $dir -> $rc"
+      # done cần 0. approved cần 1, trừ khi có Vitest: lúc đó các test đỏ có thể đều ở bên Vitest.
       case "$rc" in
-        0) ;;
-        1) all_green=false ;;
+        0) [[ "$status" == "done" || -n "$ts" ]] || py_odd=0 ;;
+        1) all_green=false; [[ "$status" != "done" ]] || py_odd=1 ;;
         *)
           # Vd. pytest.exit(), Ctrl-C: các test chưa chạy không có trong báo cáo.
           all_green=false; bad_error=true
@@ -220,7 +223,7 @@ main() {
       sed "s/^/$id: /" "$tmp/reasons" >&2
     fi
 
-    # Mã thoát của công cụ chỉ dùng để gợi ý lý do, không quyết định đạt hay không.
+    # Báo cáo đã không đạt thì mã thoát chỉ dùng để gợi ý lý do.
     if (( report_rc != 0 )); then
       if [[ "$status" == "done" ]]; then
         failures+=("$id: SPEC đã done nhưng test chấp nhận không đạt")
@@ -233,6 +236,9 @@ main() {
       else
         failures+=("$id: test chấp nhận chưa đỏ đúng cách")
       fi
+    elif [[ -n "$py_odd" ]]; then
+      # Vd. session.shouldfail, pytest.exit(returncode=...): test chưa chạy không có trong báo cáo.
+      failures+=("$id: pytest thoát mã $py_odd nhưng báo cáo thì đạt: có test chưa chạy, hoặc plugin đổi mã thoát")
     fi
   done
 

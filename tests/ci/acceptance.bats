@@ -116,7 +116,7 @@ ASSERT='<failure message="x" type="AssertionError"/>'
   : > "spec/$(printf 'x\n::error::y').md"
   run "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"tên không hợp lệ 'abc' (id phải là số)"* ]] || return 1
+  [[ "$output" == *"tên không hợp lệ 'abc' (id phải là số, không có 0 ở đầu)"* ]] || return 1
   [ ! -e "$ARGS_LOG" ]
   run grep -c '^::error::y' <<<"$output"
   [ "$output" = 0 ]
@@ -437,4 +437,53 @@ E2
   put tests/acceptance/1/build/test_b.py
   run "$SCRIPT"
   caught 'tests/acceptance/1/build/test_b.py'
+}
+
+@test "vitest nhận --bail=0 để cấu hình repo không dừng sớm" {
+  export ARGS_LOG="$PWD/args"
+  make_case 1 done ts 0
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  grep -q -- '--bail=0 ' "$ARGS_LOG"
+}
+
+@test "done: pytest thoát mã 1 mà báo cáo toàn pass thì trượt, kể cả khi có thêm Vitest" {
+  make_case 1 done py 1
+  xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t
+  run "$SCRIPT"
+  blocked '1: pytest thoát mã 1 nhưng báo cáo thì đạt'
+  put tests/acceptance/1/a.test.ts
+  xml fake/1/ts.xml tests/acceptance/1/a.test.ts 'AC1: t'
+  run "$SCRIPT"
+  blocked '1: pytest thoát mã 1 nhưng báo cáo thì đạt'
+}
+
+@test "approved chỉ có pytest: thoát mã 0 mà báo cáo có test đỏ thì trượt" {
+  make_case 1 approved py 0
+  xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t "$ASSERT"
+  run "$SCRIPT"
+  blocked '1: pytest thoát mã 0 nhưng báo cáo thì đạt'
+}
+
+@test "approved có cả Vitest và pytest: pytest thoát mã 0 hay 1 đều được" {
+  local rc body
+  for rc in 0 1; do
+    make_case 1 approved py "$rc"
+    put tests/acceptance/1/a.test.ts
+    xml fake/1/ts.xml tests/acceptance/1/a.test.ts 'AC1: t' "$ASSERT"
+    if [[ "$rc" == 0 ]]; then body=""; else body="$ASSERT"; fi
+    xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t "$body"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+  done
+}
+
+@test "mã thoát pytest trái báo cáo ở một id không làm id sau trượt" {
+  make_case 1 done py 1
+  xml fake/1/py.xml tests.acceptance.1.test_a test_ac1_t
+  make_case 2 done py 0
+  make_case 3 done ts 0
+  run "$SCRIPT"
+  blocked '1: pytest thoát mã 1'
+  [ "$(grep -c '^::error::' <<<"$output")" -eq 1 ]
 }

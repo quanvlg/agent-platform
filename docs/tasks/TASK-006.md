@@ -242,6 +242,11 @@ Review độc lập kết luận AC1 và AC2 chưa đạt. Đã tái hiện từ
 - Đã chạy trên macOS: `scripts/check.sh` (shellcheck, actionlint, zizmor bị bỏ qua vì chưa cài); ShellCheck 0.11.0 chạy riêng, sạch; 44 ca của W006-4 và 26 ca mới bằng công cụ thật; phá từng quy tắc mới (15 bản), bản nào cũng có test đỏ.
 - `--exclude` mới với Vitest thật: loại `e2e-tests/acceptance/1/` và `apps/x/tests/acceptance/1/`, vẫn chạy đủ test đúng id.
 - File bị ảnh hưởng: không có ở `main` của repo thử, `py-sample` và `bootstrap/product`. Từ nay `conftest.py`, helper, dữ liệu thử, snapshot, `.DS_Store` trong `tests/acceptance/` đều trượt.
-- **Còn hở, đã tái hiện:** `pytest.exit(returncode=0)` trong teardown của fixture, hoặc đặt `session.shouldfail` ở SPEC `approved`, làm các test sau trong cùng file mất dấu mà vẫn đạt. Test cố ý ghi file JUnit cũng vậy. Người duyệt phải đọc file test.
+- **Review độc lập lần 2** (tại `1a2edd5`): bốn lỗi ở bảng trên đã hết. AC2 đạt, AC3 đạt. AC1 đạt khi sửa xong hai lỗi P1, P2 dưới đây. Chưa tick AC nào.
+  - P1: `bail` trong cấu hình Vitest của repo làm test chưa chạy được ghi như test pass; SPEC `approved` có một test đỏ rồi một test `TypeError` vẫn đạt. Sửa: thêm `--bail=0`.
+  - P2: SPEC `done` nhận pytest thoát mã 1 khi báo cáo toàn pass (`session.shouldfail`, `pytest.exit(returncode=1)` trong teardown). Sửa: `done` cần mã 0; `approved` chỉ có pytest cần mã 1; `approved` có cả hai công cụ nhận 0 hoặc 1.
+  - Đã chạy cho P1, P2: 17 ca với Vitest và pytest thật; năm ca hở trước khi sửa thoát 0, nay thoát 1. Chờ reviewer kiểm lại hai chỗ này.
+- **Còn hở, đã tái hiện** (CONTRACTS §3): trong một file đã chạy, test vẫn bị bỏ mà không ai thấy khi có `pytest.exit(returncode=0)` ở teardown (SPEC `done`), `session.shouldfail` (SPEC `approved`), `addopts = "-k ..."`, hoặc class test có `__init__`. Test cố ý ghi file JUnit cũng vậy. Người duyệt phải đọc file test.
+- **Trượt oan, đã tái hiện:** cấu hình pytest nằm trong `tests/`; `test_a.py` cạnh thư mục `test_a/`.
 - Ngoài phạm vi, reviewer nêu, chưa kiểm ở đây: `test.fails` của Vitest; AC viết dạng bảng; SPEC dùng CRLF; các kiểu assertion bị chặn nhầm (`DID NOT RAISE`, subtests, matcher riêng, inline snapshot).
 - Chưa chạy: GitHub Actions, Linux.

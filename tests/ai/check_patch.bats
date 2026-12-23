@@ -90,9 +90,9 @@ accepted() {
   [ "$(find "$R/.git/objects" -type f | sort)" = "$objects_before" ]
 }
 
-@test "tên file có dấu cách và tiếng Việt: chấp nhận" {
-  good
-  test_file "$W/tests/acceptance/4/kiểm thử/test_bỏ dấu.py"
+@test "build: tên file có dấu cách và tiếng Việt: chấp nhận" {
+  build_good
+  test_file "$W/tests/unit/kiểm thử/test_bỏ dấu.py"
   mkpatch
   accepted
 }

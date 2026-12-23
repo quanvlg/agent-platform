@@ -396,6 +396,17 @@ REPO="$R" GH_TOKEN="$(gh auth token)" bash scripts/ai/reconcile.sh "$(date -u +%
 
 Lần đầu phải thoát 3 và in đúng hai dòng: attempt 1 của run A8 và attempt 1 của run D4, vì `finalize` ở đó bị huỷ cưỡng bức. Khi O đồng ý, S chạy `scripts/ai/ledger.sh '<dòng>'` cho từng dòng, với cùng `REPO`, `GH_TOKEN`, rồi đối soát lại: phải thoát 0 (TASK-008 AC2). In thêm dòng khác là sổ cái bị thiếu: dừng và báo.
 
+Đối chiếu một lần với GitHub thật: `reconcile.sh` nhận ra gate chết sau khi lấy khoá nhờ tên job và tên bước. Với run A2 và một run đã đạt, lệnh sau phải in `agent / gate` cùng bước `Lấy khoá`: A2 là `skipped`, run đạt là `success`. Khác thì dừng và báo.
+
+```sh
+gh api "repos/$R/actions/runs/<run-id>/attempts/1/jobs" \
+  --jq '.jobs[] | select(.name | endswith("gate")) | .name, (.steps[] | "  \(.name): \(.conclusion)")'
+```
+
+Gặp run mà `gate` mất runner hoặc bị huỷ cưỡng bức thì chạy lệnh trên với run đó: không in bước nào nghĩa là `reconcile.sh` bỏ sót loại này. Xem tay log và sổ cái của run, rồi báo.
+
+Dòng thiếu của một run mà `gate` không đạt có thể là báo nhầm: xem log `gate`, chỉ ghi vào sổ khi run đó đã lấy khoá.
+
 ### 3.8. Chứng minh cách ly (W010-4)
 
 Bộ thử ở `tests/isolation/`. Mọi thông báo chỉ có tên mục và "có", "không" hoặc "không kết luận". **Người đọc kết quả không phải phiên đã viết bộ thử.** Làm sau 3.6 và trước 3.9.

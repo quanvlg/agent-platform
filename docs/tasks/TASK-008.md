@@ -141,12 +141,20 @@ Ba gói đầu làm song song được, trừ `tests/ai/fixtures/gh`: chỉ W008
   - Bị bác bỏ: `ledger.sh` ghi trùng khi PUT đã ghi mà trả 502; mất dòng khi run khác ghi chen giữa; `modelUsage` sai dạng (tokens ra `null`, không ra 0); một vòng có `usage.jsonl` rỗng (tokens ra `null`).
   - Chưa kiểm: Bash 5, Linux, sổ cái và tên job thật trên GitHub (W008-4 bước 5).
 
+- Sửa `reconcile.sh` cho run mà gate dừng sau khi lấy khoá (2026-12-23, nhánh `fix/TASK-008-gate-reconcile`, phiên Claude Code, Opus):
+  - Đã đổi: gate không đạt mà bước "Lấy khoá" đã chạy thì cũng báo. Bước này trong `agent.yml` nay có `name`, và Bats giữ tên khớp hai bên
+  - Review độc lập tại `ae74d71` (phiên khác, tác giả `reconcile.sh`): đạt, 75/75 ca của `reconcile.bats` và `workflow.bats` trên bản sao
+  - Giới hạn: có thể báo nhầm khi `gate.sh` lỗi trước khi có khoá, nên xem log trước khi ghi
+  - Giới hạn: API trả `steps` thiếu, null hoặc rỗng thì không báo. Chưa biết GitHub có trả dạng này khi mất runner không; kiểm theo RUNBOOK 3.7
+  - Giới hạn: run chạy trước khi bước có tên mới không được nhận ra, phải xem tay
+  - Chưa chạy: đối chiếu tên job và tên bước với run thật của `agent.yml`
 - Review độc lập (2026-12-23, phiên Claude Code, Opus, tại `df91ab1`). Người review đã viết #42 (usage `null` khi model không trả JSON, luật tên model) và `run_model.sh`, nên hai phần đó không tính là độc lập. Chưa tick AC nào
   - AC1: đạt với dữ liệu giả. Chưa kiểm với token thật
   - AC2: đạt một phần. Trong cùng tháng: dòng trùng bị bỏ qua, dòng thiếu được phát hiện và bổ sung đúng một lần. Còn hở ở hai mục "Giới hạn" đầu dưới đây
   - AC3: không đạt cho tới khi bản sửa ở mục sau vào `testing`. Claude 2.1.355 thật với server luôn trả 429 đã gọi 11 lần trong 175 giây rồi mới dừng với `quota`
   - Job bị huỷ, output trống (giả lập): thiếu usage của vòng nào thì `tokens` là `null`, không ra 0. Sổ cái không phân biệt được quá giờ với Owner bấm huỷ
   - Giới hạn, đang chờ quyết định: gate lấy khoá rồi bị huỷ hoặc quá giờ mà output `locked` trống thì `finalize` không chạy, và `reconcile.sh` không báo. Chưa chứng minh được GitHub bỏ output khi job quá giờ
+    - Cập nhật 2026-12-23: phần `reconcile.sh` không báo đã được xử lý ở nhánh `fix/TASK-008-gate-reconcile`. Phần `finalize` không chạy vẫn như cũ.
   - Giới hạn, không sửa: `ledger.sh` chỉ tìm trùng trong file tháng của `.ts`, nên bổ sung tay cùng `run_id` và `attempt` với `.ts` khác tháng sẽ thành hai dòng
   - Giới hạn, không sửa: một dòng hỏng trong sổ làm `reconcile.sh` thoát 1 cho cả tháng và không nêu số dòng; `ledger.sh` vẫn ghi tiếp
   - Chưa kiểm: ghi sổ thật, artifact và tên job trên GitHub; OmniRoute có trả đúng 429 khi hết lượt không (mã khác thì ra `model_error`)

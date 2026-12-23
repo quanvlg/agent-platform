@@ -3,6 +3,10 @@
 # Dùng: reconcile.sh <YYYY-MM>
 #   0 đủ | 3 có dòng thiếu (in ra stdout, mỗi dòng một JSON) | 1 lỗi API | 2 sai tham số
 # Người vận hành xem rồi tự gọi: ledger.sh '<dòng>'.
+# Gate không đạt mà bước lấy khoá đã chạy thì cũng báo, vì có thể đã lấy khoá rồi chết và finalize bị bỏ qua.
+# Loại này có thể báo nhầm (gate.sh lỗi trước khi có khoá): xem log của gate trước khi ghi.
+# Giới hạn, phải xem tay: gate không đạt mà API trả steps thiếu, null hoặc rỗng thì không báo; run chạy
+# trước khi bước này có tên "Lấy khoá" cũng không được nhận ra.
 # Khoá so khớp là (run_id, attempt); dòng cũ thiếu attempt coi là 1. ledger.sh chọn file theo
 # .ts của dòng, có thể khác tháng tạo run, nên đọc mọi file từ tháng được hỏi tới tháng này.
 # GitHub chỉ trả tối đa 1000 run cho một bộ lọc `created`; thiếu run thì thoát 1.
@@ -29,6 +33,9 @@ esac
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; rm -f "$API_STATUS_FILE"' EXIT
+
+# Tên bước chạy gate.sh trong agent.yml (reconcile.bats giữ khớp).
+lock_step="Lấy khoá"
 
 fail() { echo "::error::reconcile: $1" >&2; exit 1; }
 
@@ -69,11 +76,16 @@ while IFS=$'\t' read -r id attempts status conclusion ts; do
     # Attempt cuối còn chạy thì finalize chưa kịp ghi.
     if (( a == attempts )) && [[ "$status" != completed ]]; then continue; fi
     grep -qxF "$id $a" <<<"$have" && continue
-    jobs="$(api --paginate "repos/$REPO/actions/runs/$id/attempts/$a/jobs?per_page=100" \
-      --jq '.jobs[] | select(.conclusion != "skipped") | .name')" || fail "không lấy được job của run $id"
     # Tên job của workflow được gọi có dạng "<job gọi> / <job>".
     # Run cũ có một job agent; từ khi có hai vòng là agent_1, agent_2.
-    grep -qE '(^| / )(agent|agent_[12]|finalize)$' <<<"$jobs" || continue
+    jobs="$(api --paginate "repos/$REPO/actions/runs/$id/attempts/$a/jobs?per_page=100" \
+      --jq '.jobs[] | select(.conclusion != "skipped")
+        | select((.name | test("(^| / )(agent|agent_[12]|finalize)$"))
+          or ((.name | test("(^| / )gate$")) and .conclusion != "success"
+            and any(.steps[]?; .name == "'"$lock_step"'" and .conclusion != "skipped"
+              and (.conclusion != null or .status == "in_progress"))))
+        | .name')" || fail "không lấy được job của run $id"
+    [[ -n "$jobs" ]] || continue
     result="$conclusion"
     if (( a != attempts )); then
       result="$(api "repos/$REPO/actions/runs/$id/attempts/$a" --jq .conclusion)" \

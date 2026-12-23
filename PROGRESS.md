@@ -53,7 +53,7 @@ Xem [phân công và phụ thuộc](docs/DELIVERY_PLAN.md#6-task-assignment). Ch
 | TASK-017 | Reviewer khác hãng | M6 | High | Human + AI | Not Started | — |
 | TASK-018 | Mutation testing | M6 | Medium | Human + AI | Not Started | — |
 | TASK-019 | run_checks cho Worker | M5 | High | Human + AI | Not Started | — |
-| TASK-020 | Quy trình PR testing và main | M1 | Low | Human + AI | In Progress | PR dự kiến vào testing |
+| TASK-020 | Quy trình PR testing và main | M1 | Low | Human + AI | Done | testing: [#59](https://github.com/quanvlg/agent-platform/pull/59) |
 
 ## 4. Decisions (scope / process)
 

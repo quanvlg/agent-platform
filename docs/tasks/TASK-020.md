@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | ID | TASK-020 |
-| Status | In Progress |
+| Status | Done |
 | Milestone | M1 |
 | Risk | Low |
 | Owner | Human: Quan Dao Minh / AI role: Codex |
-| Issue / PR | docs/TASK-020-integration-workflow → testing |
+| Issue / PR | [#59](https://github.com/quanvlg/agent-platform/pull/59) → testing |
 | Priority | P0 |
 | Dependencies | - |
 | Wave / Parallel | 2 / No |
@@ -69,5 +69,7 @@ Quy tắc vận hành dựa vào người và agent. Nếu phát hiện phân qu
 
 - Đã cập nhật quy tắc gốc, tài liệu dự án và vận hành, hướng dẫn Worker, các lệnh Claude, mẫu PR, task, review và báo cáo. Không thay đổi mã thực thi hay cấu hình GitHub.
 - Đã thử đối chiếu bằng git và GitHub CLI theo §1.2. Đã soát các tình huống thiếu review, CI chưa đạt, xung đột và SHA đổi trong hướng dẫn. Chưa chạy thao tác merge vào main vì ngoài phạm vi.
-- macOS 27.3 · `bash scripts/check-progress.sh` đạt (19 task), `git diff --check` đạt. `bash scripts/check.sh` lần đầu lỗi DNS npm, chạy lại có mạng. Bats admin và ci đạt. Đang chờ Bats ai. Máy thiếu ShellCheck, actionlint, zizmor nên kiểm tra ba công cụ này trên CI.
+- macOS 27.3 · `bash scripts/check-progress.sh` đạt (19 task), `git diff --check` đạt. `bash scripts/check.sh` lần đầu lỗi DNS npm, chạy lại có mạng. Lần hai trả mã 0. Bats admin, ai và ci đạt, 4 ca Linux bỏ qua trên macOS, fixtures và isolation không chứa ca Bats riêng. Máy thiếu ShellCheck, actionlint và zizmor.
+- Tự review diff #59 chỉ gồm 25 file Markdown và kiểm 24 liên kết nội bộ trên e92e664. [CI Ubuntu của PR](https://github.com/quanvlg/agent-platform/actions/runs/51246540928) đạt 5/5, gồm lint và `ci-gate`. Kiểm lại [Checks của #59](https://github.com/quanvlg/agent-platform/pull/59/checks) trên commit cuối trước merge.
+- Hoàn tất AC1–AC4 của tài liệu. Đích tích hợp là `testing`. Chưa đưa vào `main`, cần quyết định riêng cho đợt đó.
 - Rủi ro còn lại là testing chưa có ruleset. Quy trình dựa trên Worker kiểm tra trước merge. Chưa xác minh mức reasoning của phiên Codex.

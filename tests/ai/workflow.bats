@@ -923,3 +923,70 @@ SH
     [ "$(got called)" = false ]
   done
 }
+
+# --- Địa chỉ OmniRoute không ra log công khai (TASK-009) ---
+
+@test "địa chỉ OmniRoute là secret của job agent, không qua input hay biến repo" {
+  caller="$BATS_TEST_DIRNAME/../../bootstrap/product/.github/workflows/agent.yml"
+  [ "$(cat "$WF" "$caller" | grep -ciE '(inputs|vars)\.omniroute|omniroute_(health|base)_url:.*vars')" = 0 ]
+  for s in OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL; do
+    grep -qxF "      $s: \${{ secrets.$s }}" "$caller" || return 1
+    for j in agent_1 agent_2; do job "$j" | grep -qF "secrets.$s" || return 1; done
+    for j in gate verify_1 verify_2 publish finalize; do
+      [ "$(job "$j" | grep -cF "$s")" = 0 ] || return 1
+    done
+  done
+}
+
+@test "che địa chỉ: chạy trước mọi bước mạng, tách đúng tên máy" {
+  cd "$BATS_TEST_TMPDIR"
+  for j in agent_1 agent_2; do
+    [ "$(job "$j" | sed -nE 's/^      - name: //p' | sed -n 2p)" = 'Che địa chỉ OmniRoute' ] || return 1
+    while read -r url host; do
+      HEALTH_URL="$url" BASE_URL=https://khac.invalid/v1 run_step "$j" 'Che địa chỉ OmniRoute'
+      [ "$status" -eq 0 ] || { echo "$url: $output"; return 1; }
+      [ "$output" = "::add-mask::$host"$'\n''::add-mask::khac.invalid' ] || { echo "$url: $output"; return 1; }
+    done <<'LIST'
+http://may.tailnet.invalid:8080/health may.tailnet.invalid
+https://may.invalid may.invalid
+http://omni:20128/x omni
+http://u:p@may.invalid:1/x?y=z@w may.invalid
+http://may.invalid?x=1 may.invalid
+http://100.64.0.1:9/health 100.64.0.1
+http://[fd7a:115c::1]:9/health fd7a:115c::1
+LIST
+  done
+}
+
+@test "che địa chỉ: trống hoặc không tách được thì dừng với infra, không in giá trị" {
+  cd "$BATS_TEST_TMPDIR"
+  for j in agent_1 agent_2; do
+    for bad in '' may-bi-mat.invalid 'http://' 'http:///x' 'http://may-bi-mat .invalid/' 'http://may-bi-mat.invalid/x y' $'http://may-bi-mat.invalid/x\n' $'http://may-bi-mat.invalid\n::notice::x'; do
+      HEALTH_URL="$bad" BASE_URL=http://khac.invalid run_step "$j" 'Che địa chỉ OmniRoute'
+      [ "$status" -ne 0 ] || { echo "nhận: $bad"; return 1; }
+      [[ "$output" != *may-bi-mat* ]] || return 1
+      HEALTH_URL=http://khac.invalid BASE_URL="$bad" run_step "$j" 'Che địa chỉ OmniRoute'
+      [ "$status" -ne 0 ] || return 1
+      [[ "$output" != *may-bi-mat* ]] || return 1
+    done
+    job "$j" | grep -qF "steps.mask.outcome == 'failure'" || return 1
+  done
+}
+
+@test "Preflight: curl lỗi thì chỉ in mã, không có tên máy" {
+  cd "$BATS_TEST_TMPDIR"
+  for j in agent_1 agent_2; do
+    HEALTH_URL=http://may-bi-mat.invalid:9/health run_step "$j" 'Preflight OmniRoute'
+    [ "$status" -eq 1 ] || return 1
+    [[ "$output" != *may-bi-mat* ]] || { echo "$output"; return 1; }
+    [[ "$output" == *"mã curl 6, HTTP 000"* ]] || { echo "$output"; return 1; }
+  done
+}
+
+@test "Tailscale: chế độ quiet ở cả hai job agent, để debug logging không in tên máy và IP" {
+  [ "$(grep -c 'uses: tailscale/github-action@' "$WF")" = 2 ]
+  for j in agent_1 agent_2; do
+    job "$j" | awk '/uses: tailscale\/github-action@/ {on = 1; next} /^      - / {on = 0} on' \
+      | grep -qxF '          log-mode: quiet' || { echo "$j"; return 1; }
+  done
+}

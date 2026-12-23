@@ -68,4 +68,4 @@ Tham chiếu `../PROGRESS.md` §2: M0 bootstrap, M1–M6 gồm bước kiểm ch
 
 Đã chốt ngày 2026-12-17: repo thử là `quanvlg/test_multi_agents` (public); Owner được bypass lượt duyệt; không đặt trần tiền. Xem `PROGRESS.md` §4.
 
-- [TBD - Owner] URL kiểm sức khoẻ OmniRoute (biến `OMNIROUTE_HEALTH_URL`) trong tailnet.
+- [TBD - Owner] URL kiểm sức khoẻ OmniRoute trong tailnet (secret `OMNIROUTE_HEALTH_URL`; không ghi giá trị vào repo).

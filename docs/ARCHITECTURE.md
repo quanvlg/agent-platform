@@ -63,7 +63,7 @@ sequenceDiagram
 | `scripts/ai/ledger.sh` | Thêm một dòng JSON vào sổ cái | `ledger.sh '<json>'`, thử lại tối đa 3 lần | contents API |
 | `scripts/ai/janitor.sh` | Dọn khoá của run đã kết thúc và issue kẹt | không tham số | `lock.sh` |
 | `scripts/ci/acceptance.sh` | Test chấp nhận theo `status:` của SPEC | `approved` → phải đỏ; `done` → phải xanh | vitest, pytest |
-| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`, `omniroute_health_url`, `omniroute_base_url` | các script trên |
+| `.github/workflows/agent.yml` | Vòng đời task (reusable) | inputs `platform_repository`, `platform_ref`, `ai_enabled`; địa chỉ OmniRoute là secret của `ai-agent` | các script trên |
 | `.github/workflows/janitor.yml` | Dọn định kỳ (reusable) | inputs `platform_repository`, `platform_ref` | `janitor.sh` |
 | `.github/workflows/product-ci.yml` | CI cho repo sản phẩm (reusable), job `ci-gate` | inputs `platform_*`, `diff_cover_threshold` | `.github/actions/setup` |
 | `bootstrap/` | File chép sang repo sản phẩm; ruleset | `scripts/admin/bootstrap_product.sh`, `apply_ruleset.sh` | — |
@@ -80,7 +80,7 @@ sequenceDiagram
 
 - Language/framework: bash (chạy được từ 3.2), `gh`, `jq`; YAML của GitHub Actions.
 - Runtime/OS/container: `ubuntu-24.04` (GitHub-hosted).
-- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` và `OMNIROUTE_CI_KEY`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
+- Environments: trong repo sản phẩm có hai environment. `ai-agent` giữ `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `OMNIROUTE_CI_KEY`, `OMNIROUTE_HEALTH_URL` và `OMNIROUTE_BASE_URL`. `ai-publish` giữ `APP_CLIENT_ID` và `APP_PRIVATE_KEY`.
 - Deployment method: merge vào `main` của platform, rồi bump SHA trong caller workflow của repo sản phẩm (Dependabot chỉ sửa SHA ở `uses`, phải sửa tay `platform_ref` cho khớp).
 - Observability: log của Actions, comment trên issue, sổ cái.
 

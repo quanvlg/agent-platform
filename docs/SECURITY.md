@@ -22,7 +22,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 ## Scope and classification
 
 - Data types: mã nguồn, issue, log CI, sổ cái chi phí. Tất cả đều công khai vì repo public. Không xử lý dữ liệu cá nhân.
-- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao).
+- Sensitive assets: private key của GitHub App (`APP_PRIVATE_KEY`, có quyền ghi); OAuth client của Tailscale (`TS_OAUTH_*`, vào được tailnet); key OmniRoute cho CI (`OMNIROUTE_CI_KEY` từ GĐ3, dùng lượt của gói thuê bao); địa chỉ OmniRoute trong tailnet (`OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL`, không phải key nhưng không để lộ ra log công khai).
 - Applicable legal/contractual requirements: Assumption: không có. Chờ Owner xác nhận ở W014-1, trước đợt thử tay. Điều khoản dùng model của từng hãng qua OmniRoute: [TBD - Owner].
 
 ## Threat register
@@ -50,6 +50,7 @@ Kể cả khi đã được duyệt, vẫn phải làm theo quy trình ở mục
 | `APP_CLIENT_ID`, `APP_PRIVATE_KEY` | environment `ai-publish` (repo sản phẩm) | gate, publish, finalize, janitor |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | environment `ai-agent` | agent |
 | `OMNIROUTE_CI_KEY` (từ GĐ3) | environment `ai-agent` | agent |
+| `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` | environment `ai-agent` | agent |
 
 ## Access control
 

@@ -33,7 +33,7 @@ Bước 1 không dừng ngay run đang chạy. Theo thiết kế, hệ thống k
 
 ## Nâng phiên bản platform
 
-1. Merge thay đổi vào `main` của platform, chờ CI xanh.
+1. Xem [báo cáo đợt](../../templates/MAIN_PR_REPORT.md) từ `testing`. Bạn hoặc Boss Control được ủy quyền duyệt hai SHA và giao agent mở, merge PR vào `main` theo [RUNBOOK §1](../../docs/RUNBOOK.md). Chờ CI trên `main` xanh trước khi nâng phiên bản.
 2. Trong repo sản phẩm, mở PR đổi SHA ở **cả** `uses:` và `platform_ref` của cả ba workflow.
 3. CI xanh thì merge, rồi chạy một issue nhỏ để thử.
 

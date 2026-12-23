@@ -25,13 +25,41 @@ Phải thấy `deletion`, `non_fast_forward`, `pull_request`, `required_status_c
 
 Đã áp dụng cho `quanvlg/test_multi_agents` ngày 2026-12-22 (ruleset `30190757`, tên `main-protection`, check `e2-verify`). Cùng ngày, `apply_ruleset.sh` đã đổi check sang `ci / ci-gate` và thêm `main-review` (`30217101`). `quanvlg/agent-platform` cũng đã áp (`30217098`, check `ci-gate`). Với repo khác, chỉ chạy script sau khi check mới đã xanh trên một PR.
 
-**Nhánh `testing` của `agent-platform`** (Owner chốt 2026-12-22): PR của từng gói vào `testing`; xong một task hoặc mục lớn thì đưa cả nhánh vào `main`:
+### 1.1. Tích hợp trên `agent-platform`
 
-1. CI của commit mới nhất trên `testing` phải xanh.
-2. Mở PR từ `testing` vào `main`, chờ `ci-gate` xanh, merge bằng **merge commit**. Squash hoặc rebase làm hai nhánh lệch lịch sử và lần sau sẽ xung đột.
-3. Kéo `testing` lên bằng `main` rồi làm tiếp, không tạo nhánh mới: `git fetch origin && git push origin origin/main:testing`. Lệnh này chỉ thành công khi `testing` chưa có commit mới; nếu có thì mở PR từ `main` vào `testing`.
+Quyền theo [AGENTS §5](../AGENTS.md), điều kiện theo [QUALITY_GATES §3](../QUALITY_GATES.md). Đây là quy trình vận hành. Hiện `testing` chưa có ruleset chặn merge khi CI đỏ.
 
-`testing` chưa có ruleset, nên GitHub chưa tự chặn merge khi CI đỏ. Repo sản phẩm vẫn chỉ ghim SHA trên `main`.
+1. Worker lấy `origin/testing` mới nhất, tạo nhánh công việc, hoàn thành phần được giao và mở PR vào `testing`. Xác nhận đúng repo, nhánh đích, diff, Handoff, review và check của phiên bản cuối trước khi tự merge PR của mình.
+2. Nếu xung đột, cập nhật và giải quyết trên nhánh công việc. Kiểm tra lại diff, review và CI. Thiếu quyền, thiếu review, CI chưa xanh hoặc thay đổi ngoài phạm vi thì dừng và báo người điều phối.
+3. Báo số PR và SHA sau merge, kiểm CI trên `testing`. Nếu lỗi, báo Boss Control và sửa hoặc hoàn nguyên bằng PR mới vào `testing`. Dừng đề xuất vào `main` cho đến khi đã kiểm lại.
+
+### 1.2. Trình duyệt trước khi mở PR vào main
+
+Boss Control chạy `/prepare-main-pr` hoặc làm thủ công khi một chức năng, nhóm task hoặc milestone đã sẵn sàng. Lấy dữ liệu của cùng một cặp SHA:
+
+```sh
+git fetch origin main testing
+base=$(git rev-parse origin/main)
+head=$(git rev-parse origin/testing)
+git log --first-parent --oneline "$base..$head"
+git diff --stat "$base...$head"
+git diff "$base...$head"
+gh run list --workflow ci.yml --event push --branch testing --commit "$head"
+gh pr list --base main --head testing
+```
+
+- Dừng nếu không xác minh được dữ liệu hoặc không có thay đổi. Đối chiếu cả commit ngoài PR, PR bị hoàn nguyên, AC, Handoff, review và kết quả kiểm chứng thực tế. PR còn mở vào `testing` nằm ngoài đợt.
+- Trình [báo cáo](../templates/MAIN_PR_REPORT.md) trong phiên điều phối cho Owner và Boss Control. Nếu còn phần chưa phù hợp, hoãn đợt hoặc tách phần đó bằng PR vào `testing`, rồi lập lại báo cáo. Không chọn vài PR để mô tả khi toàn bộ nhánh sẽ vào `main`.
+- Chờ Owner hoặc Boss Control có ủy quyền xác nhận người duyệt, thời điểm, hai SHA và agent được giao mở **và** merge. Lưu quyết định trong phiên điều phối hoặc issue, trích lại trong PR. Tránh sửa nhánh đã duyệt chỉ để ghi phê duyệt.
+
+### 1.3. Agent được giao xử lý PR tổng hợp
+
+1. Xác nhận phân công, lấy lại hai SHA từ GitHub, kiểm CI của `testing` và đối chiếu với báo cáo đã duyệt. Kiểm tra PR hiện có trước khi mở. Dùng một PR duy nhất từ `testing` cùng repo vào `main`. Đính kèm báo cáo và bằng chứng duyệt đã loại dữ liệu nhạy cảm.
+2. Chờ review và `ci-gate` của PR xanh. Kiểm tra lại repo, base, head và cả hai SHA ngay trước merge. Nếu SHA đổi, kể cả khi đang chờ CI, dừng merge, cập nhật báo cáo và xin duyệt lại trên cùng PR. Nếu xung đột, đưa `main` về `testing` qua PR đồng bộ, giải quyết trên nhánh riêng nếu cần, rồi trình lại.
+3. Merge bằng **merge commit**. Với GitHub CLI, dùng `gh pr merge <số-PR> --merge --match-head-commit <SHA-testing-đã-duyệt>`. Không squash, rebase, xóa `testing`, bỏ qua check hoặc đặt tự động merge sau khi rời phiên.
+4. Xác nhận SHA merge trên `main` chứa đúng hai parent đã duyệt và CI của SHA đó xanh. Nếu sai hoặc CI lỗi, báo ngay Owner và Boss Control, dừng nâng phiên bản, đề xuất sửa hoặc revert qua luồng PR. Không tự triển khai hay đổi SHA của repo sản phẩm.
+5. Đồng bộ `testing` bằng fast-forward khi nó vẫn ở SHA đã duyệt và `main` vẫn ở SHA merge. Đây là bước đồng bộ duy nhất được phép đẩy trực tiếp, không tạo commit mới. Dùng `git fetch origin main testing` rồi `git push origin origin/main:testing` sau khi kiểm tra hai SHA. Nếu đã có commit mới hoặc push bị từ chối, mở PR đồng bộ `main` → `testing` với các gate của nhánh đích. Không force-push.
+6. Kiểm CI sau đồng bộ. Báo Owner và Boss Control số PR, SHA mới, kết quả CI, trạng thái đồng bộ và phần còn tồn. Ghi kết quả ở PR và cập nhật tiến độ qua PR công việc tiếp theo.
 
 ## 2. Gỡ LaunchDaemon của Worker cũ
 
@@ -182,7 +210,7 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 
 ### 3.2. Chuẩn bị
 
-1. **O:** đưa `testing` của `agent-platform` vào `main` (§1). Ghi lại SHA mới trên `main`, gọi là `P`.
+1. **O:** xác nhận đợt của `agent-platform` đã vào `main` và CI xanh theo §1. Ghi lại SHA mới trên `main`, gọi là `P`.
 2. **O:** làm [README "Cài đặt"](../README.md#cài-đặt-thủ-công-owner-làm) GĐ1 bước 5 và GĐ2 bước 1 đến 4, trừ một điểm: đặt `AI_ENABLED=false`. Rồi thử key OmniRoute của CI từ một máy khác trong tailnet (tốn vài token). Chạy riêng khối này trước, dán giá trị của `OMNIROUTE_BASE_URL`, Enter, dán key, Enter; dán chung với khối sau thì `read` nuốt mất lệnh:
 
    ```sh

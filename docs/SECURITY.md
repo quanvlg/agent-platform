@@ -70,7 +70,8 @@ Owner làm đủ các bước, theo thứ tự:
 - Authentication method: GitHub App installation token (ngắn hạn, thu hồi khi job kết thúc); OIDC của Actions để đối chiếu SHA platform; Tailscale OAuth tạo node ephemeral.
 - Roles/permissions: GitHub App có Contents RW, Pull requests RW, Issues RW, **Actions R** (janitor đọc trạng thái run), Metadata R; **không** có Workflows. Mỗi job xin token với quyền hẹp hơn quyền của App.
 - Service/agent permissions: luật của tailnet cho phép hết, gồm cả `tag:ci` (ADR-010); gọi model vẫn cần key OmniRoute riêng của CI. Claude không có shell và không đọc cấu hình trong workspace (GĐ3+, `DESIGN_v2.md` "Chạy Claude an toàn").
-- Human approval required for: production, destructive actions, access changes, sensitive migrations; merge mọi PR; duyệt mọi SPEC.
+- Human Owner duyệt production, thao tác phá hủy, thay đổi quyền, migration nhạy cảm, mọi SPEC và merge mọi PR của repo sản phẩm.
+- Riêng PR của `agent-platform` áp dụng [AGENTS §5](../AGENTS.md). Worker được merge PR của mình vào `testing` khi đủ điều kiện. Để vào `main`, lưu bằng chứng Owner hoặc Boss Control được ủy quyền duyệt và giao agent cho đúng đợt trước khi mở PR. Không dùng phê duyệt này thay cho §0 hoặc các gate High risk.
 
 ## Data protection
 

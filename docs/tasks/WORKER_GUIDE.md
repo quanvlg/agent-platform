@@ -4,7 +4,7 @@ Dành cho người hoặc AI nhận một **gói việc** (ví dụ `W007-1`). �
 
 ## 1. Dự án trong một phút
 
-Chủ dự án (Owner) gắn nhãn lên một issue GitHub. GitHub Actions gọi AI viết SPEC hoặc code, kiểm tra trên máy sạch rồi mở PR. Owner duyệt và merge.
+Trên repo sản phẩm, chủ dự án (Owner) gắn nhãn lên một issue GitHub. GitHub Actions gọi AI viết SPEC hoặc code, kiểm tra trên máy sạch rồi mở PR. Owner duyệt và merge.
 
 - **Platform:** repo này, chứa workflow và script Bash dùng chung.
 - **Repo sản phẩm:** repo có code thật, gọi workflow của platform. Repo thử là `quanvlg/test_multi_agents`.
@@ -20,7 +20,7 @@ Thuật ngữ khác: [DOMAIN](../DOMAIN.md#glossary). Định dạng file và m�
 2. Kiểm mọi gói ở dòng "Cần xong trước" đã `Xong` và đã merge vào `testing`. Chưa xong thì dừng và báo.
 3. Tạo nhánh từ `testing` mới nhất, đúng tên ghi trong gói:
    ```sh
-   git switch testing && git pull --ff-only && git switch -c <tên-nhánh>
+   git fetch origin testing && git switch --no-track -c <tên-nhánh> origin/testing
    ```
    Nếu nhiều worker dùng chung một máy, mỗi người dùng một bản clone hoặc worktree riêng.
 4. Đọc các file ở dòng "Đọc trước". Số dòng trong gói tính tại commit `c0612c6`; nếu đã lệch thì tìm theo nội dung.
@@ -41,8 +41,8 @@ Thuật ngữ khác: [DOMAIN](../DOMAIN.md#glossary). Định dạng file và m�
 ## 4. Nộp việc
 
 1. Điền phần **Báo cáo** của gói trong file task, theo mẫu dưới.
-2. Mở PR vào `testing`, tên có mã gói. Không merge.
-3. Báo người điều phối. Họ đổi trạng thái gói; worker không sửa bảng trạng thái hay `PROGRESS.md`, để tránh xung đột.
+2. Mở PR vào `testing`, tên có mã gói. Kiểm lại diff, báo cáo và review theo mức rủi ro. Chờ `ci-gate` xanh trên bản cuối rồi tự merge PR của mình theo [AGENTS §5](../../AGENTS.md). Nếu thiếu điều kiện, dừng và báo.
+3. Kiểm CI sau merge trên `testing` và báo số PR, SHA, kết quả cho người điều phối. Họ đổi trạng thái gói; worker không sửa bảng trạng thái hay `PROGRESS.md`, để tránh xung đột.
 
 ```markdown
 - Báo cáo W007-1 (ngày, người hoặc model):
@@ -66,7 +66,7 @@ Báo gồm ba ý: đang làm bước nào, thấy gì (chép nguyên lỗi, bỏ
 
 - Xoá, bỏ qua hoặc nới test để CI xanh. Test cũ sai thật thì báo; gói nào cho phép đổi test cũ sẽ ghi rõ.
 - Ghi mật khẩu, khoá hay địa chỉ nội bộ vào file, log, issue hoặc PR. Repo là công khai.
-- Merge, force-push, xoá nhánh của người khác, sửa thẳng `main` hay `testing`.
+- Tự mở PR vào `main`, merge PR ngoài quyền được giao, force-push, xoá nhánh của người khác, sửa thẳng `main` hay `testing`.
 - Nói đã chạy khi chưa chạy.
 - Đặt `${{ github.event.* }}` trong `run:`. Luôn đưa qua `env:`.
 
@@ -100,4 +100,5 @@ Review luôn do model mạnh hơn, ở phiên khác ([DELIVERY_PLAN §5](../DELI
 - **Repo thử chỉ một người dùng tại một thời điểm.** Gói có ghi "Dùng repo thử" phải xếp hàng.
 - Sau mỗi PR merge: đổi trạng thái gói trong file task, rồi mới giao gói phụ thuộc.
 - Task chuyển `In Review` khi mọi gói đã xong; `Done` khi mọi AC có bằng chứng và Owner đồng ý.
+- Khi đủ một đợt, báo Boss Control lập báo cáo theo [RUNBOOK §1](../RUNBOOK.md). Hoàn thành gói cuối vẫn cần duyệt riêng để vào `main`.
 - Câu lệnh giao việc mẫu nằm ở [DELIVERY_PLAN §8](../DELIVERY_PLAN.md#8-dispatch-prompts).

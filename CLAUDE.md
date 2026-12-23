@@ -4,6 +4,8 @@ Quy tắc làm việc trong `agent-platform`, repo chứa workflow GitHub Action
 
 > GĐ1–GĐ2 đã có mã. Các job agent, verify và publish còn mô phỏng (`.github/workflows/agent.yml:134-170`). Mục nào ghi `[TBD]` thì phải xác minh từ repo thật hoặc hỏi Human Owner. Không tự điền.
 
+> **Owner yêu cầu áp dụng TASK-020 cho cả nhánh đang làm và nhánh mới.** Đọc [AGENTS §5](AGENTS.md#5-git--github-workflow) trước khi xử lý PR. Nhánh công việc đi vào `testing`. Đợt vào `main` phải được duyệt và giao agent trước khi mở PR.
+
 ## 1. Thứ tự ưu tiên
 
 1. **Yêu cầu và phê duyệt rõ ràng của Human Owner.** Đây là quyền cao nhất.
@@ -33,7 +35,7 @@ Khi các nguồn cấp dưới mâu thuẫn nhau, hoặc mâu thuẫn với yêu
 | Kiểm tra tiến độ | `bash scripts/check-progress.sh` |
 | Kiểm tra gộp, chỉ in lỗi | `bash scripts/check.sh` |
 
-Trong [CI platform](.github/workflows/ci.yml#L12-L71), job `docs` kiểm tra tiến độ. Job `quality` chạy ShellCheck, actionlint qua Docker và Bats. Job `zizmor` dùng `zizmor-action`. Lệnh `--offline` ở trên dành cho local. Check `ci-gate` tổng hợp cả ba job.
+Trong [CI platform](.github/workflows/ci.yml), job `docs` kiểm tra tiến độ. Job `quality` chạy ShellCheck, actionlint qua Docker và Bats. Job `zizmor` dùng `zizmor-action`. Lệnh `--offline` ở trên dành cho local. Check `ci-gate` tổng hợp cả ba job trên và `python-sample`.
 
 ## 3. Bản đồ quy tắc (mỗi chủ đề chỉ có một nguồn)
 
@@ -47,7 +49,7 @@ Trong [CI platform](.github/workflows/ci.yml#L12-L71), job `docs` kiểm tra ti�
 | Scope, MVP, ràng buộc | `docs/PROJECT.md` |
 | Kiến trúc đã xác minh, ADR, rollback | `docs/ARCHITECTURE.md` |
 | Thuật ngữ, quy tắc nghiệp vụ, trạng thái | `docs/DOMAIN.md` |
-| Hướng dẫn thao tác: bảo vệ nhánh, gỡ Worker cũ | `docs/RUNBOOK.md` |
+| Hướng dẫn thao tác: duyệt đợt vào main, bảo vệ nhánh, gỡ Worker cũ | `docs/RUNBOOK.md` |
 | Skill, plugin khuyên dùng | `docs/RECOMMENDED.md` |
 | Theo dõi tiến độ, vòng đời task | `PROGRESS.md`, `docs/tasks/README.md` |
 
@@ -87,7 +89,7 @@ Không xóa, skip hay nới test, và không mock chính hành vi đang cần ki
 
 ## 8. An toàn Git và production
 
-Không tự force-push, rewrite history đã push, xóa dữ liệu, merge, deploy production hay commit secret. Chỉ commit/push khi được yêu cầu.
+Không tự force-push, rewrite history đã push, xóa dữ liệu, deploy production hay commit secret. Chỉ commit/push khi được yêu cầu. Quyền merge của Worker vào `testing` và quyền mở, merge PR vào `main` theo từng đợt tuân theo `AGENTS.md` §5.
 Quy trình Git: `AGENTS.md` §5. Thao tác cần Owner phê duyệt: `docs/SECURITY.md` §0.
 
 ## 9. Hoàn thành

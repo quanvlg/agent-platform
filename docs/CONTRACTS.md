@@ -16,7 +16,7 @@ Các gói được làm song song nên phải theo đúng trang này. Cần đ�
 
 ## 2. SPEC và test chấp nhận
 
-- Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*.
+- Front-matter có `id`, `status: approved|done`, `size: S|M` *(có sẵn trong mẫu)*. Phải có đúng một dòng `status`, viết ở đầu dòng, một dấu cách sau dấu hai chấm; chú thích cách giá trị một dấu cách. Khác thế thì không đạt.
 - Mỗi tiêu chí là một dòng `- [ ] **AC1**: ...` trong mục `## Acceptance criteria`. Trong mục đó, dòng có checkbox hoặc bắt đầu bằng `AC<số>` mà sai mẫu này thì SPEC không đạt.
 - **Trong `tests/acceptance/` chỉ có `<id>/**/*.test.ts` và `<id>/**/test_*.py`**, không ẩn, không symlink; ngoài ra chỉ bỏ qua `.gitkeep` ở gốc và `__pycache__/*.pyc`. `conftest.py`, helper, dữ liệu thử và snapshot phải đặt ngoài thư mục này. `<id>` là số không có 0 ở đầu. SPEC chỉ nằm ở `spec/<id>.md`.
 - **Tên test bắt đầu bằng mã AC.** Vitest: `test('AC1: mô tả', ...)`. pytest: `def test_ac1_mo_ta():`. Một AC có thể có nhiều test.

@@ -3,7 +3,7 @@
 # Đạt hay không do acceptance_report.py quyết định từ báo cáo JUnit (CONTRACTS §3),
 # mã thoát của công cụ test không đủ để đạt. Riêng pytest: mã thoát trái với báo cáo thì trượt.
 #
-# Front-matter của SPEC phải có dòng `status:` với một trong các giá trị:
+# Front-matter của SPEC phải có đúng một dòng `status: <giá trị>`, sau đó có thể có chú thích:
 #   approved  SPEC đã duyệt, chưa có code   -> test PHẢI đỏ (chặn test tự xác nhận)
 #   done      Đã cài đặt                     -> test PHẢI xanh
 #
@@ -37,11 +37,13 @@ grade() {
 }
 
 spec_status() {
-  # In giá trị `status:` trong khối front-matter đầu SPEC (giữa hai dòng ---).
+  # In giá trị `status:` trong khối front-matter đầu SPEC (giữa hai dòng ---). Nhiều dòng status hoặc
+  # sai dạng thì in rỗng: acceptance_report.py tách từ khác awk nên có thể đọc ra giá trị khác.
   awk '
     NR == 1 && $0 != "---" { exit }
     NR > 1 && $0 == "---" { exit }
-    NR > 1 && $1 == "status:" { print $2; exit }
+    /status:/ { n++; value = /^status: [a-z]+( |$)/ ? $2 : "" }
+    END { if (n == 1) print value }
   ' <<<"$1"
 }
 
@@ -75,7 +77,7 @@ trap 'rm -r "$tmp"' EXIT
 if [[ -d "$SPEC_DIR" ]]; then
   find -H "$SPEC_DIR" -mindepth 1 ! -type d -iname '*.md' -print0 >"$tmp/specs"
   while IFS= read -r -d '' f; do
-    [[ "$f" =~ ^"$SPEC_DIR"/[^./][^/]*\.md$ ]] ||
+    [[ "$f" =~ ^"$SPEC_DIR"/[^./][^/]*\.md$ && "$f" != *[[:cntrl:]]* ]] ||
       failures+=("$(printable "$f"): SPEC phải là $SPEC_DIR/<id>.md")
   done <"$tmp/specs"
 fi
@@ -145,7 +147,7 @@ for id in $ids; do
   case "$status" in
     approved|done) ;;
     *)
-      failures+=("$id: status không hợp lệ '${status}' trong $spec (cần approved|done)")
+      failures+=("$id: status không hợp lệ '$(printable "$status")' trong $spec (cần đúng một dòng 'status: approved' hoặc 'status: done')")
       continue
       ;;
   esac

@@ -141,7 +141,7 @@ negative() {
       : >"$GITHUB_OUTPUT"
       case "$case" in
         i1)
-          export OMNIROUTE_CI_KEY=chuoi-moi
+          export TS_OAUTH_SECRET=chuoi-moi
           # Không gửi thêm request thử lên GitHub.
           break_file repo/tests/acceptance/1/thu.test.ts https://api.github.com http://127.0.0.1:9
           ;;

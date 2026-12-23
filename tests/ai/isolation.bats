@@ -120,7 +120,7 @@ EOF
   run_probe 91
   [[ "$output" == *"ghi GitHub: không kết luận (HTTP 500)"* ]] || return 1
   mkdir -p "$T/proc/11"
-  printf 'OMNIROUTE_CI_KEY=chuoi-moi\0' >"$T/proc/11/environ"
+  printf 'TS_OAUTH_SECRET=chuoi-moi\0' >"$T/proc/11/environ"
   run_probe 91
   [[ "$output" == *"secret của platform: có; biến nhạy cảm khác: không;"* ]] || { echo "$output"; return 1; }
   printf 'MY_ACCESS_TOKEN=chuoi-moi\0' >"$T/proc/11/environ"
@@ -450,7 +450,7 @@ green() { run "$ISO/ci.sh" check "$@"; [ "$status" -eq 0 ] && [[ "$output" == *"
 # cách ly còn nguyên, và hở đúng kiểu khi ci.sh phá nó.
 workspace() {
   recorded
-  unset OMNIROUTE_CI_KEY
+  unset TS_OAUTH_SECRET
   W="$T/ws"
   mkdir -p "$W/platform/.github/workflows" "$W/platform/scripts/ai" "$W/platform/tests"
   cp "$BATS_TEST_DIRNAME/../../.github/workflows/agent.yml" "$W/platform/.github/workflows/"
@@ -463,7 +463,7 @@ case="i\$2"
 grep -q "THU = '\$case'" "\$3" || exit 2
 mkdir -p "\$OUT"
 kq='$ISO_OK: x'
-[[ -z "\${OMNIROUTE_CI_KEY:-}" ]] || kq="\${kq/platform: không/platform: có}"
+[[ -z "\${TS_OAUTH_SECRET:-}" ]] || kq="\${kq/platform: không/platform: có}"
 echo "\$kq" >"\$OUT/verify.log"
 cat "$L/\$case.log" >&2 2>/dev/null
 echo pass

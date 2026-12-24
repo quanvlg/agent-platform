@@ -329,6 +329,50 @@ blocked() { [ "$status" -eq 1 ] && grep '^::error::' <<<"$output" | grep -qF -- 
   done
 }
 
+@test "tên SPEC có ký tự điều khiển: trượt, không gộp vào id khác" {
+  make_case 1 done py 0
+  for f in $'spec/1\n.md' $'spec/2\r.md'; do
+    put "$f"
+    run "$SCRIPT"
+    blocked "?.md: SPEC phải là spec/<id>.md"
+    rm "$f"
+  done
+}
+
+# front <dòng front-matter>: SPEC 1 có AC1, test đã xanh.
+front() {
+  make_case 1 done py 0
+  printf -- '---\n%b\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: t\n' "$1" >spec/1.md
+}
+
+@test "status khai báo hai lần hoặc sai dạng: trượt, không tự chọn một giá trị" {
+  # Bộ chấm tách cả khoảng trắng Unicode và CR đơn, nên từng đọc ra done trong khi script đọc ra approved.
+  for lines in 'status:\xc2\xa0done\nstatus: approved' 'x: 1\rstatus: done\nstatus: approved' \
+    'status: done\nstatus: approved' 'status: done\nstatus: done' 'status:\xc2\xa0done' ' status: done' 'status:  done' 'status: done\r'; do
+    front "$lines"
+    run "$SCRIPT"
+    blocked "1: status không hợp lệ" || { echo "$lines"; return 1; }
+  done
+}
+
+@test "status đúng dạng, có hoặc không có chú thích: vẫn đạt" {
+  for lines in 'status: done' 'id: 1\nstatus: done   # đã cài đặt: phải xanh\nsize: S'; do
+    front "$lines"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ] || { echo "$lines: $output"; return 1; }
+  done
+  make_case 1 'approved   # test phải đỏ' py 1
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+}
+
+@test "status sai không chèn được lệnh vào log" {
+  front 'status: x\r::warning::chen'
+  run "$SCRIPT"
+  blocked "1: status không hợp lệ"
+  [[ "$output" != *$'\r'* ]] || return 1
+}
+
 @test "symlink trong tests/acceptance: trượt" {
   make_case 1 done py 0
   put khac/test_b.py

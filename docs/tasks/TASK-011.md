@@ -145,6 +145,39 @@ Sau đó review độc lập và bug hunt.
   - Kiểm offline: SHA lệch, AI tắt, `main` đổi và 9 kiểu patch cấm đều không có nhánh, không có PR; SPEC khớp từng byte trừ giá trị `status` với 6 kiểu `.gitattributes`
   - Bị bác bỏ: thân PR quá dài; `reconcile.sh` làm ghi trùng khi danh sách run lặp giữa hai trang
   - Chưa kiểm: GitHub thật, sáu ca của gói này
+- Báo cáo siết `check_patch.sh` (2026-12-23, nhánh `fix/TASK-011-patch-content`, phiên Claude Code, Opus; chờ review):
+  - Kết luận review trước khi sửa: AC1 chưa đạt, vì phát hiện 1 cho patch quá cỡ lọt qua; AC2, phần `check_patch.sh`, đạt trong Bats; AC4 chưa đạt
+  - Đã đổi: `scripts/ai/check_patch.sh`, `tests/ai/{check_patch,publish}.bats`, ADR-008, CONTRACTS §2 và §6
+  - Năm phát hiện đã sửa, tất cả thoát 7:
+    1. CR không đi cùng LF, U+2028, U+2029 giấu được số dòng thật, nên lách giới hạn 150 dòng. Thêm trần 64 KiB cho file patch ở cả hai chế độ
+    2. Byte NUL sau 8000 byte đầu (git không thấy); file không phải UTF-8
+    3. Đường dẫn mới trùng đường dẫn khác khi bỏ qua hoa thường hoặc dạng Unicode; ký tự gập thành ASCII (U+212A, U+017F, ß)
+    4. Ký tự không hiển thị trong nội dung và đường dẫn mới. ZWJ chỉ được nằm giữa hai emoji, BOM chỉ ở đầu file
+    5. Tên test do AI viết ở chế độ plan (xem CONTRACTS §2)
+  - Khác kế hoạch đã duyệt: phát hiện 4 chặn rộng hơn, theo thuộc tính `Default_Ignorable_Code_Point` của Unicode cộng U+FFF0-FFFB. Bug hunt thấy danh sách ban đầu để lọt U+3164 (tên biến JavaScript hợp lệ mà không nhìn thấy), U+FE00-FE0D, U+00AD và vài ký tự khác
+  - Test cũ phải đổi:
+    - `check_patch.bats`, tên test tiếng Việt có dấu cách: chuyển sang chế độ build, vì plan nay cấm
+    - `publish.bats`, ký tự điều khiển trong AC: mẫu có U+202E là ký tự đảo chiều bị cấm thật, thay bằng U+0085
+    - `publish.bats`, SPEC không phải UTF-8: `check_patch.sh` nay chặn trước bằng mã 7; test dùng `check_patch` giả để vẫn kiểm mã 13 của `publish.sh`
+  - Test đỏ trước khi sửa: 14 trong 16 test đầu, cộng test "ký tự không hiển thị trong code". Hai test còn lại kiểm nội dung hợp lệ vẫn được nhận. Test "đường dẫn mới không phải UTF-8" thêm sau, vì thử đột biến thấy còn thiếu
+  - Đã chạy trên macOS: mọi file Bats, 561 đạt, 4 trong đó bỏ qua vì chỉ dành cho Linux; `check_patch.bats` 89/89; `check-progress.sh`; `git diff --check`. Sau đó chạy `scripts/check.sh` nguyên bản trên `c9afd4f`: thoát 0, mọi nhóm Bats, progress và whitespace PASS
+  - Thử đột biến: 37/38 bị bắt. Con còn lại bỏ chốt kiểm số trường của `git diff --raw`; chốt này phòng output git hỏng, không dựng được bằng patch
+  - Patch thật của issue 901, 902, 903: đạt ở cả chế độ build và plan
+  - NOT-RUN: Linux (Docker không chạy, chờ CI); ShellCheck, actionlint, zizmor (máy chưa cài, `check.sh` báo SKIP)
+  - Giới hạn: một dòng dài vẫn tính là 1 dòng, tới trần 64 KiB, nên người duyệt PR phải để ý; U+FE0E và U+FE0F được phép ở mọi chỗ (đã siết ở mục dưới); các ký tự điều khiển khác (vd ESC, U+0085) không bị chặn
+  - Người viết bản sửa cũng là người săn lỗi, nên lượt này không tính là độc lập
+- Sửa sau review `c9afd4f` (2026-12-23, nhánh `fix/TASK-011-patch-content`, phiên Claude Code khác phiên viết; chờ Supervisor review):
+  - Lỗi: `ok` và `ok` + U+FE0F là hai biến khác nhau trong JavaScript và Python mà người duyệt không thấy; chuỗi 3000 ký tự loại này cũng lọt. Nay U+FE0E, U+FE0F chỉ được đứng ngay sau emoji (nhóm So, hoặc U+203C, U+2049, U+2194, U+3030, U+25FB đến U+25FE), hoặc trong phím số (`0-9 # *` + ký tự đó + U+20E3)
+  - Test đỏ trước khi sửa: "U+FE0E, U+FE0F ngoài emoji: từ chối". Đối chứng xanh cả trước và sau. 5 đột biến ở phần mới đều bị bắt
+  - `publish.bats`: trả lại mẫu U+202E cũ, dùng `check_patch` giả, để vẫn kiểm nhóm Cf ở `publish.sh`
+  - Giới hạn, không sửa: script đọc cả file sau patch, nên file có sẵn U+200B, CR lẻ hoặc không phải UTF-8 thì AI không sửa được, kể cả ở dòng khác
+  - Giới hạn, không sửa: chặn nhầm cờ England, Scotland, Wales (ký tự tag), U+200C trong tiếng Ba Tư. Emoji chữ i thông tin (U+2139 + U+FE0F) cũng bị chặn với mã 7, kể cả trong tài liệu, vì U+2139 dùng được trong tên biến; có test chốt
+  - Giới hạn, không sửa: chữ dễ nhầm như `а` Cyrillic trong tên biến và tên file vẫn lọt; người duyệt PR phải để ý
+  - Bug hunt (bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng; `check_patch.sh`): 1 phát hiện được xác nhận, mức thấp: vài ký tự chữ cổ khó thấy dùng được trong tên biến. Đã sửa, test đỏ trước: thêm U+13430 đến U+13455 (điều khiển và khoảng trống Ai Cập) và U+16FE4 (Khiết Đan) vào danh sách chặn
+  - Giới hạn, không sửa: dấu nối chữ cổ U+2D7F, U+1107F, U+113D0, U+11A47, U+11A99, U+11F42, U+1BC9D vẫn dùng được trong tên biến. Chưa kiểm GitHub hiển thị chúng ra sao
+  - Đồng bộ `testing`: mẫu tiêu đề chỉ có U+200B ở `publish.bats` nay bị `check_patch.sh` chặn trước bằng mã 7. Riêng mẫu này dùng `check_patch` giả để vẫn kiểm `publish.sh`; các mẫu khác giữ bản thật
+  - Đã chạy trên WSL2, sau khi đồng bộ: `check_patch.bats` 92/92, `publish.bats` 41/41, 0 bỏ qua; `thu_check_patch.py`: ba ca giấu tên biến và chuỗi dài nay mã 7, các ca khác không đổi
+  - Model viết phần sửa này và model review đều là `claude-opus-5-6`, trái DELIVERY_PLAN §5; đang chờ Owner quyết
 - Review `publish.sh` cho AC1, AC2, AC4 và TASK-009 AC5 (2026-12-23, phiên Claude Code, Opus, tại `df91ab1`). Chưa tick AC nào
   - **Không hoàn toàn độc lập:** người review đã viết `check_patch.sh`, `verify.sh`, phần `pr.sh` ở #49 và vài dòng trong `publish.sh` (`3b74684`); đã review `publish.sh` ở TASK-009 và làm bug hunt ở mục trên. AC4 còn chờ một phiên chưa đọc `publish.sh` và `pr.sh`
   - AC1, AC2: đạt offline. AI tắt, SHA patch lệch, base lệch đều không có nhánh, không có PR, ở cả hai chế độ. SPEC so từng byte chỉ khác giá trị `status`; SPEC dùng CRLF, có byte NUL hoặc còn `draft` thì dừng. Còn chờ ca D4 đến D8 trên GitHub

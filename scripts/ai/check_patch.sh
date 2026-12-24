@@ -26,6 +26,132 @@ clean() {
   printf '%s' "${s//\#\#\[/## [}"
 }
 
+# Bash không kiểm đúng được byte NUL và Unicode, nên phần đó dùng Python, chỉ thư viện chuẩn (ADR-008).
+#   show: chép stdin ra stdout, đổi ký tự ẩn thành <U+XXXX>.
+#   check <repo> <diff --raw -z> <ls-files -z>: in mỗi lý do từ chối một dòng, đường dẫn đã làm sạch.
+# Đường dẫn và nội dung là dữ liệu thù địch. Lỗi bất kỳ thì thoát khác 0, nơi gọi coi là không đạt.
+# shellcheck disable=SC2016  # mã Python, không phải biến shell
+unicode_check='
+import re, subprocess, sys, unicodedata
+
+# Người duyệt không thấy nhưng model và trình biên dịch đọc được: Default_Ignorable_Code_Point của
+# Unicode, thêm U+FFF9-FFFB, điều khiển chữ Ai Cập và U+16FE4 (hợp lệ trong tên biến). ZWJ, U+FE0E và U+FE0F xét riêng vì emoji cần.
+HIDDEN = ("\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200c\u200e\u200f"
+          "\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffb"
+          "\U00013430-\U00013455\U00016fe4\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff")
+BAD = re.compile("\0|\r(?!\n)|[\u2028\u2029%s]" % HIDDEN)
+UNSAFE = re.compile("[\0-\x1f\x7f-\x9f\u200d\u2028\u2029\ud800-\udfff%s]" % HIDDEN)
+ZWJ = "\u200d"
+VS = "[\ufe0e\ufe0f]"
+# Emoji ngoài nhóm So đi cùng U+FE0F: hai dấu chấm than, chấm than hỏi, mũi tên hai chiều, gạch sóng, ô vuông.
+# Không thêm chữ, số hay dấu dùng được trong tên biến.
+OTHER_EMOJI = "\u203c\u2049\u2194\u3030\u25fb\u25fc\u25fd\u25fe"
+# Màu da và cách hiển thị đứng giữa emoji và ZWJ.
+MODIFIER = "\ufe0e\ufe0f\U0001f3fb\U0001f3fc\U0001f3fd\U0001f3fe\U0001f3ff"
+
+
+def code(c):
+    return "U+%04X" % ord(c)
+
+
+def folds_to_ascii(c):
+    """Vd. U+212A (Kelvin) thành k, U+017F thành s: danh sách đường dẫn cấm không nhận ra."""
+    return ord(c) > 127 and any(ord(f) < 128 for f in c.casefold())
+
+
+def show(text):
+    return "".join("<%s>" % code(c) if UNSAFE.match(c) or folds_to_ascii(c) else c for c in text)
+
+
+def is_emoji(c):
+    # U+2194 là mũi tên trong emoji lắc đầu, nhóm Sm.
+    return c == "\u2194" or unicodedata.category(c) == "So"
+
+
+def bad_char(text):
+    """Ký tự bị cấm đầu tiên, hoặc None. ZWJ chỉ được nằm giữa hai emoji; U+FE0E, U+FE0F chỉ được
+    đứng ngay sau emoji hoặc trong phím số (1 + U+FE0F + U+20E3)."""
+    found = BAD.search(text)
+    if found:
+        return found.group()
+    for m in re.finditer(ZWJ, text):
+        i = m.start() - 1
+        while i >= 0 and text[i] in MODIFIER:
+            i -= 1
+        if i < 0 or not is_emoji(text[i]) or not is_emoji(text[m.end():m.end() + 1] or "x"):
+            return ZWJ
+    for m in re.finditer(VS, text):
+        before = text[m.start() - 1:m.start()] or "x"
+        keycap = before in "0123456789#*" and text[m.end():m.end() + 1] == "\u20e3"
+        if not (keycap or before in OTHER_EMOJI or is_emoji(before)):
+            return m.group()
+    return None
+
+
+def key(path):
+    """Hai đường dẫn cùng khoá là một file trên ổ đĩa không phân biệt hoa thường hay dạng Unicode."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", path).casefold())
+
+
+def prefixes(path):
+    parts = path.split("/")
+    return ["/".join(parts[:i + 1]) for i in range(len(parts))]
+
+
+def read(name):
+    with open(name, "rb") as f:
+        return f.read().decode("utf-8", "surrogateescape").split("\0")[:-1]
+
+
+def check(root, raw, index):
+    spellings = {}
+    for path in read(index):
+        for prefix in prefixes(path):
+            spellings.setdefault(key(prefix), set()).add(prefix)
+    raw = read(raw)
+    if len(raw) % 2:
+        raise ValueError("diff --raw thiếu trường")
+    for meta, path in zip(raw[::2], raw[1::2]):
+        _, mode, _, oid, status = meta.split(" ")
+        if status == "D":
+            continue
+        if status == "A":
+            for c in path:
+                if "\udc80" <= c <= "\udcff":
+                    yield "đường dẫn không phải UTF-8: " + path
+                    break
+                if folds_to_ascii(c):
+                    yield "đường dẫn có ký tự dễ nhầm với ASCII %s: %s" % (code(c), path)
+            c = bad_char(path)
+            if c:
+                yield "đường dẫn có ký tự ẩn %s: %s" % (code(c), path)
+            if any(len(spellings[key(prefix)]) > 1 for prefix in prefixes(path)):
+                yield "trùng đường dẫn khác khi không phân biệt hoa thường: " + path
+        if mode == "160000":
+            continue
+        blob = subprocess.run(["git", "-C", root, "cat-file", "blob", oid],
+                              stdout=subprocess.PIPE, check=True).stdout
+        try:
+            text = blob.decode("utf-8")
+        except UnicodeDecodeError:
+            yield "file không phải UTF-8: " + path
+            continue
+        c = bad_char(text[1:] if text.startswith("\ufeff") else text)
+        if c:
+            note = " (CR không đi cùng LF)" if c == "\r" else ""
+            yield "nội dung có ký tự bị cấm %s%s: %s" % (code(c), note, path)
+
+
+sys.stdout.reconfigure(encoding="utf-8")
+if sys.argv[1] == "show":
+    # Không dùng splitlines(): hàm đó cắt cả ở U+2028 và U+0085.
+    for line in sys.stdin.buffer.read().decode("utf-8", "replace").rstrip("\n").split("\n"):
+        print(show(line))
+else:
+    for reason in check(*sys.argv[2:]):
+        print(show(reason))
+'
+
 reasons=()
 add() { reasons+=("$(clean "$1")"); }
 finish() {
@@ -33,7 +159,10 @@ finish() {
     passed=1
     exit 0
   fi
-  printf 'patch_forbidden: %s\n' "${reasons[@]}" | awk '!seen[$0]++' >&2
+  local out
+  out="$(printf 'patch_forbidden: %s\n' "${reasons[@]}" | awk '!seen[$0]++' |
+    python3 -I -S -c "$unicode_check" show)" || out="patch_forbidden: không in được lý do, python3 lỗi"
+  printf '%s\n' "$out" >&2
   exit 7
 }
 die() { add "$1"; finish; }
@@ -54,6 +183,9 @@ trap cleanup EXIT
 [[ -f "$patch" ]] || die "không có file patch"
 [[ -s "$patch" ]] || die "patch rỗng"
 cp "$patch" "$tmp/patch" || die "không đọc được patch"
+# Kiểm trước mọi lệnh git. Patch thật cỡ S khoảng 12 KB; 150 dòng x 100 ký tự x 3 byte là 45 KB.
+bytes="$(wc -c <"$tmp/patch")"
+(( bytes <= 65536 )) || die "patch quá lớn: $((bytes)) byte (tối đa 65536)"
 
 # git apply chạy trong thư mục con sẽ lặng lẽ bỏ qua file ngoài thư mục đó.
 root="$(cd "$repo" 2>/dev/null && pwd -P)" || die "không mở được repo"
@@ -121,6 +253,10 @@ check_path() {
   elif [[ "$p" == tests/* ]] && [[ "/$p" == */.* || ! "${p##*/}" =~ ^(.*\.test\.ts|test_.*\.py)$ ]]; then
     # Danh sách cho phép: CLAUDE.md, conftest.py, .gitattributes... có thể lái agent hay công cụ.
     add "trong thư mục test chỉ nhận *.test.ts hoặc test_*.py, không có thành phần ẩn: $p"
+  elif [[ "$p" == tests/* ]] && { [[ ! "$p" =~ ^([A-Za-z0-9._-]{1,64}/)*[A-Za-z0-9._-]{1,64}$ ]] ||
+    [[ "/$p" == */node_modules/* || "/$p" == */__pycache__/* ]]; }; then
+    # Tên file đi vào prompt của Worker ngoài thẻ dữ liệu. Tập con của tên mà acceptance.sh nhận.
+    add "tên test chỉ gồm chữ không dấu, số và . _ -, mỗi phần tối đa 64 ký tự, ngoài node_modules và __pycache__: $p"
   fi
 }
 
@@ -196,6 +332,13 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' p; do
   fi
 done <"$tmp/raw"
 (( changed )) || add "patch rỗng: không đổi gì"
+
+# Git chỉ đếm dòng theo LF và chỉ tìm NUL ở 8000 byte đầu. Giới hạn còn lại: một dòng dài vẫn tính là
+# 1 dòng (tối đa bằng trần của patch), người duyệt PR phải để ý.
+run ls-files "$tmp/index-paths" ls-files --cached -z
+python3 -I -S -c "$unicode_check" check "$root" "$tmp/raw" "$tmp/index-paths" >"$tmp/content" 2>/dev/null ||
+  die "không kiểm được nội dung patch (python3 hoặc git cat-file lỗi)"
+while IFS= read -r line; do add "$line"; done <"$tmp/content"
 
 files=0 lines=0
 while IFS= read -r -d '' rec; do

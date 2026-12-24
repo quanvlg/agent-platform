@@ -585,6 +585,8 @@ cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
   for h in '## ' '## <!-- BIMAT -->' '## <!-- a --> <!-- b -->' '## ##' '## &nbsp;' '## <b></b>' $'## \xe2\x80\x8b'; do
     rm -f "$FAKE_GH_STATE"/pulls/*.json
     export GITHUB_RUN_ATTEMPT=$((${GITHUB_RUN_ATTEMPT:-1} + 1)) # nhánh mới cho mỗi lượt
+    # Bản thật chặn U+200B bằng mã 7 (check_patch.bats kiểm); ở đây kiểm lớp sau.
+    [[ "$h" != *$'\xe2\x80\x8b' ]] || stub_check 0
     printf '## Acceptance criteria\n- [ ] **AC1**: a\n%s\nBIMAT\n' "$h" >"$BATS_TEST_TMPDIR/s"
     publish_spec <"$BATS_TEST_TMPDIR/s"
     [ "$status" -eq 0 ] || { echo "[$h] $output"; return 1; }
@@ -627,6 +629,7 @@ cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
 }
 
 @test "backtick, backslash trước dấu |, ký tự điều khiển không thoát khỏi code span" {
+  stub_check 0 # bản thật đã chặn U+202E bằng mã 7; ở đây kiểm lớp sau
   printf '## Acceptance criteria\n- [ ] **AC1**: gọi `f` và ``g``\n- [ ] **AC2**: a \\| @org/team\n- [ ] **AC3**: x\001\xe2\x80\xaey\n' >"$BATS_TEST_TMPDIR/s"
   publish_spec <"$BATS_TEST_TMPDIR/s"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
@@ -635,7 +638,8 @@ cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
   pr_body | grep -qxF '| AC3 | `x  y` (đã đổi ký tự, đọc SPEC) |'
 }
 
-@test "SPEC không phải UTF-8: thoát 13, không đẩy" {
+@test "SPEC không phải UTF-8 lọt qua check_patch: thoát 13, không đẩy" {
+  stub_check 0 # bản thật đã chặn bằng mã 7; ở đây kiểm lớp sau
   printf '## Acceptance criteria\n- [ ] **AC1**: \xff\n' >"$BATS_TEST_TMPDIR/s"
   publish_spec <"$BATS_TEST_TMPDIR/s"
   [ "$status" -eq 13 ]

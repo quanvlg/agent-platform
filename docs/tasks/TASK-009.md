@@ -214,6 +214,10 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Test đỏ trước khi sửa: 4 ở `workflow.bats`; 16 trên 19 ở `check_setup.bats`, phần lớn vì cảnh dựng chung đã đổi, hai ca mới là "thiếu secret địa chỉ" và "còn là biến repo hoặc secret cấp repo"
   - Cần biết: Actions bỏ trống output của job nếu output chứa chuỗi bị che, nên không đặt tên máy trùng chữ dùng trong output (vd `infra`, `true`)
   - Chưa kiểm: GitHub có che đúng không; bước Tailscale có in tên máy hay tên tailnet không (RUNBOOK 3.3, ca A4)
+- Review `check_patch.sh`, phần dùng chung và chế độ plan (2026-12-23; chi tiết và bản sửa ở Handoff của TASK-011, nhánh `fix/TASK-011-patch-content`):
+  - AC3 đạt trong Bats; nhãn `ai:failed` trên GitHub chưa chạy. AC5 chưa đạt
+  - Hai thay đổi riêng cho plan: tên test do AI viết chỉ nhận `[A-Za-z0-9._-]`, mỗi phần tối đa 64 ký tự (CONTRACTS §2); SPEC và test bị kiểm byte, Unicode, và trần 64 KiB cho cả patch
+  - Còn hở, chưa mở việc: `{{TESTS}}` trong `ai/prompts/worker.md` nằm ngoài thẻ dữ liệu. Quy tắc tên test chỉ làm giảm rủi ro này
 - Tailnet cho phép hết, giữ key OmniRoute (2026-12-23, nhánh `docs/TASK-009-tailnet-allow-all`, phiên Claude Code, Opus; chờ review):
   - Chỉ sửa tài liệu. Quyết định của Owner và rủi ro đã chấp nhận: ADR-010. Code không đổi, vẫn dùng `OMNIROUTE_CI_KEY`; tổng 7 secret
   - Dừng khẩn cấp: bảy bước ở [SECURITY](../SECURITY.md#dừng-khẩn-cấp), các tài liệu khác trỏ về đó

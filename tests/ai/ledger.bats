@@ -200,3 +200,15 @@ GH
   head -n 1000 "$F" | cmp - "$BATS_TEST_TMPDIR/before"
   [ "$(tail -n 1 "$F")" = '{"run_id":"new"}' ]
 }
+
+@test "sổ cũ khoảng 800 KB: đọc không chậm theo bình phương" {
+  mkdir -p "$(dirname "$F")"
+  awk 'BEGIN { p = sprintf("%780s", ""); gsub(/ /, "x", p); for (i = 1; i <= 1000; i++) printf "{\"run_id\":\"old%d\",\"p\":\"%s\"}\n", i, p }' > "$F"
+  [ "$(wc -c < "$F")" -gt 790000 ]
+  SECONDS=0
+  run "$AI/ledger.sh" '{"run_id":"new"}'
+  [ "$status" -eq 0 ]
+  # Ngưỡng rộng: đúng thì vài giây; bỏ xuống dòng bằng gsub của jq thì trên một phút.
+  [ "$SECONDS" -lt 40 ]
+  [ "$(wc -l < "$F" | tr -d ' ')" = 1001 ]
+}

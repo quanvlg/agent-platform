@@ -117,6 +117,18 @@ setup() {
   done
 }
 
+@test "Re-run all jobs khi khoá của chính run này chưa được nhả: nói rõ, không báo task khác" {
+  seed_lock 111 7 500 3000
+  RUN_ATTEMPT=2 run "$AI/gate.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_of proceed)" = "false" ]
+  [ "$(output_of locked)" = "false" ]
+  grep -q "Khoá của lần chạy trước (run 111) chưa được nhả" "$FAKE_GH_STATE/comments/7"
+  ! grep -q "task khác" "$FAKE_GH_STATE/comments/7" || return 1
+  lacks_label 7 ai:plan
+  [ "$(lock_field run_id)" = "111" ]
+}
+
 @test "đang bận: nhãn kết quả cũ giữ nguyên" {
   printf 'ai:plan\nai:failed\nai:done\n' > "$FAKE_GH_STATE/labels/7"
   seed_lock 999 3 500 3000

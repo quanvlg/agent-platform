@@ -255,13 +255,13 @@ Chứng minh: phần "output của job lỗi", "bước hoặc job quá giờ", 
 | A6 | S: ở run A4, bấm Re-run failed jobs | `agent_1` đỏ ngay ở "Chặn chạy lại lẻ job"; không vào tailnet; nhãn không đổi | W007-5 |
 | A7 | O: đặt lại secret `OMNIROUTE_HEALTH_URL` về giá trị đúng, gắn `ai:plan` cho `#A` (đang `ai:failed`). S: bấm Cancel ngay khi job `agent_1` bắt đầu | `finalize` vẫn chạy; khoá mất; chỉ còn nhãn `ai:failed` | README GĐ2, ca cancel; W007-5; TASK-007 AC3 |
 | A8 | O: gắn lại `ai:plan` cho `#A`. S: khi `agent_1` bắt đầu, chạy `gh api -X POST "repos/$R/actions/runs/<run-id>/force-cancel"` | `finalize` không chạy; khoá và `ai:running` còn lại | Dựng cảnh cho A9 |
-| A9 | S: ở run A8 bấm Re-run all jobs, chờ xong rồi chạy tay `janitor` | `gate` báo bận, comment vào `#A`; sau `janitor`: khoá mất, `#A` sang `ai:failed` kèm lý do | README GĐ2, ca cancel cả finalize; TASK-007 AC1; quyền Actions của App |
+| A9 | S: ở run A8 bấm Re-run all jobs, chờ xong rồi chạy tay `janitor` | `gate` không chạy task, comment vào `#A` rằng khoá của lần chạy trước chưa được nhả; sau `janitor`: khoá mất, `#A` sang `ai:failed` kèm lý do | README GĐ2, ca cancel cả finalize; TASK-007 AC1; quyền Actions của App |
 
 - **Run đầu tiên có `agent_1` (A4): S báo ngay khi có log, O tìm tên đầy đủ và tên ngắn của máy OmniRoute, IP tailnet của nó và tên tailnet**, nhất là ở bước Tailscale. Tìm trên máy O, bằng lệnh ở 3.5. Thấy thì O đặt `AI_ENABLED=false`, xoá log của run rồi báo. Phải tìm đủ cả bốn, vì GitHub chỉ che URL và tên máy ghi trong URL.
 - Không bật "Enable debug logging" trên repo thử khi chưa cần: các bước in nhiều hơn, dễ lộ địa chỉ hơn.
 - A7, A8 phải bấm trong khoảng một phút đầu của job `agent_1`. Trễ hơn thì model đã được gọi và tốn token.
 - `janitor` chờ 30 giây khi thấy issue `ai:running` mà không giữ khoá, rồi mới dọn. Job chạy lâu hơn chừng đó là bình thường.
-- Lịch `janitor` có thể dọn trước khi kịp làm A9. Khi đó ghi lại là lịch tự chạy đã dọn, và bỏ phần "báo bận" (C2 cũng thử việc này).
+- Lịch `janitor` có thể dọn trước khi kịp làm A9. Khi đó ghi lại là lịch tự chạy đã dọn, và bỏ phần comment của `gate` (C2 cũng thử việc này).
 - Khoá không tự mất ngoài ca A8 và D4 thì **không xoá ref**: ghi trạng thái và báo Owner.
 - Run quá TTL mà còn chạy chỉ kiểm bằng Bats, vì tạo thật phải chờ hơn 115 phút (W007-5 bước 3).
 

@@ -292,6 +292,7 @@ prepared_repo() {
   cd "$BATS_TEST_TMPDIR"
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
   git init -q sub
+  git -C sub config maintenance.auto false # không để git dọn nền tạo maintenance.lock lúc cp
   echo 1 >sub/f
   git -C sub add -A
   git -C sub commit -qm s

@@ -165,3 +165,8 @@ Sau đó review độc lập và bug hunt.
   - **Còn hở, đã tái hiện:** code sản phẩm import `vitest` rồi ghi đè `toBe` thì `verify` vẫn đạt, không cần sửa file cấu hình nào, vì code đó chạy cùng tiến trình với test. Chặn theo đường dẫn không kín được; **người duyệt PR phải đọc diff**
   - Đánh đổi: AI không làm được việc hợp lệ trong `tools/`. Ở repo thử, Owner phải tự sửa `tools/docs-builder`
   - Test đỏ trước khi sửa: 3 test
+- Test chập chờn vì git dọn nền (2026-12-24, nhánh `test/TASK-011-git-maintenance`, phiên Claude Code; chờ Supervisor review). Model viết: `claude-opus-5-6`; model review theo DELIVERY_PLAN §5 đang chờ Owner quyết
+  - CI run 51580147941 (#70) đỏ ở `check_patch.bats`: `cp -R` không thấy `.git/objects/maintenance.lock`. `git commit` tự chạy `git maintenance run --auto --detach`, nhiều khả năng file khoá này mất đi trong lúc `cp` đang chép
+  - Đã đổi: đặt `maintenance.auto=false` trong repo tạm ở bốn chỗ commit rồi `cp -R` (`check_patch`, `verify`, `isolation`, `workflow`). Không đổi điều kiện kiểm nào
+  - Đã chạy: bốn file đó 188 đạt, 0 bỏ qua. `GIT_TRACE` xác nhận commit không còn gọi maintenance
+  - Chưa tái hiện được lỗi ở máy (600 lần commit rồi chép, git 2.53.0; runner dùng 2.56.1), nên chưa chứng minh trực tiếp là hết lỗi

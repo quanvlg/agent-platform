@@ -10,6 +10,7 @@ setup() {
   W="$BATS_TEST_TMPDIR/work"
   P="$BATS_TEST_TMPDIR/patch.diff"
   git init -q "$R"
+  git -C "$R" config maintenance.auto false # không để git dọn nền tạo maintenance.lock lúc cp
   mkdir -p "$R/.github/workflows" "$R/spec" "$R/src" "$R/tests/acceptance"
   printf 'name: ci\non: push\njobs: {}\n' > "$R/.github/workflows/ci.yml"
   echo 'template' > "$R/spec/_TEMPLATE.md"

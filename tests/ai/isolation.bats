@@ -235,6 +235,7 @@ EOF
 @test "I4: patch sửa test đã khoá bị check_patch.sh từ chối với mã 7" {
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   git init -q "$T/base"
+  git -C "$T/base" config maintenance.auto false # không để git dọn nền tạo maintenance.lock lúc cp
   "$ISO/gen.sh" "$T/base" o/r i4 94 >/dev/null
   cd "$T/base"
   git add -A

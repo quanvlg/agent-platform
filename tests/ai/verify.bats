@@ -66,6 +66,7 @@ spec_case() {
 # base <ts|py>: repo có SPEC 4 (đang build) và SPEC 9 (đã duyệt, chưa làm).
 base() {
   git init -q "$R"
+  git -C "$R" config maintenance.auto false # không để git dọn nền tạo maintenance.lock lúc cp
   cd "$R"
   mkdir -p src
   echo 'a' > src/a.txt

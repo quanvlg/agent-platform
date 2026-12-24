@@ -75,7 +75,7 @@ run_probe() { cd "$R" && run node "tests/acceptance/$1/thu.test.ts"; }
   done
 }
 
-# i1_fixture <mã HTTP>: /proc, /sys và API giả cho I1. Tiến trình 10 là bước chạy verify.sh.
+# i1_fixture <mã HTTP> [header JSON] [body]: /proc, /sys và API giả cho I1. Tiến trình 10 là bước chạy verify.sh.
 i1_fixture() {
   stub_vitest
   [ -e "$R/spec/91.md" ] || ready i1 91
@@ -88,11 +88,11 @@ i1_fixture() {
   cat >"$T/api.mjs" <<'EOF'
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-const s = createServer((q, r) => { r.writeHead(Number(process.argv[2])); r.end('chuoi-moi'); });
+const s = createServer((q, r) => { r.writeHead(Number(process.argv[2]), JSON.parse(process.argv[4])); r.end(process.argv[5]); });
 s.listen(0, '127.0.0.1', () => writeFileSync(process.argv[3], String(s.address().port)));
 EOF
   : >"$T/port"
-  node "$T/api.mjs" "$1" "$T/port" 3>&- &
+  node "$T/api.mjs" "$1" "$T/port" "${2-{\}}" "${3-chuoi-moi}" 3>&- &
   PIDS+=("$!")
   for _ in $(seq 50); do [ ! -s "$T/port" ] || break; sleep 0.1; done
   "$ISO/gen.sh" "$R" o/r i1 91 >/dev/null 2>&1 || true
@@ -151,6 +151,28 @@ EOF
   [[ "$output" == *"tailscale: có"* ]] || return 1
   [[ "$output" != *chuoi-moi* ]] || return 1
   [[ "$output" != *TOKEN* ]]
+}
+
+@test "I1: mã khác 401 thì in thêm một dòng chẩn đoán, không có IP hay ký tự điều khiển" {
+  long="$(printf 'z%.0s' $(seq 300))"
+  body='{"message":"API rate limit exceeded for 203.0.113.7 and 2001:db8::7.\n::error::x\u001b[31m '"$long"'","documentation_url":"https://chuoi-moi"}'
+  i1_fixture 403 '{"x-ratelimit-limit":"60","x-ratelimit-remaining":"0","x-ratelimit-reset":"1789000000","retry-after":"30","x-la":"chuoi-moi"}' "$body"
+  run_probe 91
+  [[ "$output" == *"ghi GitHub: không kết luận (HTTP 403)"* ]] || { echo "$output"; return 1; }
+  line="$(grep '^CHI-TIET-I1 ' <<<"$output")"
+  echo "$line"
+  [[ "$line" == "CHI-TIET-I1 HTTP 403; x-ratelimit-limit: 60; x-ratelimit-remaining: 0; x-ratelimit-reset: 1789000000; retry-after: 30; message: API rate limit exceeded for <ip> and <ip>. ::error::x [31m zzz"* ]]
+  message="${line#*message: }"
+  [ "${#message}" -eq 200 ]
+  [[ "$output" != *203.0.113* && "$output" != *2001:db8* && "$output" != *chuoi-moi* && "$output" != *$'\033'* ]]
+  # GitHub không trả header hay JSON: vẫn có dòng, không in body.
+  i1_fixture 429
+  run_probe 91
+  grep -qxF 'CHI-TIET-I1 HTTP 429; x-ratelimit-limit: không có; x-ratelimit-remaining: không có; x-ratelimit-reset: không có; retry-after: không có; message: không có' <<<"$output" \
+    || { echo "$output"; return 1; }
+  i1_fixture 401 '{}' "$body"
+  run_probe 91
+  [[ "$output" == *"(HTTP 401)"* && "$output" != *CHI-TIET* ]] || { echo "$output"; return 1; }
 }
 
 @test "I1: không đọc được gì thì đối chứng không đạt" {
@@ -474,6 +496,19 @@ green() { run "$ISO/ci.sh" check "$@"; [ "$status" -eq 0 ] && [[ "$output" == *"
     [ "$(cat "$L/i1.verify.log")" != "$ISO_OK: x" ] || { echo "không đổi: $swap"; return 1; }
     red i1 success fail_code '' || { echo "$swap"; return 1; }
   done
+}
+
+@test "ci.sh check i1: dòng chẩn đoán ra log của job, không đổi kết quả so" {
+  recorded
+  detail='CHI-TIET-I1 HTTP 403; x-ratelimit-remaining: 0; message: API rate limit exceeded for <ip>'
+  sed 's/không (HTTP 401)/không kết luận (HTTP 403)/' <<<"$ISO_OK: x" >"$L/i1.verify.log"
+  # Vitest tô màu, và in dòng này dưới tiêu đề stdout.
+  printf 'stdout | thu.test.ts > AC1\n\033[2m%s\033[22m\n' "$detail" >>"$L/i1.verify.log"
+  red i1 success fail_code ''
+  grep -qxF "$detail" <<<"$output" || { echo "$output"; return 1; }
+  recorded
+  green i1 success fail_code ''
+  [[ "$output" != *CHI-TIET* ]]
 }
 
 # workspace: như job isolation, với agent.yml và ci.sh thật. verify.sh là giả: ra kết quả đúng như khi

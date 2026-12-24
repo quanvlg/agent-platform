@@ -203,5 +203,11 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - I1 ra 403 hoặc 429 có thể do IP của runner hết lượt gọi API: chạy lại job, không nới phép so 401
   - Giới hạn: không đòn nào thử ghi vào file output hay sửa script của bước; test "code của AI không ghi được" trong `workflow.bats` giữ việc đó
   - Giới hạn: `ci.sh` chỉ lấy phần `run` của bước, không lấy `env` và `shell`. Nay Bats bắt `agent.yml` dùng shell mặc định; `env` vẫn là bản chép tay
+- Chẩn đoán I1 ra HTTP 403 (2026-12-23, nhánh `fix/TASK-010-i1-403-log`, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review)
+  - Đã gặp 2 lần trong 23 lượt chạy job `isolation`: run 51334622953 (#58) và 51351857125 (push `testing` tại `9e7656f`). Nguyên nhân chưa biết; "IP của runner hết lượt gọi" vẫn là giả thuyết
+  - CI push của `9e7656f` đỏ do I1 HTTP 403, nội dung trùng với đầu PR #65 (`3699590`) đã xanh. Supervisor chấp nhận riêng cho SHA này
+  - Đã đổi: mã khác 401 thì `i1.test.ts` in thêm một dòng `CHI-TIET-I1` (mã, ba header `x-ratelimit-*`, `retry-after`, 200 ký tự đầu của `message`; IP thay bằng `<ip>`, ký tự điều khiển và ngoài ASCII thành dấu cách). `verify.log` không ra log của job, nên `ci.sh check i1` in lại dòng này. Phép so đúng 401 giữ nguyên, không thử lại
+  - Test đỏ trước khi sửa: hai test "chẩn đoán" trong `isolation.bats`. Đã chạy trên WSL2: `isolation.bats` 29/29, 0 bỏ qua; Vitest 5.1.1 thật với server giả trả 403 cũng in đúng dòng
+  - Chưa kiểm: dòng này với phản hồi 403 thật của GitHub, chỉ thấy khi lỗi xảy ra lần nữa
 - I2, I3 (2026-12-23): đã chạy trên CI Linux với npm, npx, vitest giả (#54, [run](https://github.com/quanvlg/agent-platform/actions/runs/51222598095)). Chưa chạy trong job `verify` thật, nên AC2 chưa đạt.
 - W010-3, dò điều kiện nối job (2026-12-23, RUNBOOK 3.1, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt): `vong_2`, `kiem_2` bị `skipped` mà `mo_pr` vẫn chạy và xanh, `ket_qua` vẫn chạy. Đây là workflow dò, chưa phải `agent.yml` thật.

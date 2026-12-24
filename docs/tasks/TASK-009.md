@@ -219,3 +219,4 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - Dừng khẩn cấp: bảy bước ở [SECURITY](../SECURITY.md#dừng-khẩn-cấp), các tài liệu khác trỏ về đó
   - RUNBOOK 3.2 bước 2 có thêm phần thử key bằng curl
   - Chưa kiểm: lệnh thử key chưa chạy với OmniRoute thật; Tailscale làm gì với node đang kết nối khi xoá OAuth client
+- Bug hunt (2026-12-24, tại `9909498`, phiên Claude Code, claude-opus-5-6; bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng; không có gì phải sửa): `run_model.sh`, `usage.sh`, `prepare_plan.sh`, `publish.sh`, `pr.sh`; `agent.yml` làm ngữ cảnh. 0 phát hiện mới, chủ yếu bằng đọc code; chỉ chạy thử `prepare_plan.sh` với issue quá dài. `check_patch.sh` lấy kết quả ở TASK-011

@@ -248,6 +248,8 @@ Hành vi cần có:
 
 Đọc từng test tại `testing` (`df91ab1`). Người lập bảng đã viết W007-1, W007-2, W007-3, nên bảng này không thay cho review độc lập. Mã ca A và C nằm ở [RUNBOOK 3.3 và 3.4](../RUNBOOK.md#33-cài-đặt-đúng-chưa-không-gọi-model).
 
+Bảng ghi theo `df91ab1`. Sau đó W007-8 đã đổi `janitor.bats` và đã có review độc lập, nên số dòng `janitor.bats` và câu "thiếu review độc lập" ở AC4 là cũ.
+
 | AC | Phần | Bằng chứng | Kết luận |
 |---|---|---|---|
 | AC1 | Run quá hạn còn chạy: giữ khoá, báo lỗi rõ | `janitor.bats:52`, `:97` | Đạt trong Bats; không có ca GitHub cho phần quá hạn |

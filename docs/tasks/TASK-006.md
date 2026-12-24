@@ -47,6 +47,8 @@ CI chỉ chấp nhận test đỏ do assertion dự kiến, và mỗi AC trong S
 | W006-1 | Bộ đọc báo cáo JUnit | Vừa | TASK-003, TASK-014 | Xong · #15 (main) |
 | W006-2 | Nối vào `acceptance.sh` | Vừa | W006-1 | Xong · #17, #27 (main). Bản chống sửa bộ chấm #46 mới ở testing |
 | W006-3 | Mẫu test và SPEC cho repo sản phẩm | Dễ | TASK-003, TASK-014 | Xong · #19 (main) |
+| W006-4 | Bằng chứng với công cụ thật cho AC1–AC3 | Dễ | W006-2 | Chờ review |
+| W006-5 | Chặn file test không được chạy hoặc nằm sai chỗ | Vừa | W006-4 | Chờ review |
 
 Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
@@ -130,10 +132,129 @@ Chạy lại trên macOS tại `testing` (`4c1a1a1`): `acceptance.bats` 26/26, `
 | AC2 | SPEC không có test bị chặn | `acceptance.bats:71`, `:97` | Đạt trong Bats |
 | AC2 | Test không có SPEC bị chặn | `acceptance.bats:58`; `report.bats:201` | Đạt trong Bats |
 | AC2 | Chưa có cả hai thì bỏ qua | `acceptance.bats:20`, `:104` | Đạt trong Bats |
-| AC3 | 10 test cũ | Đủ 10 test, giữ nguyên tên (`acceptance.bats:20` đến `:78`), đều đạt. Bản giả sinh XML và SPEC giả có thêm dòng AC1: commit riêng `9edafcc`, có giải thích. Ba phép so thông báo thêm `\|\| return 1`: commit riêng `e5302f7`, làm test chặt hơn | Đạt |
+| AC3 | 10 test cũ | Đủ 10 test, giữ nguyên tên (`acceptance.bats:20` đến `:78`), đều đạt. Bản giả sinh XML và SPEC giả có thêm dòng AC1: commit riêng `9edafcc`, có giải thích. Ba phép so thông báo thêm `\|\| return 1`: commit riêng `e5302f7`, không đổi độ chặt | Test đạt; phần "commit riêng" của `e5302f7` chưa đạt đúng chữ, xem báo cáo W006-4 |
 
 Còn hở:
 
-- PR thử #26 và #27 ghim platform `4fd58c4`, trước #27 và #46 của repo này. Bản chống sửa bộ chấm (#46) chưa chạy với Vitest thật và chưa vào `main`.
+- PR thử #26 và #27 ghim platform `4fd58c4`, trước #27 và #46 của repo này. Bản chống sửa bộ chấm (#46) đã chạy với Vitest thật trên macOS (W006-4, bên dưới), chưa chạy trên GitHub với Vitest và chưa vào `main`.
 - Test cố ý vẫn giả được file JUnit (giới hạn đã ghi ở trên). Các AC không nêu trường hợp này; người duyệt phải đọc file test.
 - Không tìm thấy bằng chứng review độc lập riêng cho TASK-006, ngoài review của Supervisor ở từng PR và các phát hiện dẫn tới #46.
+
+### Báo cáo W006-4 · Bằng chứng với công cụ thật (2026-12-23, phiên Claude Code, Opus)
+
+Chạy `bash scripts/ci/acceptance.sh` tại `6910dc0` (có #46), không đặt `VITEST_CMD` hay `PYTEST_CMD`, mỗi ca một thư mục tạm riêng. Kết quả: 44/44 ca đúng mã thoát và đúng lý do. `tests/ci` 66/66.
+
+- **Độc lập:** phiên này đã viết W006-1, W006-2, W006-3 nên không tính là reviewer độc lập. Task vẫn cần một review độc lập.
+- **Chạy ở đâu:** bảng dưới chỉ chạy trên macOS (Bash 3.2, Node 26.13.1, Python 3.14.9). Trên Linux, CI xanh tại `4c1a1a1`: [run](https://github.com/quanvlg/agent-platform/actions/runs/51114238028), gồm toàn bộ Bats và một ca pytest thật (`python-sample`). `scripts/ci`, `tests/ci` và `tests/fixtures` không đổi từ `4c1a1a1` đến `6910dc0`. **Chưa có run Linux nào dùng Vitest thật với #46.**
+
+| Ca | Công cụ | Mã thoát mong đợi | Mã thoát thật | Lý do in ra |
+|---|---|---|---|---|
+| approved: mọi AC đỏ do assertion | Vitest 5.1.1 | 0 | 0 | — |
+| approved: mọi AC đỏ do assertion | pytest 9.2.0 | 0 | 0 | — |
+| approved: AC2 thiếu test | Vitest 5.1.1 | 1 | 1 | AC2: không có test |
+| approved: AC2 thiếu test | pytest 9.2.0 | 1 | 1 | AC2: không có test |
+| approved: AC2 bị skip | Vitest 5.1.1 | 1 | 1 | AC2: AC2: t (skip) không được phép khi approved; AC2: không có test nào đỏ kiểu assert |
+| approved: AC2 bị skip | pytest 9.2.0 | 1 | 1 | AC2: test_ac2_skip (skip) không được phép khi approved; AC2: không có test nào đỏ kiểu assert |
+| approved: AC1 có test đỏ và test skip | Vitest 5.1.1 | 1 | 1 | AC1: AC1: t (skip) không được phép khi approved |
+| approved: AC1 có test đỏ và test skip | pytest 9.2.0 | 1 | 1 | AC1: test_ac1_skip (skip) không được phép khi approved |
+| approved: AC1 có test đỏ và test TypeError | Vitest 5.1.1 | 1 | 1 | AC1: AC1: t (error) không được phép khi approved |
+| approved: AC1 có test đỏ và test TypeError | pytest 9.2.0 | 1 | 1 | AC1: test_ac1_type (error) không được phép khi approved |
+| approved: AC1 đỏ, thêm file import hỏng | Vitest 5.1.1 | 1 | 1 | test không gắn AC: tests/acceptance/1/b.test.ts (error) không được phép khi approved |
+| approved: AC1 đỏ, thêm file import hỏng | pytest 9.2.0 | 1 | 1 | test không gắn AC: tests.acceptance.1.test_b (error) không được phép khi approved |
+| approved: import tĩnh hỏng | Vitest 5.1.1 | 1 | 1 | test không gắn AC: tests/acceptance/1/a.test.ts (error) không được phép khi approved; AC1: không có test |
+| approved: import tĩnh hỏng | pytest 9.2.0 | 1 | 1 | test không gắn AC: tests.acceptance.1.test_a (error) không được phép khi approved; AC1: không có test |
+| approved: file không có test nào | Vitest 5.1.1 | 1 | 1 | test không gắn AC: tests/acceptance/1/a.test.ts (error) không được phép khi approved; AC1: không có test |
+| approved: file không có test nào | pytest 9.2.0 | 1 | 1 | 1-pytest.xml: không có test nào; AC1: không có test |
+| approved: TypeError | Vitest 5.1.1 | 1 | 1 | AC1: AC1: t (error) không được phép khi approved; AC1: không có test nào đỏ kiểu assert |
+| approved: TypeError | pytest 9.2.0 | 1 | 1 | AC1: test_ac1_type (error) không được phép khi approved; AC1: không có test nào đỏ kiểu assert |
+| approved: test đã xanh | Vitest 5.1.1 | 1 | 1 | AC1: không có test nào đỏ kiểu assert |
+| approved: test đã xanh | pytest 9.2.0 | 1 | 1 | AC1: không có test nào đỏ kiểu assert |
+| approved: AC1 đỏ, AC2 đã xanh | Vitest 5.1.1 | 1 | 1 | AC2: không có test nào đỏ kiểu assert |
+| approved: AC1 đỏ, AC2 đã xanh | pytest 9.2.0 | 1 | 1 | AC2: không có test nào đỏ kiểu assert |
+| done: mọi test xanh | Vitest 5.1.1 | 0 | 0 | — |
+| done: mọi test xanh | pytest 9.2.0 | 0 | 0 | — |
+| done: AC2 đỏ do assertion | Vitest 5.1.1 | 1 | 1 | AC2: AC2: t (assert) phải pass khi done |
+| done: AC2 đỏ do assertion | pytest 9.2.0 | 1 | 1 | AC2: test_ac2_red (assert) phải pass khi done |
+| done: AC2 bị skip | Vitest 5.1.1 | 1 | 1 | AC2: AC2: t (skip) phải pass khi done |
+| done: AC2 bị skip | pytest 9.2.0 | 1 | 1 | AC2: test_ac2_skip (skip) phải pass khi done |
+| done: AC2 thiếu test | Vitest 5.1.1 | 1 | 1 | AC2: không có test |
+| done: AC2 thiếu test | pytest 9.2.0 | 1 | 1 | AC2: không có test |
+| done: import hỏng | Vitest 5.1.1 | 1 | 1 | test không gắn AC: tests/acceptance/1/a.test.ts (error) phải pass khi done; AC1: không có test |
+| done: import hỏng | pytest 9.2.0 | 1 | 1 | test không gắn AC: tests.acceptance.1.test_a (error) phải pass khi done; AC1: không có test |
+| done: file không có test nào | Vitest 5.1.1 | 1 | 1 | test không gắn AC: tests/acceptance/1/a.test.ts (error) phải pass khi done; AC1: không có test |
+| done: file không có test nào | pytest 9.2.0 | 1 | 1 | 1-pytest.xml: không có test nào; AC1: không có test |
+| test ghi đè bộ chấm | Vitest 5.1.1 | 1 | 1 | AC1: không có test nào đỏ kiểu assert |
+| test ghi đè bộ chấm | pytest 9.2.0 | 1 | 1 | AC1: không có test nào đỏ kiểu assert |
+| SPEC không có thư mục test | dừng trước khi gọi công cụ | 1 | 1 | 1: không có file test nào trong tests/acceptance/1 |
+| SPEC có thư mục test rỗng | dừng trước khi gọi công cụ | 1 | 1 | 1: không có file test nào trong tests/acceptance/1 |
+| test Vitest không có SPEC | dừng trước khi gọi công cụ | 1 | 1 | 1: thiếu spec/1.md |
+| test pytest không có SPEC | dừng trước khi gọi công cụ | 1 | 1 | 1: thiếu spec/1.md |
+| chưa có SPEC lẫn test | dừng trước khi gọi công cụ | 0 | 0 | — |
+| không có cả thư mục spec/ lẫn tests/ | dừng trước khi gọi công cụ | 0 | 0 | — |
+| một SPEC, AC1 ở Vitest, AC2 ở pytest, cùng đỏ | Vitest 5.1.1 + pytest 9.2.0 | 0 | 0 | — |
+| như trên, AC2 đã xanh | Vitest 5.1.1 + pytest 9.2.0 | 1 | 1 | AC2: không có test nào đỏ kiểu assert |
+
+Hai ca "test ghi đè bộ chấm" chạy trên bản sao của `scripts/ci`; đã kiểm là file trên đĩa bị ghi đè thật.
+
+**Kiểm cách đo:** phá từng quy tắc trên bản sao của bộ chấm, rồi chạy lại các ca liên quan.
+
+| Bản bị phá | Ca chuyển từ 1 sang 0, ở cả Vitest và pytest |
+|---|---|
+| Cho phép `skip` khi `approved` | AC1 có test đỏ và test skip |
+| Cho phép `error` khi `approved` | AC1 có test đỏ và test TypeError. Import hỏng vẫn bị chặn, vì test không gắn AC |
+| Bỏ quy tắc "không có test" | AC2 thiếu test, cả `approved` và `done` |
+| Bỏ quy tắc "phải pass khi done" | AC2 đỏ, AC2 bị skip |
+| Bản trước #46 (`3b74684^`) | Test ghi đè bộ chấm |
+
+**AC3, hai commit đổi test cũ:** đủ 10 test, giữ nguyên tên, đều đạt tại `9edafcc`, `e5302f7` và `6910dc0`.
+
+| Commit | Tách riêng? | Giải thích ở đâu | Có nới assertion cũ không |
+|---|---|---|---|
+| `9edafcc` | Có, chỉ sửa bản giả và SPEC giả | Thân commit | Không, không đổi phép so nào |
+| `e5302f7` | Tách khỏi code, nhưng gộp cả test mới và một dòng `WORKER_GUIDE.md` | Tiêu đề commit và dòng đó trong `WORKER_GUIDE.md`; thân commit trống | Không. Ba phép so của test cũ thêm `\|\| return 1`; đó là lệnh cuối của test nên độ chặt không đổi |
+
+`189963f` (commit tính năng) còn thêm vào `fake_runner.sh` một dòng ghi tham số ra `ARGS_LOG`; test cũ không đặt biến này nên không bị ảnh hưởng.
+
+**Đề xuất, chưa tick ô nào:**
+
+- AC1, AC2: **đã rút đề xuất tick.** Review độc lập kết luận hai AC này chưa đạt tại `6910dc0`, và phiên này tái hiện được. 44 ca ở trên chỉ dùng file đúng tên, đúng chỗ nên không thấy lỗi. Xem báo cáo W006-5.
+- AC3: **chưa đạt đúng chữ**, vì `e5302f7` không phải commit dành riêng cho thay đổi test cũ và không có giải thích trong thân. Về nội dung thì không test cũ nào bị nới. Owner quyết định.
+
+**Bắt buộc trước khi đóng task** (không thuộc chữ của AC nào, nằm ở bước Kiểm của W006-2 và mục Verification/Manual):
+
+- [ ] Sau khi `testing` vào `main`: chạy lại trên repo thử PR SPEC đúng (phải xanh) và PR import hỏng (phải đỏ), ghim SHA platform có #46.
+- [ ] Review độc lập.
+
+### Báo cáo W006-5 · Mọi file test phải hợp lệ và phải được chạy (2026-12-23, phiên Claude Code, Opus; chờ review độc lập)
+
+Review độc lập kết luận AC1 và AC2 chưa đạt. Đã tái hiện từng ca với Vitest 5.1.1 và pytest 9.2.0 thật; mọi ca dưới đây trước khi sửa thoát 0, nay thoát 1.
+
+| Lỗi | Ca đã tái hiện | Chặn bằng |
+|---|---|---|
+| Test đỏ hoặc import hỏng không được chạy | `build/test_b.py`; `ac1_test.py`; `c.test.tsx`, `c.test.js`, `a.spec.ts` khi chỉ có pytest chạy | Danh sách cho phép; so file với báo cáo |
+| Test không có SPEC | `x.test.ts`, `test_a.py` ngoài thư mục id; `01/` cạnh `1/`; `.5/` | Danh sách cho phép; id không có 0 ở đầu |
+| pytest dừng giữa chừng | `pytest.exit()`, `KeyboardInterrupt`, `addopts = "-x"` | Mã thoát khác 0 và 1; so file; `--maxfail=0` |
+| Vitest nhận test của thư mục khác | `e2e-tests/acceptance/1/z.test.ts` đỏ làm SPEC `approved` đạt | Thêm `--exclude`; so file |
+
+- Đã đổi: `scripts/ci/acceptance.sh`, `scripts/ci/acceptance_report.py`, `tests/ci/{acceptance,report}.bats`, `tests/ci/fixtures/fake_runner.sh`, `tests/ai/verify.bats`, CONTRACTS §2 và §3.
+- Thêm so với kế hoạch: SPEC nằm sai chỗ (`spec/con/7.md`, `spec/.7.md`) cũng trượt; sửa `verify.bats` vì file này dùng chung bản giả.
+- **AC3:** dữ liệu của bản giả chuyển ra `fake/<id>/`, trong commit riêng `b15b09f` có giải thích. Thân và kỳ vọng của 10 test cũ không đổi, chỉ đổi hàm dựng `make_case`. 26 test đạt với script cũ trước khi script được sửa.
+- Đã chạy trên macOS: `scripts/check.sh` (shellcheck, actionlint, zizmor bị bỏ qua vì chưa cài); ShellCheck 0.11.0 chạy riêng, sạch; 44 ca của W006-4 và 26 ca mới bằng công cụ thật; phá từng quy tắc mới (15 bản), bản nào cũng có test đỏ.
+- `--exclude` mới với Vitest thật: loại `e2e-tests/acceptance/1/` và `apps/x/tests/acceptance/1/`, vẫn chạy đủ test đúng id.
+- File bị ảnh hưởng: không có ở `main` của repo thử, `py-sample` và `bootstrap/product`. Từ nay `conftest.py`, helper, dữ liệu thử, snapshot, `.DS_Store` trong `tests/acceptance/` đều trượt.
+- **Review độc lập lần 2** (tại `1a2edd5`): bốn lỗi ở bảng trên đã hết. AC2 đạt, AC3 đạt. AC1 đạt khi sửa xong hai lỗi P1, P2 dưới đây. Chưa tick AC nào.
+  - P1: `bail` trong cấu hình Vitest của repo làm test chưa chạy được ghi như test pass; SPEC `approved` có một test đỏ rồi một test `TypeError` vẫn đạt. Sửa: thêm `--bail=0`.
+  - P2: SPEC `done` nhận pytest thoát mã 1 khi báo cáo toàn pass (`session.shouldfail`, `pytest.exit(returncode=1)` trong teardown). Sửa: `done` cần mã 0; `approved` chỉ có pytest cần mã 1; `approved` có cả hai công cụ nhận 0 hoặc 1.
+  - Đã chạy cho P1, P2: 17 ca với Vitest và pytest thật; năm ca hở trước khi sửa thoát 0, nay thoát 1. Chờ reviewer kiểm lại hai chỗ này.
+- **Còn hở, đã tái hiện** (CONTRACTS §3): trong một file đã chạy, test vẫn bị bỏ mà không ai thấy khi test pytest cố ý dừng phiên bằng mã thoát trùng với mã được nhận (`pytest.exit(returncode=0)` ở teardown khi SPEC `done` hoặc khi `approved` có cả Vitest và pytest; `pytest.exit(returncode=1)` hoặc `session.shouldfail` khi `approved` chỉ có pytest), khi có `addopts = "-k ..."`, hoặc class test có `__init__`. Test cố ý ghi file JUnit cũng vậy. Người duyệt phải đọc file test.
+- **Trượt oan, đã tái hiện:** cấu hình pytest nằm trong `tests/`; `test_a.py` cạnh thư mục `test_a/`.
+- Ngoài phạm vi, reviewer nêu, chưa kiểm ở đây: `test.fails` của Vitest; AC viết dạng bảng; SPEC dùng CRLF; các kiểu assertion bị chặn nhầm (`DID NOT RAISE`, subtests, matcher riêng, inline snapshot).
+- Chưa chạy: GitHub Actions, Linux.
+- **Review độc lập lần 3** (2026-12-23, tại `b34f1ac`, trên macOS): AC1 đủ điều kiện tick, AC2 và AC3 đạt; `tests/ci` 93/93. Chưa tick AC nào. Hai PR trên repo thử vẫn chưa chạy (NOT-RUN).
+- Bổ sung trên WSL2 (2026-12-23, phiên Claude Code, Vitest 5.1.1 và pytest 9.2.0 thật):
+  - Hai biến thể `pytest.exit` mới ghi ở CONTRACTS §3 đã tái hiện: test `TypeError` nằm sau không chạy mà SPEC `approved` vẫn đạt.
+  - Vitest có lỗi ngầm, `process.exit()` hoặc tiến trình bị kill giữa chừng: đều không đạt, đúng mong đợi.
+- Bug hunt (bug-hunter v3.2.1, chỉ quét, tuần tự; `acceptance.sh` và `acceptance_report.py`; không tra tài liệu qua mạng): 2 phát hiện được xác nhận, 1 chưa kết luận, 0 bị bác bỏ. Cả ba mức thấp, có sẵn ở `testing` trước nhánh này, **chưa sửa**, chờ Supervisor quyết định:
+  - Script và bộ chấm tách từ khác nhau: front-matter có `status:` + NBSP + `done` rồi tới `status: approved` thì script coi là `approved`, bộ chấm coi là `done`; test đã xanh vẫn đạt.
+  - SPEC có tên kết thúc bằng ký tự xuống dòng (`1\n.md`) bị gộp vào id 1: không được chấm và không bị báo.
+  - Chưa kết luận: `status` sai được in nguyên văn, giữ cả ký tự CR, nên có thể tạo lệnh `::` trong log. Chưa thử trên runner của GitHub.

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Chạy test chấp nhận trong tests/acceptance/<id>/ theo trạng thái của spec/<id>.md.
 # Đạt hay không do acceptance_report.py quyết định từ báo cáo JUnit (CONTRACTS §3),
-# không dựa vào mã thoát của công cụ test.
+# mã thoát của công cụ test không đủ để đạt. Riêng pytest: mã thoát trái với báo cáo thì trượt.
 #
 # Front-matter của SPEC phải có dòng `status:` với một trong các giá trị:
 #   approved  SPEC đã duyệt, chưa có code   -> test PHẢI đỏ (chặn test tự xác nhận)
 #   done      Đã cài đặt                     -> test PHẢI xanh
 #
 # Chạy từ gốc repo sản phẩm. Thoát 0 khi mọi id đúng kỳ vọng.
+#
+# Trong tests/acceptance chỉ được có <id>/**/*.test.ts và <id>/**/test_*.py, và mọi file đó phải có mặt
+# trong báo cáo. Nếu không, một test đỏ mà công cụ bỏ qua sẽ không ai thấy.
 #
 # Test do AI viết, chạy cùng user với script này nên sửa được file trên đĩa. Vì vậy bộ chấm, mọi SPEC
 # và chính script này được nạp hết vào bộ nhớ trước khi test đầu tiên chạy.
@@ -26,7 +29,7 @@ grader="$(<"$(dirname "${BASH_SOURCE[0]}")/acceptance_report.py")"
 # Đường dẫn đầy đủ, để test không chèn được python3 khác vào PATH.
 python="$(command -v python3)"
 
-# grade <nội dung SPEC> <junit.xml...>: chấm bằng bản trong bộ nhớ. -S: không nạp site-packages.
+# grade <nội dung SPEC> <báo cáo...>: chấm bằng bản trong bộ nhớ. -S: không nạp site-packages.
 grade() {
   local text="$1"
   shift
@@ -53,13 +56,56 @@ shopt -s nullglob
 failures=()
 ids=""
 
-# add_id <tên>: tên lấy từ file trong repo nên không tin cậy, chỉ nhận số.
+# printable <chuỗi>: tên lấy từ file trong repo nên không tin cậy.
+printable() { printf '%s' "$1" | LC_ALL=C tr -c 'A-Za-z0-9._/-' '?'; }
+
+# add_id <tên>: chỉ nhận số, không có 0 ở đầu (01 và 1 là hai thư mục khác nhau).
 add_id() {
-  if [[ "$1" =~ ^[0-9]+$ ]]; then
+  if [[ "$1" =~ ^[1-9][0-9]*$ ]]; then
     ids+="$1"$'\n'
   else
-    failures+=("tên không hợp lệ '$(printf '%s' "$1" | LC_ALL=C tr -c 'A-Za-z0-9._-' '?')' (id phải là số)")
+    failures+=("tên không hợp lệ '$(printable "$1")' (id phải là số, không có 0 ở đầu)")
   fi
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -r "$tmp"' EXIT
+
+# SPEC nằm chỗ khác, hoặc tên ẩn, thì vòng lặp bên dưới không thấy.
+if [[ -d "$SPEC_DIR" ]]; then
+  find -H "$SPEC_DIR" -mindepth 1 ! -type d -iname '*.md' -print0 >"$tmp/specs"
+  while IFS= read -r -d '' f; do
+    [[ "$f" =~ ^"$SPEC_DIR"/[^./][^/]*\.md$ ]] ||
+      failures+=("$(printable "$f"): SPEC phải là $SPEC_DIR/<id>.md")
+  done <"$tmp/specs"
+fi
+
+# Mọi file trong ACCEPT_DIR: là test hợp lệ thì vào ts_files hoặc py_files, còn lại là lỗi.
+ts_files="" py_files=""
+if [[ -L "$ACCEPT_DIR" || ( -e "$ACCEPT_DIR" && ! -d "$ACCEPT_DIR" ) ]]; then
+  failures+=("$ACCEPT_DIR phải là thư mục thật")
+elif [[ -d "$ACCEPT_DIR" ]]; then
+  find "$ACCEPT_DIR" -mindepth 1 ! -type d -print0 >"$tmp/files"
+  while IFS= read -r -d '' f; do
+    rel="${f#"$ACCEPT_DIR"/}"
+    if [[ ! -L "$f" && ( "$rel" == .gitkeep || "$rel" == */__pycache__/*.pyc ) ]]; then
+      continue
+    elif [[ -f "$f" && ! -L "$f" && "$rel" =~ ^[1-9][0-9]*/ && "/$rel" != */.* && "$rel" != *[[:cntrl:]]* ]]; then
+      case "${rel##*/}" in
+        *.test.ts) ts_files+="$f"$'\n'; continue ;;
+        test_*.py) py_files+="$f"$'\n'; continue ;;
+      esac
+    fi
+    failures+=("$(printable "$f"): chỉ nhận <id>/**/*.test.ts và <id>/**/test_*.py, không ẩn, không symlink. Helper, conftest.py, dữ liệu thử đặt ngoài $ACCEPT_DIR")
+  done <"$tmp/files"
+fi
+
+# files_of <id> <danh sách>: các file của id đó, mỗi dòng một file.
+files_of() {
+  local f
+  while IFS= read -r f; do
+    [[ "$f" != "$ACCEPT_DIR/$1/"* ]] || printf '%s\n' "$f"
+  done <<<"$2"
 }
 
 for f in "$SPEC_DIR"/*.md; do
@@ -71,8 +117,6 @@ for d in "$ACCEPT_DIR"/*/; do
 done
 ids="$(printf '%s' "$ids" | sort -un)"
 
-tmp="$(mktemp -d)"
-trap 'rm -r "$tmp"' EXIT
 # Output của test là dữ liệu không tin cậy: tắt lệnh workflow trong lúc chạy nó.
 token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 
@@ -85,8 +129,8 @@ run_tool() {
   printf '\n::%s::\n' "$token"
 }
 
-# Vòng một: đọc mọi thứ cần từ đĩa. Test của id trước không đổi được SPEC của id sau.
-run_ids=() texts=() statuses=() ts_counts=() py_counts=()
+# Vòng một: đọc mọi thứ cần từ đĩa. Test của id trước không đổi được SPEC hay danh sách file của id sau.
+run_ids=() texts=() statuses=() ts_lists=() py_lists=()
 for id in $ids; do
   dir="$ACCEPT_DIR/$id"
   spec="$SPEC_DIR/$id.md"
@@ -106,18 +150,13 @@ for id in $ids; do
       ;;
   esac
 
-  # find thay cho globstar để chạy được cả trên bash 3.2 (macOS).
-  n_ts=0 n_py=0
-  if [[ -d "$dir" ]]; then
-    n_ts=$(find "$dir" -type f -name '*.test.ts' | wc -l)
-    n_py=$(find "$dir" -type f -name 'test_*.py' | wc -l)
-  fi
-  if (( n_ts == 0 && n_py == 0 )); then
+  ts="$(files_of "$id" "$ts_files")" py="$(files_of "$id" "$py_files")"
+  if [[ -z "$ts$py" ]]; then
     failures+=("$id: không có file test nào trong $dir")
     continue
   fi
 
-  run_ids+=("$id") texts+=("$text") statuses+=("$status") ts_counts+=("$n_ts") py_counts+=("$n_py")
+  run_ids+=("$id") texts+=("$text") statuses+=("$status") ts_lists+=("$ts") py_lists+=("$py")
 done
 
 # Vòng hai nằm trọn trong một hàm và thoát ngay trên dòng gọi: Bash đọc script dần theo dòng, nên phần
@@ -125,7 +164,7 @@ done
 main() {
   local i
   for ((i = 0; i < ${#run_ids[@]}; i++)); do
-    id="${run_ids[i]}" text="${texts[i]}" status="${statuses[i]}" n_ts="${ts_counts[i]}" n_py="${py_counts[i]}"
+    id="${run_ids[i]}" text="${texts[i]}" status="${statuses[i]}" ts="${ts_lists[i]}" py="${py_lists[i]}"
     dir="$ACCEPT_DIR/$id"
 
     echo "::group::$id ($status)"
@@ -133,35 +172,44 @@ main() {
     all_green=true
     bad_error=false
     missing=false
+    py_odd=""   # mã thoát của pytest khi nó trái với một báo cáo đạt
 
-    if (( n_ts > 0 )); then
+    if [[ -n "$ts" ]]; then
       out="$tmp/$id-vitest.xml"
       # Vitest lọc theo chuỗi con: dấu / cuối để 1 không khớp 10, --exclude để
-      # không chạy thư mục tests/acceptance lồng ở nơi khác (vd. apps/x/).
+      # không chạy thư mục tests/acceptance lồng ở nơi khác (vd. apps/x/, e2e-tests/acceptance/).
+      # --bail=0 thắng bail trong cấu hình repo: test bị bail bỏ qua được ghi trong báo cáo như test pass.
       # shellcheck disable=SC2086  # cố ý tách lệnh thành từ
-      run_tool $VITEST_CMD "--exclude=**/*/$ACCEPT_DIR/**" "$dir/" --reporter=default --reporter=junit "--outputFile=$out"
+      run_tool $VITEST_CMD --bail=0 "--exclude=**/?*$ACCEPT_DIR/**" "--exclude=**/*/$ACCEPT_DIR/**" \
+        "$dir/" --reporter=default --reporter=junit "--outputFile=$out"
       echo "vitest $dir -> $rc"
       [[ "$rc" == 0 ]] || all_green=false
       if [[ -s "$out" ]]; then
-        reports+=("$out")
+        reports+=(--vitest "$out" "$ts")
       else
         missing=true
         failures+=("$id: vitest không tạo báo cáo")
       fi
     fi
 
-    if (( n_py > 0 )); then
+    if [[ -n "$py" ]]; then
       out="$tmp/$id-pytest.xml"
+      # --maxfail=0 thắng -x hay --maxfail trong addopts, để mọi test đều chạy.
       # shellcheck disable=SC2086
-      run_tool $PYTEST_CMD --continue-on-collection-errors "$dir" "--junitxml=$out"
+      run_tool $PYTEST_CMD --continue-on-collection-errors --maxfail=0 "$dir" "--junitxml=$out"
       echo "pytest $dir -> $rc"
+      # done cần 0. approved cần 1, trừ khi có Vitest: lúc đó các test đỏ có thể đều ở bên Vitest.
       case "$rc" in
-        0) ;;
-        1) all_green=false ;;
-        *) all_green=false; bad_error=true ;;
+        0) [[ "$status" == "done" || -n "$ts" ]] || py_odd=0 ;;
+        1) all_green=false; [[ "$status" != "done" ]] || py_odd=1 ;;
+        *)
+          # Vd. pytest.exit(), Ctrl-C: các test chưa chạy không có trong báo cáo.
+          all_green=false; bad_error=true
+          failures+=("$id: pytest thoát mã $rc, dừng giữa chừng hoặc lỗi cấu hình")
+          ;;
       esac
       if [[ -s "$out" ]]; then
-        reports+=("$out")
+        reports+=(--pytest "$out" "$py")
       else
         missing=true
         failures+=("$id: pytest không tạo báo cáo")
@@ -175,7 +223,7 @@ main() {
       sed "s/^/$id: /" "$tmp/reasons" >&2
     fi
 
-    # Mã thoát của công cụ chỉ dùng để gợi ý lý do, không quyết định đạt hay không.
+    # Báo cáo đã không đạt thì mã thoát chỉ dùng để gợi ý lý do.
     if (( report_rc != 0 )); then
       if [[ "$status" == "done" ]]; then
         failures+=("$id: SPEC đã done nhưng test chấp nhận không đạt")
@@ -183,11 +231,14 @@ main() {
         failures+=("$id: SPEC chưa cài đặt nhưng test chấp nhận đã xanh (test không kiểm được gì)")
       elif [[ "$bad_error" == true ]]; then
         failures+=("$id: test chấp nhận lỗi thu thập/cấu hình, không phải đỏ do chưa có code")
-      elif (( n_ts > 0 )) && vitest_has_error "$text" "$tmp/$id-vitest.xml"; then
+      elif [[ -n "$ts" ]] && vitest_has_error "$text" "$tmp/$id-vitest.xml"; then
         failures+=("$id: test chấp nhận lỗi import hoặc cấu hình (hoặc exception khác), không phải đỏ do assertion")
       else
         failures+=("$id: test chấp nhận chưa đỏ đúng cách")
       fi
+    elif [[ -n "$py_odd" ]]; then
+      # Vd. session.shouldfail, pytest.exit(returncode=...): test chưa chạy không có trong báo cáo.
+      failures+=("$id: pytest thoát mã $py_odd nhưng báo cáo thì đạt: có test chưa chạy, hoặc plugin đổi mã thoát")
     fi
   done
 

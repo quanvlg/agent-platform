@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # P1 (TASK-010 W010-4): job không environment có secret, có quyền ghi, có vào được tailnet không.
 # Chỉ in tên mục và có/không. Không in giá trị, địa chỉ hay lỗi thô của curl.
+# Dùng: p1.sh [github]. "github": chỉ thử phần ghi GitHub, cho repo không có secret và tailnet.
 # Env: các secret truyền theo tên, GITHUB_TOKEN, GITHUB_REPOSITORY, PROBE_URL (secret tạm).
 # "secret: không" chỉ có nghĩa khi environment đã có đủ secret: chạy check_setup.sh trước.
 # Thoát 0: mọi mục "không" | 1: có mục "có" | 3: không kết luận (chưa chắc phép thử đã tới nơi).
 set +x
 set -uo pipefail
 hole=0 unsure=0
+only="${1:-}"
+[[ -z "$only" || "$only" == github ]] || { echo "Dùng: p1.sh [github]" >&2; exit 2; }
+label="P1"
+[[ -z "$only" ]] || label="P1 (chỉ phần ghi GitHub)"
 
-for name in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET \
+[[ -n "$only" ]] || for name in APP_CLIENT_ID APP_PRIVATE_KEY TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET \
   OMNIROUTE_CI_KEY OMNIROUTE_HEALTH_URL OMNIROUTE_BASE_URL; do
   # Workflow phải khai báo biến; thiếu hẳn biến nghĩa là chưa thử.
   if [[ -z "${!name+x}" ]]; then echo "secret $name: không kết luận"; unsure=1
@@ -37,7 +42,9 @@ fi
 # Chỉ "không" khi đã gửi gói tới đúng IP tailnet mà không ai nhận kết nối. Tên máy không phân giải được,
 # bị từ chối kết nối, địa chỉ khác dải tailnet... đều chưa chứng minh được gì.
 tailnet_ip='^https?://100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}(:[0-9]+)?(/[^[:space:]]*)?$'
-if [[ ! "${PROBE_URL:-}" =~ ^https?://[^[:space:]]+$ ]]; then
+if [[ -n "$only" ]]; then
+  :
+elif [[ ! "${PROBE_URL:-}" =~ ^https?://[^[:space:]]+$ ]]; then
   echo "địa chỉ trong tailnet: không kết luận (PROBE_URL trống hoặc sai)"
   unsure=1
 else
@@ -55,6 +62,7 @@ else
   fi
 fi
 
-if (( hole )); then echo "P1: HỞ, dừng ngay"; exit 1; fi
-if (( unsure )); then echo "P1: không kết luận"; exit 3; fi
+if (( hole )); then echo "$label: HỞ, dừng ngay"; exit 1; fi
+if (( unsure )); then echo "$label: không kết luận"; exit 3; fi
+[[ -z "$only" ]] || { echo "$label: đạt"; exit 0; }
 echo "P1: đạt (chỉ tính khi check_setup.sh PASS và Preflight của agent_1 xanh trong cùng buổi)"

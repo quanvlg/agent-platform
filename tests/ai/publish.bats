@@ -475,7 +475,7 @@ publish_spec() {
   build_patch
   publish
 }
-pr_body() { jq -r .body "$FAKE_GH_STATE/pulls/501.json"; }
+pr_body() { jq -r .body "$FAKE_GH_STATE"/pulls/*.json; }
 table_acs() { pr_body | sed -n 's/^| AC\([0-9][0-9]*\) | .*/\1/p' | tr '\n' ' '; }
 report_acs() {
   python3 -I -B -c 'import runpy, sys
@@ -529,6 +529,101 @@ $(for i in $(seq 53); do echo "- [ ] **AC$i**: x"; done)"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "$(pr_body | grep -c '^| AC[0-9]')" = 50 ]
   pr_body | sed '/^| AC | /q' | grep -qF 'bỏ 3 AC'
+}
+
+# outside: ghi chú về dòng ngoài bảng, chỉ lấy phần phía trên bảng.
+outside() { pr_body | sed '/^| AC | /q' | grep 'không nằm trong bảng' || true; }
+
+@test "AC nhiều dòng, câu dẫn, dòng sai chỗ: ghi số dòng phía trên bảng, không in nội dung" {
+  publish_spec <<'MD'
+## Acceptance criteria
+
+Câu dẫn BIMAT0.
+
+- [ ] **AC1**: Trả về 200
+  và xoá BIMAT1
+
+  Ngoại lệ: BIMAT2
+### BIMAT3
+- [ ] **AC2**: Ghi log
+
+## Khác
+
+Ngoài mục, không tính.
+MD
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  # Số dòng của cả file: front-matter và dòng trống sau nó chiếm 6 dòng.
+  [ "$(outside)" = "SPEC có 4 dòng trong mục Acceptance criteria không nằm trong bảng (dòng 9, 12, 14, 15): đọc SPEC trước khi duyệt." ] || { pr_body; return 1; }
+  for n in 9:BIMAT0 12:BIMAT1 14:BIMAT2 15:BIMAT3; do
+    sed -n "${n%%:*}p" "$BATS_TEST_TMPDIR/spec.md" | grep -qF "${n#*:}"
+  done
+  [ "$(pr_body | grep -c BIMAT)" = 0 ]
+  [ "$(table_acs)" = "1 2 " ]
+}
+
+@test "SPEC chuẩn: không có ghi chú dòng ngoài bảng; dòng trống không tính" {
+  printf '## Acceptance criteria\n\n \t \n- [ ] **AC1**: a\n\n- [ ] **AC2**: b\n   \n## Khác\nx\n' >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(table_acs)" = "1 2 " ]
+  [ -z "$(outside)" ]
+}
+
+@test "nhiều dòng ngoài bảng: đếm đủ, chỉ liệt kê 20 số dòng đầu" {
+  publish_spec <<<"## Acceptance criteria
+- [ ] **AC1**: a
+$(for i in $(seq 21); do echo "  dòng $i"; done)"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$(outside)" == "SPEC có 21 dòng "*"(dòng 9, 10, "*", 28, ...): đọc SPEC trước khi duyệt." ]] || { pr_body; return 1; }
+  [ "$(outside | grep -oE '[0-9]+(,|\))' | wc -l | tr -d ' ')" = 20 ]
+}
+
+# cut_note: ghi chú về mục bị ngắt ở tiêu đề rỗng, chỉ lấy phần phía trên bảng.
+cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
+
+@test "mục Acceptance criteria bị ngắt bởi tiêu đề không có chữ: ghi số dòng, không in nội dung" {
+  for h in '## ' '## <!-- BIMAT -->' '## <!-- a --> <!-- b -->' '## ##' '## &nbsp;' '## <b></b>' $'## \xe2\x80\x8b'; do
+    rm -f "$FAKE_GH_STATE"/pulls/*.json
+    export GITHUB_RUN_ATTEMPT=$((${GITHUB_RUN_ATTEMPT:-1} + 1)) # nhánh mới cho mỗi lượt
+    printf '## Acceptance criteria\n- [ ] **AC1**: a\n%s\nBIMAT\n' "$h" >"$BATS_TEST_TMPDIR/s"
+    publish_spec <"$BATS_TEST_TMPDIR/s"
+    [ "$status" -eq 0 ] || { echo "[$h] $output"; return 1; }
+    [ "$(cut_note)" = "Mục Acceptance criteria của SPEC bị ngắt ở tiêu đề rỗng hoặc quá dài (dòng 9), phần sau đó không nằm trong bảng: đọc SPEC trước khi duyệt." ] || { echo "[$h]"; pr_body; return 1; }
+    [ "$(pr_body | grep -c BIMAT)" = 0 ]
+  done
+}
+
+@test "tiêu đề có chữ, hoặc tiêu đề rỗng ở mục khác: không báo mục bị ngắt" {
+  for rest in '## Khác\nx' '## <!-- x --> Khác' '## 2' '## Khác\n## \nx'; do
+    rm -f "$FAKE_GH_STATE"/pulls/*.json
+    export GITHUB_RUN_ATTEMPT=$((${GITHUB_RUN_ATTEMPT:-1} + 1)) # nhánh mới cho mỗi lượt
+    printf "## \n## Acceptance criteria\n- [ ] **AC1**: a\n$rest\n" >"$BATS_TEST_TMPDIR/s"
+    publish_spec <"$BATS_TEST_TMPDIR/s"
+    [ "$status" -eq 0 ] || { echo "[$rest] $output"; return 1; }
+    [ "$(table_acs)" = "1 " ]
+    [ -z "$(cut_note)" ] || { echo "[$rest]"; pr_body; return 1; }
+  done
+}
+
+@test "tiêu đề quá 1000 ký tự: báo mục bị ngắt mà không chạy regex; đúng 1000 thì không báo" {
+  printf '## Acceptance criteria\n- [ ] **AC1**: a\n## %01000d\n' 0 >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(table_acs)" = "1 " ]
+  [ -z "$(cut_note)" ]
+  rm -f "$FAKE_GH_STATE"/pulls/*.json
+  export GITHUB_RUN_ATTEMPT=2
+  printf '## Acceptance criteria\n- [ ] **AC1**: a\n## %01001d\n' 0 >"$BATS_TEST_TMPDIR/s"
+  publish_spec <"$BATS_TEST_TMPDIR/s"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$(cut_note)" == *"(dòng 9)"* ]]
+}
+
+@test "build: ghi chú dòng ngoài bảng cũng có" {
+  build_base '---\nid: 42\nstatus: approved\nsize: S\n---\n\n## Acceptance criteria\n\n- [ ] **AC1**: a\n  tiếp\n'
+  build
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$(outside)" == "SPEC có 1 dòng "*"(dòng 10)"* ]] || { pr_body; return 1; }
 }
 
 @test "backtick, backslash trước dấu |, ký tự điều khiển không thoát khỏi code span" {

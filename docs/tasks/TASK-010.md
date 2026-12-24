@@ -45,10 +45,12 @@ Owner gắn `ai:build`; Worker viết code theo SPEC đã merge, được kiểm
 
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
-| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Chờ |
-| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Chờ |
-| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Chờ |
-| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Chờ |
+| W010-1 | `prepare_build.sh`: đầu vào cho Worker | Vừa | TASK-009 | Xong · #39 (main) |
+| W010-2 | `verify.sh` chế độ build | Vừa | TASK-009 | Xong · #40 (main) |
+| W010-3 | Nối hai vòng vào `agent.yml` | Khó | W010-1, W010-2 | Đang làm · phần offline: #50 (testing). Còn: bốn ca trên GitHub |
+| W010-4 | Chứng minh cách ly, review, bug hunt | Khó | W010-3 | Đang làm · bộ thử: #54 (testing). Chưa có kết quả trên GitHub |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W010-1 và W010-2 làm song song được, và song song với W011-1. Task High: Owner duyệt kế hoạch trước.
 
@@ -183,3 +185,29 @@ W010-1 và W010-2 làm song song được, và song song với W011-1. Task High
   - P2 có 5 đối chứng (mỗi công cụ một) và 8 lượt phải bị từ chối, gồm symlink, Grep, Glob, Edit, Write ngoài thư mục
   - I1 thêm file credential ở `HOME`; đối chứng đòi đọc được cả hai checkout, `RUNNER_TEMP` và danh sách card mạng. I2 đòi thêm dòng "mã 137"
   - `isolation.bats` đỏ thay vì bỏ qua khi thiếu điều kiện trên Linux trong CI. Không sửa `ci.yml`: ảnh ubuntu-24.04 (20261129) có Node 22.23.5, chạy được `.ts`
+- Báo cáo W010-4, chạy I1 đến I3 với npm và Vitest thật (2026-12-23, nhánh `feat/TASK-010-w4-real-verify`, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review). **AC2 vẫn chưa đạt**
+  - Đã thêm: job `isolation` trong `ci.yml` (nằm trong `ci-gate`), `tests/isolation/ci.sh`, fixture `tests/fixtures/ts-sample`, chế độ `p1.sh github`
+  - Job chạy đúng đoạn lệnh của bước "Chạy verify.sh" trích từ `agent.yml`, trong bước Actions thật, nên runner thật xử lý lệnh `::` của I3. Có ba ca âm tính: phá cách ly trên bản sao thì phép so phải đỏ
+  - Mã đúng khi thử tạo ref (SHA toàn số 0): không token là 401; `GITHUB_TOKEN` với `contents: read` là 403 kèm "Resource not accessible by integration". Mã khác, kể cả 422, đều đỏ
+  - Đã chạy trên macOS: Bats; I1 với npm và Vitest thật ra `fail_code`, nhưng đối chứng không đạt vì không có `/proc`
+  - Chưa chạy: job này trên GitHub, nên I1 đến I3 với công cụ thật và P2 trên Linux chưa có kết quả. Mã 401 là theo hiểu biết, chưa thử
+  - AC2 còn chờ repo thử: secret của environment có trống ở job không environment không; tailnet; job `verify` thật trong `agent.yml`
+  - Người viết cũng viết `verify.sh`, nên cần phiên khác review
+- Kết quả CI của job `isolation` (2026-12-23, tại `0813782`, [run 51228672349](https://github.com/quanvlg/agent-platform/actions/runs/51228672349), job xanh sau 40 giây). Thay cho các dòng "Chưa chạy" về I1 đến I3, P2 và mã 401 ở ba báo cáo trên. **AC2 vẫn chưa đạt**
+  - I1: đạt, `fail_code`; tạo ref không token bị HTTP 401. I2: đạt, mã 137, `fail_infra`. I3: đạt, `fail_code`. Cả ba dùng npm và Vitest thật; ba ca âm tính đều đỏ như mong đợi
+  - P1, chỉ phần ghi GitHub: `GITHUB_TOKEN` bị HTTP 403 vì thiếu quyền
+  - P2 với claude 2.1.355 thật và server model giả: đạt, 5 đối chứng được, 8 lượt bị từ chối (danh sách ở CONTRACTS §8)
+  - Còn chờ repo thử, nên AC2 chưa đạt: secret của environment có trống ở job không environment không; tailnet; job `verify` thật trong `agent.yml`; I4
+- Sửa job `isolation` sau review độc lập (2026-12-23, #56, review: đạt)
+  - Tắt cache của action `setup` như job `verify` thật. Trước đó cache được lưu sau khi đòn thử đã chạy
+  - I1 ra 403 hoặc 429 có thể do IP của runner hết lượt gọi API: chạy lại job, không nới phép so 401
+  - Giới hạn: không đòn nào thử ghi vào file output hay sửa script của bước; test "code của AI không ghi được" trong `workflow.bats` giữ việc đó
+  - Giới hạn: `ci.sh` chỉ lấy phần `run` của bước, không lấy `env` và `shell`. Nay Bats bắt `agent.yml` dùng shell mặc định; `env` vẫn là bản chép tay
+- Chẩn đoán I1 ra HTTP 403 (2026-12-23, nhánh `fix/TASK-010-i1-403-log`, phiên Claude Code, Opus; Supervisor duyệt kế hoạch, chờ review)
+  - Đã gặp 2 lần trong 23 lượt chạy job `isolation`: run 51334622953 (#58) và 51351857125 (push `testing` tại `9e7656f`). Nguyên nhân chưa biết; "IP của runner hết lượt gọi" vẫn là giả thuyết
+  - CI push của `9e7656f` đỏ do I1 HTTP 403, nội dung trùng với đầu PR #65 (`3699590`) đã xanh. Supervisor chấp nhận riêng cho SHA này
+  - Đã đổi: mã khác 401 thì `i1.test.ts` in thêm một dòng `CHI-TIET-I1` (mã, ba header `x-ratelimit-*`, `retry-after`, 200 ký tự đầu của `message`; IP thay bằng `<ip>`, ký tự điều khiển và ngoài ASCII thành dấu cách). `verify.log` không ra log của job, nên `ci.sh check i1` in lại dòng này. Phép so đúng 401 giữ nguyên, không thử lại
+  - Test đỏ trước khi sửa: hai test "chẩn đoán" trong `isolation.bats`. Đã chạy trên WSL2: `isolation.bats` 29/29, 0 bỏ qua; Vitest 5.1.1 thật với server giả trả 403 cũng in đúng dòng
+  - Chưa kiểm: dòng này với phản hồi 403 thật của GitHub, chỉ thấy khi lỗi xảy ra lần nữa
+- I2, I3 (2026-12-23): đã chạy trên CI Linux với npm, npx, vitest giả (#54, [run](https://github.com/quanvlg/agent-platform/actions/runs/51222598095)). Chưa chạy trong job `verify` thật, nên AC2 chưa đạt.
+- W010-3, dò điều kiện nối job (2026-12-23, RUNBOOK 3.1, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt): `vong_2`, `kiem_2` bị `skipped` mà `mo_pr` vẫn chạy và xanh, `ket_qua` vẫn chạy. Đây là workflow dò, chưa phải `agent.yml` thật.

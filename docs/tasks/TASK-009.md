@@ -47,12 +47,14 @@ Owner gắn `ai:plan` lên issue và nhận một PR chứa SPEC cùng test ch�
 | Gói | Việc | Mức | Cần xong trước | Trạng thái |
 |---|---|---|---|---|
 | W009-0 | Chọn model, cấp key OmniRoute cho CI | Owner | TASK-008 | Chờ |
-| W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Chờ |
-| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Đang làm |
-| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Đang làm |
-| W009-4 | `publish.sh`: đưa patch thành PR | Khó | W009-3 | Chờ |
-| W009-5 | Nối vào `agent.yml` | Khó | W009-0 đến W009-4 | Chờ |
+| W009-1 | `run_model.sh`: gọi model cách ly | Khó | TASK-006, TASK-008 | Xong · #35 (main), #42 (testing) |
+| W009-2 | `prepare_plan.sh`: chuẩn bị đầu vào | Vừa | TASK-006, TASK-008 | Xong · #30 (main) |
+| W009-3 | `check_patch.sh`: kiểm patch | Vừa | TASK-006, TASK-008 | Xong · #34 (main), #47 (testing) |
+| W009-4 | `publish.sh`: đưa patch thành PR | Khó | W009-3 | Xong · #37 (main) |
+| W009-5 | Nối vào `agent.yml` | Khó | W009-0 đến W009-4 | Đang làm · phần offline: #45, #53 (testing). Còn: chạy trên GitHub |
 | W009-6 | Thử tấn công và 3–5 SPEC thật | Khó | W009-5 | Chờ |
+
+Trạng thái đối chiếu với git và PR ngày 2026-12-23. "main" và "testing" là nhánh đã chứa PR; `testing` chưa vào `main`.
 
 W009-1, W009-2 và W009-3 làm song song được. Task High: Owner duyệt kế hoạch trước.
 
@@ -147,7 +149,7 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
 ## Risk / rollback
 - Risk: lộ key model hoặc prompt injection.
 - Mitigation: không shell, tách vùng, key riêng cho CI, kiểm patch theo danh sách cho phép.
-- Rollback: `AI_ENABLED=false`, thu hồi key CI, trả SHA platform về bản trước.
+- Rollback: làm theo [Dừng khẩn cấp](../SECURITY.md#dừng-khẩn-cấp), trả SHA platform về bản trước.
 
 ## Handoff
 - Chưa bắt đầu. Worker ghi Báo cáo từng gói vào đây theo [mẫu](WORKER_GUIDE.md#4-nộp-việc).
@@ -199,6 +201,10 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - `run_model.sh`: đã gọi claude mà không có JSON dùng được, kể cả khi job bị huỷ, thì ghi một dòng null; không có lệnh claude thì thoát 1 trước khi gọi (trước đây 12)
   - Tên model: hai nơi cùng luật, nhận `:` và `[1m]`, từ chối URL và `host:cổng/đường-dẫn`. `host:cổng` không có đường dẫn không phân biệt được với `model:tag`, nên vẫn lọt
   - `finalize.sh`: khoá hỏng thì chỉ in cách Owner xoá tay; khoá của run khác thì nói đúng như vậy; "janitor sẽ dọn" chỉ in khi khoá đọc được hoặc lỗi API
+- W009-5, dò hành vi của GitHub (2026-12-23, RUNBOOK 3.1, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt cùng kết quả):
+  - Job lỗi vẫn giữ output: `reason=quota`, `called=false`. Bước quá giờ: job `failure`, `reason=infra`
+  - Job quá `timeout-minutes`: `result` là `cancelled`, giống khi có người bấm Cancel. Job dò này không khai `outputs`, nên chưa biết job quá giờ có giữ output không
+  - "Re-run all jobs" tải lại artifact trùng tên được, ID khác lần đầu. `cache-mode: none` không ghi cache
 - Giữ kín địa chỉ OmniRoute (2026-12-23, nhánh `fix/TASK-009-hide-gateway`, phiên Claude Code, Opus; chờ review):
   - Vì sao: log của repo thử công khai, Actions in biến và input của từng bước, và `curl -S` in tên máy khi lỗi
   - Đã đổi: `OMNIROUTE_HEALTH_URL`, `OMNIROUTE_BASE_URL` từ biến repo thành secret của `ai-agent`, truyền theo tên; bỏ hai input của `agent.yml`. Thay cho dòng "biến repo `OMNIROUTE_BASE_URL`" ở báo cáo W009-5
@@ -212,3 +218,8 @@ Test bằng repo git tạm làm remote và `gh` giả: mỗi bước dừng có 
   - AC3 đạt trong Bats; nhãn `ai:failed` trên GitHub chưa chạy. AC5 chưa đạt
   - Hai thay đổi riêng cho plan: tên test do AI viết chỉ nhận `[A-Za-z0-9._-]`, mỗi phần tối đa 64 ký tự (CONTRACTS §2); SPEC và test bị kiểm byte, Unicode, và trần 64 KiB cho cả patch
   - Còn hở, chưa mở việc: `{{TESTS}}` trong `ai/prompts/worker.md` nằm ngoài thẻ dữ liệu. Quy tắc tên test chỉ làm giảm rủi ro này
+- Tailnet cho phép hết, giữ key OmniRoute (2026-12-23, nhánh `docs/TASK-009-tailnet-allow-all`, phiên Claude Code, Opus; chờ review):
+  - Chỉ sửa tài liệu. Quyết định của Owner và rủi ro đã chấp nhận: ADR-010. Code không đổi, vẫn dùng `OMNIROUTE_CI_KEY`; tổng 7 secret
+  - Dừng khẩn cấp: bảy bước ở [SECURITY](../SECURITY.md#dừng-khẩn-cấp), các tài liệu khác trỏ về đó
+  - RUNBOOK 3.2 bước 2 có thêm phần thử key bằng curl
+  - Chưa kiểm: lệnh thử key chưa chạy với OmniRoute thật; Tailscale làm gì với node đang kết nối khi xoá OAuth client

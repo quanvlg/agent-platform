@@ -212,9 +212,11 @@ run summary "$tmp/summary" "${apply[@]}" --summary "$tmp/patch"
 build_forbidden() {
   local p
   p="$(tr '[:upper:]' '[:lower:]' <<<"$1")"
-  # Vùng cấm tính từ gốc repo. scripts/ có thể được package.json gọi trong bước kiểm.
+  # Vùng cấm tính từ gốc repo. scripts/ và tools/ có thể được package.json hay cấu hình test, lint gọi
+  # trong bước kiểm.
   case "$p" in
-    spec | spec/* | tests/acceptance | tests/acceptance/* | ai | ai/* | scripts | scripts/*) return 0 ;;
+    spec | spec/* | tests/acceptance | tests/acceptance/* | ai | ai/* | scripts | scripts/* | \
+      tools | tools/*) return 0 ;;
   esac
   # Thành phần ẩn (.github, .claude, .npmrc, .gitattributes...) và thư viện chép tay, ở mọi thư mục.
   case "/$p/" in

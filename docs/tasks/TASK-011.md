@@ -175,7 +175,9 @@ Sau đó review độc lập và bug hunt.
   - Giới hạn, không sửa: chữ dễ nhầm như `а` Cyrillic trong tên biến và tên file vẫn lọt; người duyệt PR phải để ý
   - Bug hunt (bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng; `check_patch.sh`): 1 phát hiện được xác nhận, mức thấp: vài ký tự chữ cổ khó thấy dùng được trong tên biến. Đã sửa, test đỏ trước: thêm U+13430 đến U+13455 (điều khiển và khoảng trống Ai Cập) và U+16FE4 (Khiết Đan) vào danh sách chặn
   - Giới hạn, không sửa: dấu nối chữ cổ U+2D7F, U+1107F, U+113D0, U+11A47, U+11A99, U+11F42, U+1BC9D vẫn dùng được trong tên biến. Chưa kiểm GitHub hiển thị chúng ra sao
-  - Đã chạy trên WSL2, trước khi đồng bộ `testing`: `check_patch.bats` 91/91, `publish.bats` 34/34; `thu_check_patch.py`: ba ca giấu tên biến và chuỗi dài nay mã 7, các ca khác không đổi
+  - Đồng bộ `testing`: mẫu tiêu đề chỉ có U+200B ở `publish.bats` nay bị `check_patch.sh` chặn trước bằng mã 7. Riêng mẫu này dùng `check_patch` giả để vẫn kiểm `publish.sh`; các mẫu khác giữ bản thật
+  - Đã chạy trên WSL2, sau khi đồng bộ: `check_patch.bats` 92/92, `publish.bats` 41/41, 0 bỏ qua; `thu_check_patch.py`: ba ca giấu tên biến và chuỗi dài nay mã 7, các ca khác không đổi
+  - Model viết phần sửa này và model review đều là `claude-opus-5-6`, trái DELIVERY_PLAN §5; đang chờ Owner quyết
 - Review `publish.sh` cho AC1, AC2, AC4 và TASK-009 AC5 (2026-12-23, phiên Claude Code, Opus, tại `df91ab1`). Chưa tick AC nào
   - **Không hoàn toàn độc lập:** người review đã viết `check_patch.sh`, `verify.sh`, phần `pr.sh` ở #49 và vài dòng trong `publish.sh` (`3b74684`); đã review `publish.sh` ở TASK-009 và làm bug hunt ở mục trên. AC4 còn chờ một phiên chưa đọc `publish.sh` và `pr.sh`
   - AC1, AC2: đạt offline. AI tắt, SHA patch lệch, base lệch đều không có nhánh, không có PR, ở cả hai chế độ. SPEC so từng byte chỉ khác giá trị `status`; SPEC dùng CRLF, có byte NUL hoặc còn `draft` thì dừng. Còn chờ ca D4 đến D8 trên GitHub

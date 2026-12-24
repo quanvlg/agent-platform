@@ -585,6 +585,8 @@ cut_note() { pr_body | sed '/^| AC | /q' | grep 'tiêu đề rỗng' || true; }
   for h in '## ' '## <!-- BIMAT -->' '## <!-- a --> <!-- b -->' '## ##' '## &nbsp;' '## <b></b>' $'## \xe2\x80\x8b'; do
     rm -f "$FAKE_GH_STATE"/pulls/*.json
     export GITHUB_RUN_ATTEMPT=$((${GITHUB_RUN_ATTEMPT:-1} + 1)) # nhánh mới cho mỗi lượt
+    # Bản thật chặn U+200B bằng mã 7 (check_patch.bats kiểm); ở đây kiểm lớp sau.
+    [[ "$h" != *$'\xe2\x80\x8b' ]] || stub_check 0
     printf '## Acceptance criteria\n- [ ] **AC1**: a\n%s\nBIMAT\n' "$h" >"$BATS_TEST_TMPDIR/s"
     publish_spec <"$BATS_TEST_TMPDIR/s"
     [ "$status" -eq 0 ] || { echo "[$h] $output"; return 1; }

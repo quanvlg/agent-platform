@@ -9,7 +9,8 @@ month_of() { date -u -d "@$1" +%Y-%m 2>/dev/null || date -u -r "$1" +%Y-%m; }
 # shellcheck disable=SC2034  # sha, old dùng ở script source file này
 decode_ledger() {
   local b64
-  b64="$(jq -er 'select(.encoding == "base64") | .content // "" | gsub("\n"; "")' <<<"$1" 2>/dev/null)" || return 1
+  # Không dùng gsub: thời gian của nó tăng theo bình phương số dòng, sổ gần 1 MB mất hơn một phút.
+  b64="$(jq -er 'select(.encoding == "base64") | .content // "" | split("\n") | join("")' <<<"$1" 2>/dev/null)" || return 1
   if [[ -z "$b64" ]]; then
     [[ "$(jq -r .size <<<"$1")" == 0 ]] || return 1
   fi

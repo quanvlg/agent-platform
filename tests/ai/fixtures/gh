@@ -203,7 +203,9 @@ case "$method $rest" in
     p="${rest#contents/}"; br="$(qparam ref)"
     f="$S/files/$br/$p"
     [[ -f "$f" ]] || http_error 404
-    base64 < "$f" | tr -d '\n' > "$S/b64.tmp"
+    # Như GitHub: ngắt dòng mỗi 60 ký tự, có xuống dòng ở cuối.
+    base64 < "$f" | tr -d '\n' | fold -w 60 > "$S/b64.tmp"
+    [[ ! -s "$S/b64.tmp" ]] || echo >> "$S/b64.tmp"
     respond "$(jq -nc --arg s "$(shasum "$f" | cut -c1-40)" --rawfile c "$S/b64.tmp" \
       --argjson n "$(wc -c < "$f")" '{sha:$s, size:$n, content:$c, encoding:"base64"}')" ;;
 

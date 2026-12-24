@@ -63,9 +63,16 @@ rc=0
 case "$rc" in
   0) out locked true ;;
   3)
-    comment "$ISSUE_NUMBER" "AI đang bận với task khác. Đã gỡ nhãn \`$LABEL\`; gắn lại sau khi task kia xong."
+    # "Re-run all jobs" giữ nguyên RUN_ID. Không đọc lại được khoá thì dùng lời báo chung.
+    if [[ "$("$AI_DIR/lock.sh" inspect | jq -r .run_id || true)" == "$RUN_ID" ]]; then
+      why="khoá của lần chạy trước chưa được nhả"
+      comment "$ISSUE_NUMBER" "Khoá của lần chạy trước (run $RUN_ID) chưa được nhả. Đã gỡ nhãn \`$LABEL\`; gắn lại sau khi janitor dọn khoá."
+    else
+      why="đang có task khác giữ khoá"
+      comment "$ISSUE_NUMBER" "AI đang bận với task khác. Đã gỡ nhãn \`$LABEL\`; gắn lại sau khi task kia xong."
+    fi
     label_remove "$ISSUE_NUMBER" "$LABEL" || (( $? == 4 )) || exit 1
-    skip "đang có task khác giữ khoá"
+    skip "$why"
     ;;
   *)
     out locked false

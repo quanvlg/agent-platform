@@ -175,3 +175,9 @@ W003-1 và W003-2 làm song song được.
 - W003-3 (2026-12-22, theo uỷ quyền của Owner): Supervisor đã tạo environment `ai-publish` và `ai-agent` (chỉ nhánh `main`), biến `AI_ENABLED=false`, nhánh `ledger`. `check_setup.sh` còn FAIL hai mục: 4 secret và biến `OMNIROUTE_HEALTH_URL`. Owner phải tự làm phần App, Tailscale và secret. Đổi `AI_ENABLED` thành `true` sau khi mọi mục PASS.
 
 - W003-4, giả định thứ ba (2026-12-23): đúng. Workflow dò ở RUNBOOK 3.1, nhánh `probe/hanh-vi` của repo thử, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt cùng kết quả: bước ghi output rồi lỗi thì job `failure` và job sau (`ket_qua`, đóng vai `finalize`) vẫn đọc được output. Hai giả định kia và 8 kịch bản chưa chạy.
+
+- Sửa hai điểm của bug hunt (2026-12-24, nhánh `fix/TASK-003-ledger-speed`, phiên Claude Code; Supervisor duyệt kế hoạch, chờ review). Model viết: `claude-opus-5-6`; model review theo DELIVERY_PLAN §5 đang chờ Owner quyết
+  - `ledger_lib.sh`: thay `gsub` bằng `split` và `join`. `ledger.sh` với sổ 200 KB: 6,7 giây còn 0,4; 400 KB: 22 giây còn 1,2 (WSL2, jq 1.8.1; chưa đo trên runner)
+  - `gate.sh`: "Re-run all jobs" khi khoá của chính run đó chưa được nhả thì comment nói rõ như vậy, không báo "task khác". Hành vi khoá không đổi. RUNBOOK ca A9 và DOMAIN BR-005 sửa theo
+  - `gh` giả nay ngắt dòng base64 mỗi 60 ký tự như GitHub
+  - Hai test mới đỏ trước khi sửa; test sổ 800 KB mất 81 giây trước, 6 giây sau, ngưỡng 40 giây. 10 file bats dùng `gh` giả: 276 đạt, 0 bỏ qua

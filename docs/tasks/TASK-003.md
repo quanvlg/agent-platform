@@ -175,3 +175,9 @@ W003-1 và W003-2 làm song song được.
 - W003-3 (2026-12-22, theo uỷ quyền của Owner): Supervisor đã tạo environment `ai-publish` và `ai-agent` (chỉ nhánh `main`), biến `AI_ENABLED=false`, nhánh `ledger`. `check_setup.sh` còn FAIL hai mục: 4 secret và biến `OMNIROUTE_HEALTH_URL`. Owner phải tự làm phần App, Tailscale và secret. Đổi `AI_ENABLED` thành `true` sau khi mọi mục PASS.
 
 - W003-4, giả định thứ ba (2026-12-23): đúng. Workflow dò ở RUNBOOK 3.1, nhánh `probe/hanh-vi` của repo thử, [run](https://github.com/quanvlg/test_multi_agents/actions/runs/51227635547), hai attempt cùng kết quả: bước ghi output rồi lỗi thì job `failure` và job sau (`ket_qua`, đóng vai `finalize`) vẫn đọc được output. Hai giả định kia và 8 kịch bản chưa chạy.
+
+- Bug hunt (2026-12-24, tại `9909498`, phiên Claude Code, claude-opus-5-6; bug-hunter v3.2.1, chỉ quét, tuần tự, không tra tài liệu qua mạng; chờ Supervisor quyết định, **chưa sửa gì**): `lock.sh`, `gate.sh`, `finalize.sh`, `ledger.sh`, `ledger_lib.sh`, `common.sh`. 3 phát hiện mức thấp, tái hiện trên file gốc với `gh` giả
+  - `ledger_lib.sh:12`: bỏ ký tự xuống dòng bằng `gsub` của jq, thời gian tăng theo bình phương kích thước sổ cái tháng: 50, 200, 400 KB mất 0,7, 6,7, 22 giây (jq 1.8.1; chưa đo bản jq trên runner). `finalize` có hạn 5 phút. `gh` giả không ngắt dòng như GitHub nên test không thấy. Đề xuất `split("\n") | join("")`: phần này còn 0,8 giây ở 400 KB
+  - `gate.sh:66`: "Re-run all jobs" khi khoá của lần chạy trước chưa được nhả thì comment "AI đang bận với task khác", dù khoá là của chính run đó. Không lấy nhầm khoá; chỉ sai lời báo
+  - Bước "Lấy khoá" trong `agent.yml`: nội dung issue từ 128 KB trở lên thì Linux không khởi động được bước (`Argument list too long`); nhãn kích hoạt nằm lại, không có comment. Chưa thử trên GitHub. Đề xuất chỉ ghi giới hạn
+  - Bị loại vì đã ghi ở TASK-007: gate lỗi trước khi có khoá thì nhãn kích hoạt nằm lại

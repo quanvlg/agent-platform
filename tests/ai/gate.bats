@@ -212,15 +212,19 @@ SH
 }
 
 @test "gate bị giết ở bất kỳ bước gỡ nhãn nào mà finalize không chạy: janitor vẫn báo thất bại" {
-  local at
-  for at in ai:done ai:failed ai:plan; do
-    rm -f "$FAKE_GH_STATE/refs/locks_ai" "$FAKE_GH_STATE/runs/111"
-    printf 'ai:plan\nai:done\n' > "$FAKE_GH_STATE/labels/7"
-    die_at "$at"
-    echo completed > "$FAKE_GH_STATE/runs/111"
-    run "$AI/janitor.sh"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$FAKE_GH_STATE/labels/7")" = ai:failed ] || { echo "$at: $(cat "$FAKE_GH_STATE/labels/7")"; return 1; }
+  local at old
+  for old in ai:done ai:failed; do
+    for at in ai:done ai:failed ai:plan; do
+      rm -f "$FAKE_GH_STATE/refs/locks_ai" "$FAKE_GH_STATE/runs/111" "$FAKE_GH_STATE/comments/7"
+      printf 'ai:plan\n%s\n' "$old" > "$FAKE_GH_STATE/labels/7"
+      die_at "$at"
+      echo completed > "$FAKE_GH_STATE/runs/111"
+      run "$AI/janitor.sh"
+      [ "$status" -eq 0 ]
+      # GitHub không giữ nhãn trùng, gh giả thì có.
+      [ "$(sort -u "$FAKE_GH_STATE/labels/7")" = ai:failed ] || { echo "$old, $at: $(cat "$FAKE_GH_STATE/labels/7")"; return 1; }
+      grep -q janitor "$FAKE_GH_STATE/comments/7"
+    done
   done
 }
 
